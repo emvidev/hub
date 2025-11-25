@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('invoice_items', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
-            $table->char('invoice_id', 26);
-            $table->char('service_id', 26);
+            $table->ulid('id')->primary();
+            $table->foreignUlid('invoice_id');
+            $table->foreignUlid('service_id');
             $table->string('description');
             $table->decimal('price', 10, 2);
             $table->timestamps();

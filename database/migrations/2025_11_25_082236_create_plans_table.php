@@ -12,11 +12,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('plans', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->string('name');
             $table->decimal('price', 10, 2);
             $table->string('billing_cycle', 50);
-            $table->char('service_id', 26);
+            $table->foreignUlid('service_id');
             $table->boolean('is_active')->default(true);
             $table->json('options')->nullable();
             $table->timestamps();

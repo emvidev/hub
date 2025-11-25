@@ -12,11 +12,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('websites', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->string('domain')->unique();
             $table->string('status', 50);
-            $table->char('owner_id', 26);
-            $table->char('merchant_id', 26);
+            $table->foreignUlid('owner_id');
+            $table->foreignUlid('merchant_id');
             $table->timestamps();
 
             $table->foreign('owner_id')->references('id')->on('users')->onDelete('cascade');

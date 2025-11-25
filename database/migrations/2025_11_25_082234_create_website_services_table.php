@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('website_services', function (Blueprint $table) {
-            $table->char('website_id', 26);
-            $table->char('service_id', 26);
+            $table->foreignUlid('website_id');
+            $table->foreignUlid('service_id');
             $table->date('start_date')->nullable();
             $table->date('end_date')->nullable();
             $table->timestamps();

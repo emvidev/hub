@@ -12,11 +12,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('invoices', function (Blueprint $table) {
-            $table->char('id', 26)->primary();
+            $table->ulid('id')->primary();
             $table->string('prefix', 20);
             $table->string('number', 50);
             $table->string('currency', 10);
-            $table->char('website_id', 26);
+            $table->foreignUlid('website_id');
             $table->string('type', 50);
             $table->date('due_date')->nullable();
             $table->json('client_meta')->nullable();
