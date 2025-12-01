@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('password');
             $table->string('role', 50);
             $table->boolean('is_active')->default(true);
-            $table->boolean('is_merchant')->default(true);
+            $table->boolean('is_merchant')->default(false);
             $table->rememberToken();
             $table->timestamps();
         });

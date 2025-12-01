@@ -37,7 +37,7 @@
                             </a>
                             @if (Route::has('register'))
                                 <a href="{{ route('register') }}"
-                                    class="inline-flex items-center gap-x-2 py-2 px-3 bg-blue-600 border border-transparent text-sm font-medium text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:bg-blue-700">
+                                    class="inline-flex items-center gap-x-2 py-2 px-3 bg-primary-500 border border-transparent text-sm font-medium text-white rounded-lg hover:bg-primary-600 focus:outline-none focus:bg-primary-600">
                                     Register
                                 </a>
                             @endif
@@ -49,7 +49,7 @@
             <!-- Content -->
             <div class="max-w-2xl text-center mx-auto">
                 <h1 class="block text-4xl font-bold text-zinc-800 sm:text-5xl md:text-6xl dark:text-white">
-                    Welcome to <span class="text-blue-600">{{ config('app.name', 'Laravel') }}</span>
+                    Welcome to <span class="text-primary-500">{{ config('app.name', 'Laravel') }}</span>
                 </h1>
             </div>
 
@@ -64,7 +64,7 @@
             <div class="mt-8 gap-3 flex justify-center">
                 @auth
                     <a href="{{ route('dashboard') }}"
-                        class="inline-flex justify-center items-center gap-x-3 text-center bg-blue-600 hover:bg-blue-700 border border-transparent text-white text-sm font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 focus:ring-offset-white py-3 px-4 dark:focus:ring-offset-zinc-800">
+                        class="inline-flex justify-center items-center gap-x-3 text-center bg-primary-500 hover:bg-primary-600 border border-transparent text-white text-sm font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 focus:ring-offset-white py-3 px-4 dark:focus:ring-offset-zinc-800">
                         Go to Dashboard
                         <svg class="flex-shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -74,7 +74,7 @@
                     </a>
                 @else
                     <a href="{{ route('register') }}"
-                        class="inline-flex justify-center items-center gap-x-3 text-center bg-blue-600 hover:bg-blue-700 border border-transparent text-white text-sm font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 focus:ring-offset-white py-3 px-4 dark:focus:ring-offset-zinc-800">
+                        class="inline-flex justify-center items-center gap-x-3 text-center bg-primary-500 hover:bg-primary-600 border border-transparent text-white text-sm font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 focus:ring-offset-white py-3 px-4 dark:focus:ring-offset-zinc-800">
                         Get Started
                         <svg class="flex-shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"

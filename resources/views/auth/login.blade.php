@@ -8,7 +8,7 @@
         <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
             Don't have an account?
             <a href="{{ route('register') }}"
-                class="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300">
+                class="font-medium text-primary-500 hover:text-primary-400 dark:text-primary-300 dark:hover:text-primary-200">
                 Sign up
             </a>
         </p>
@@ -31,7 +31,7 @@
             </label>
             <input type="email" name="email" id="email" value="{{ old('email') }}" required autofocus
                 autocomplete="username"
-                class="py-3 px-4 block w-full @error('email') border-red-500 @else border-zinc-200 dark:border-zinc-700 @enderror rounded-lg text-sm focus:border-blue-500 focus:ring-blue-500 disabled:opacity-50 disabled:pointer-events-none dark:bg-zinc-900 dark:text-zinc-400 dark:placeholder-zinc-500 dark:focus:ring-zinc-600">
+                class="py-3 px-4 block w-full @error('email') border-red-500 @else border border-zinc-300 dark:border-zinc-600 @enderror rounded-lg text-sm  disabled:opacity-50 disabled:pointer-events-none dark:bg-zinc-900 dark:text-zinc-400 dark:placeholder-zinc-500 dark:focus:ring-zinc-600">
             @error('email')
                 <p class="text-xs text-red-600 mt-2">{{ $message }}</p>
             @enderror
@@ -45,13 +45,13 @@
                 </label>
                 @if (Route::has('password.request'))
                     <a href="{{ route('password.request') }}"
-                        class="text-sm text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300">
+                        class="text-sm text-primary-500 hover:text-primary-400 dark:text-primary-300 dark:hover:text-primary-200">
                         Forgot password?
                     </a>
                 @endif
             </div>
             <input type="password" name="password" id="password" required autocomplete="current-password"
-                class="py-3 px-4 block w-full @error('password') border-red-500 @else border-zinc-200 dark:border-zinc-700 @enderror rounded-lg text-sm focus:border-blue-500 focus:ring-blue-500 disabled:opacity-50 disabled:pointer-events-none dark:bg-zinc-900 dark:text-zinc-400 dark:placeholder-zinc-500 dark:focus:ring-zinc-600">
+                class="py-3 px-4 block w-full @error('password') border-red-500 @else border border-zinc-300 dark:border-zinc-600 @enderror rounded-lg text-sm  disabled:opacity-50 disabled:pointer-events-none dark:bg-zinc-900 dark:text-zinc-400 dark:placeholder-zinc-500 dark:focus:ring-zinc-600">
             @error('password')
                 <p class="text-xs text-red-600 mt-2">{{ $message }}</p>
             @enderror
@@ -60,13 +60,13 @@
         <!-- Remember Me -->
         <div class="flex items-center mb-6">
             <input type="checkbox" name="remember" id="remember"
-                class="shrink-0 mt-0.5 border-zinc-200 rounded text-blue-600 focus:ring-blue-500 disabled:opacity-50 disabled:pointer-events-none dark:bg-zinc-800 dark:border-zinc-700 dark:checked:bg-blue-500 dark:checked:border-blue-500 dark:focus:ring-offset-zinc-800">
+                class="shrink-0 mt-0.5 border-zinc-200 rounded text-primary-500 focus:ring-primary-500 disabled:opacity-50 disabled:pointer-events-none dark:bg-zinc-800 dark:border-zinc-700 dark:checked:bg-primary-500 dark:checked:border-primary-500 dark:focus:ring-offset-zinc-800">
             <label for="remember" class="text-sm text-zinc-700 ms-3 dark:text-zinc-400">Remember me</label>
         </div>
 
         <!-- Submit Button -->
         <button type="submit"
-            class="w-full py-3 px-4 inline-flex justify-center items-center gap-x-2 text-sm font-medium rounded-lg border border-transparent bg-blue-600 text-white hover:bg-blue-700 focus:outline-none focus:bg-blue-700 disabled:opacity-50 disabled:pointer-events-none">
+            class="w-full py-3 px-4 inline-flex justify-center items-center gap-x-2 text-sm font-medium rounded-lg border border-transparent bg-primary-500 text-zinc-950 hover:bg-primary-600 focus:outline-none focus:bg-primary-600 disabled:opacity-50 disabled:pointer-events-none">
             Sign in
         </button>
     </form>
