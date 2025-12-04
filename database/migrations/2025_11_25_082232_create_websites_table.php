@@ -16,11 +16,11 @@ return new class extends Migration
             $table->string('domain')->unique();
             $table->string('status', 50);
             $table->foreignUlid('owner_id');
-            $table->foreignUlid('merchant_id');
+            $table->foreignUlid('client_id');
             $table->timestamps();
 
             $table->foreign('owner_id')->references('id')->on('users')->onDelete('cascade');
-            $table->foreign('merchant_id')->references('id')->on('merchants')->onDelete('cascade');
+            $table->foreign('client_id')->references('id')->on('clients')->onDelete('cascade');
         });
     }
 

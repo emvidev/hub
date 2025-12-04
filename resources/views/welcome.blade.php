@@ -17,9 +17,9 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="bg-zinc-50 dark:bg-zinc-900 antialiased">
+<body class="bg-zinc-50 dark:bg-zinc-900 antialiased flex flex-col min-h-screen">
     <!-- Hero Section -->
-    <div class="relative overflow-hidden">
+    <div class="relative overflow-hidden grow">
         <div class="max-w-[85rem] mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-24">
             <!-- Navigation -->
             @if (Route::has('login'))
@@ -37,7 +37,7 @@
                             </a>
                             @if (Route::has('register'))
                                 <a href="{{ route('register') }}"
-                                    class="inline-flex items-center gap-x-2 py-2 px-3 bg-primary-500 border border-transparent text-sm font-medium text-white rounded-lg hover:bg-primary-600 focus:outline-none focus:bg-primary-600">
+                                    class="inline-flex items-center gap-x-2 py-2 px-3 bg-primary-500 border border-transparent text-sm font-medium text-zinc-950 rounded-lg hover:bg-primary-600 focus:outline-none focus:bg-primary-600">
                                     Register
                                 </a>
                             @endif
@@ -64,7 +64,7 @@
             <div class="mt-8 gap-3 flex justify-center">
                 @auth
                     <a href="{{ route('dashboard') }}"
-                        class="inline-flex justify-center items-center gap-x-3 text-center bg-primary-500 hover:bg-primary-600 border border-transparent text-white text-sm font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 focus:ring-offset-white py-3 px-4 dark:focus:ring-offset-zinc-800">
+                        class="inline-flex justify-center items-center gap-x-3 text-center bg-primary-500 hover:bg-primary-600 border border-transparent text-zinc-950 text-sm font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 focus:ring-offset-white py-3 px-4 dark:focus:ring-offset-zinc-800">
                         Go to Dashboard
                         <svg class="flex-shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -74,7 +74,7 @@
                     </a>
                 @else
                     <a href="{{ route('register') }}"
-                        class="inline-flex justify-center items-center gap-x-3 text-center bg-primary-500 hover:bg-primary-600 border border-transparent text-white text-sm font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 focus:ring-offset-white py-3 px-4 dark:focus:ring-offset-zinc-800">
+                        class="inline-flex justify-center items-center gap-x-3 text-center bg-primary-500 hover:bg-primary-600 border border-transparent text-zinc-950 text-sm font-medium rounded-md focus:outline-none focus:ring-2 focus:ring-primary-600 focus:ring-offset-2 focus:ring-offset-white py-3 px-4 dark:focus:ring-offset-zinc-800">
                         Get Started
                         <svg class="flex-shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
                             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -195,7 +195,7 @@
                         </h3>
                     </div>
                     <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                        Complete database structure with migrations for users, merchants, services, and invoicing.
+                        Complete database structure with migrations for users, clients, services, and invoicing.
                     </p>
                 </div>
                 <!-- End Card -->

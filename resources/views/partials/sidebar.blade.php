@@ -1,19 +1,14 @@
 <!-- Sidebar Toggle -->
-<div class="sticky top-0 inset-x-0 z-20 bg-white border-y px-4 sm:px-6 lg:px-8 lg:hidden dark:bg-zinc-800 dark:border-zinc-700">
+<div
+    class="sticky top-0 inset-x-0 z-20 bg-white border-y px-4 sm:px-6 lg:px-8 lg:hidden dark:bg-zinc-800 dark:border-zinc-700">
     <div class="flex items-center py-2">
         <!-- Navigation Toggle -->
         <button type="button"
-            class="size-8 flex justify-center items-center gap-x-2 border border-zinc-200 text-zinc-800 hover:text-zinc-500 rounded-lg focus:outline-none focus:text-zinc-500 disabled:opacity-50 disabled:pointer-events-none dark:border-zinc-700 dark:text-zinc-200 dark:hover:text-zinc-500 dark:focus:text-zinc-500"
+            class="size-8 flex justify-center items-center gap-x-2 border border-zinc-300 dark:border-zinc-600 text-zinc-800 hover:text-zinc-500 rounded-lg focus:outline-none focus:text-zinc-500 disabled:opacity-50 disabled:pointer-events-none dark:text-zinc-200 dark:hover:text-zinc-500 dark:focus:text-zinc-500"
             aria-haspopup="dialog" aria-expanded="false" aria-controls="hs-application-sidebar"
             aria-label="Toggle navigation" data-hs-overlay="#hs-application-sidebar">
             <span class="sr-only">Toggle Navigation</span>
-            <svg class="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                stroke-linejoin="round">
-                <rect width="18" height="18" x="3" y="3" rx="2" />
-                <path d="M15 3v18" />
-                <path d="m8 9 3 3-3 3" />
-            </svg>
+            <i class="fa-thin fa-bars text-base"></i>
         </button>
         <!-- End Navigation Toggle -->
 
@@ -37,11 +32,7 @@
             <!-- Logo -->
             <a class="flex-none rounded-xl text-xl inline-block font-semibold focus:outline-none focus:opacity-80"
                 href="{{ route('dashboard') }}">
-                <svg class="w-8 h-auto" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd"
-                        d="M10 2a8 8 0 100 16 8 8 0 000-16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                        clip-rule="evenodd" />
-                </svg>
+                <i class="fa-thin fa-hexagon-vertical-nft text-3xl text-primary-500"></i>
             </a>
         </div>
 
@@ -53,86 +44,164 @@
                     <li>
                         <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('dashboard') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:text-white dark:hover:bg-zinc-700"
                             href="{{ route('dashboard') }}">
-                            <svg class="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                stroke-linecap="round" stroke-linejoin="round">
-                                <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                                <polyline points="9 22 9 12 15 12 15 22" />
-                            </svg>
+                            <i class="fa-thin fa-house shrink-0 text-base"></i>
                             Dashboard
                         </a>
                     </li>
 
-                    <li>
-                        <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                            href="#">
-                            <svg class="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                                <polyline points="9 22 9 12 15 12 15 22" />
-                            </svg>
+                    <li class="hs-accordion" id="clients-accordion">
+                        <button type="button"
+                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                            aria-expanded="false" aria-controls="clients-accordion-child">
+                            <i class="fa-thin fa-users shrink-0 text-base"></i>
+                            Clients
+                            <i
+                                class="fa-thin fa-chevron-down ms-auto shrink-0 text-sm transition-transform hs-accordion-active:rotate-180"></i>
+                        </button>
+
+                        <div id="clients-accordion-child"
+                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 hidden"
+                            role="region" aria-labelledby="clients-accordion">
+                            <ul class="pt-1 ps-7">
+                                <li>
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="{{ route('clients.index') }}">
+                                        All Clients
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="{{ route('clients.create') }}">
+                                        Add New
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </li>
+
+                    <li class="hs-accordion" id="websites-accordion">
+                        <button type="button"
+                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                            aria-expanded="false" aria-controls="websites-accordion-child">
+                            <i class="fa-thin fa-globe shrink-0 text-base"></i>
                             Websites
-                        </a>
+                            <i
+                                class="fa-thin fa-chevron-down ms-auto shrink-0 text-sm transition-transform hs-accordion-active:rotate-180"></i>
+                        </button>
+
+                        <div id="websites-accordion-child"
+                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 hidden"
+                            role="region" aria-labelledby="websites-accordion">
+                            <ul class="pt-1 ps-7">
+                                <li>
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="#">
+                                        All Websites
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="#">
+                                        Add New
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
-                    <li>
-                        <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                            href="#">
-                            <svg class="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                stroke-linecap="round" stroke-linejoin="round">
-                                <circle cx="12" cy="12" r="10" />
-                                <circle cx="12" cy="12" r="6" />
-                                <circle cx="12" cy="12" r="2" />
-                            </svg>
+                    <!-- Separator -->
+                    <li class="pt-3 pb-2">
+                        <div class="border-t border-zinc-200 dark:border-zinc-700"></div>
+                    </li>
+
+                    <li class="hs-accordion" id="services-accordion">
+                        <button type="button"
+                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                            aria-expanded="false" aria-controls="services-accordion-child">
+                            <i class="fa-thin fa-server shrink-0 text-base"></i>
                             Services
-                        </a>
+                            <i
+                                class="fa-thin fa-chevron-down ms-auto shrink-0 text-sm transition-transform hs-accordion-active:rotate-180"></i>
+                        </button>
+
+                        <div id="services-accordion-child"
+                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 hidden"
+                            role="region" aria-labelledby="services-accordion">
+                            <ul class="pt-1 ps-7">
+                                <li>
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="#">
+                                        All Services
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="#">
+                                        Add New
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
-                    <li>
-                        <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                            href="#">
-                            <svg class="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="3" y="3" width="18" height="18" rx="2" />
-                                <path d="M3 9h18" />
-                                <path d="M9 21V9" />
-                            </svg>
+                    <li class="hs-accordion" id="plans-accordion">
+                        <button type="button"
+                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                            aria-expanded="false" aria-controls="plans-accordion-child">
+                            <i class="fa-thin fa-layer-group shrink-0 text-base"></i>
                             Plans
-                        </a>
+                            <i
+                                class="fa-thin fa-chevron-down ms-auto shrink-0 text-sm transition-transform hs-accordion-active:rotate-180"></i>
+                        </button>
+
+                        <div id="plans-accordion-child"
+                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 hidden"
+                            role="region" aria-labelledby="plans-accordion">
+                            <ul class="pt-1 ps-7">
+                                <li>
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="#">
+                                        All Plans
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="#">
+                                        Add New
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
 
-                    <li>
-                        <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                            href="#">
-                            <svg class="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                <polyline points="14 2 14 8 20 8" />
-                                <line x1="16" y1="13" x2="8" y2="13" />
-                                <line x1="16" y1="17" x2="8" y2="17" />
-                                <polyline points="10 9 9 9 8 9" />
-                            </svg>
+                    <li class="hs-accordion" id="invoices-accordion">
+                        <button type="button"
+                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                            aria-expanded="false" aria-controls="invoices-accordion-child">
+                            <i class="fa-thin fa-file-invoice shrink-0 text-base"></i>
                             Invoices
-                        </a>
-                    </li>
+                            <i
+                                class="fa-thin fa-chevron-down ms-auto shrink-0 text-sm transition-transform hs-accordion-active:rotate-180"></i>
+                        </button>
 
-                    <li>
-                        <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                            href="#">
-                            <svg class="shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                                <circle cx="9" cy="7" r="4" />
-                                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                            </svg>
-                            Merchants
-                        </a>
+                        <div id="invoices-accordion-child"
+                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 hidden"
+                            role="region" aria-labelledby="invoices-accordion">
+                            <ul class="pt-1 ps-7">
+                                <li>
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="#">
+                                        All Invoices
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="#">
+                                        Create Invoice
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </li>
                 </ul>
             </nav>
