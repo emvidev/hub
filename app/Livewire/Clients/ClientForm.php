@@ -39,10 +39,10 @@ class ClientForm extends Component
 
         if ($this->client) {
             $this->client->update($validated);
-            session()->flash('message', 'Client updated successfully.');
+            session()->flash('success', 'Client updated successfully.');
         } else {
             Client::create($validated);
-            session()->flash('message', 'Client created successfully.');
+            session()->flash('success', 'Client created successfully.');
         }
 
         $this->redirect(route('clients.index'), navigate: true);

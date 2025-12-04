@@ -24,7 +24,7 @@ class ClientList extends Component
         $client = Client::findOrFail($id);
         $client->delete();
 
-        session()->flash('message', 'Client deleted successfully.');
+        session()->flash('warning', 'Client deleted successfully.');
     }
 
     public function render()
@@ -37,6 +37,10 @@ class ClientList extends Component
 
         return view('livewire.clients.client-list', [
             'clients' => $clients,
+            'totalClients' => Client::count(),
+            'activeClients' => Client::whereNotNull('email')->count(),
+            'withPhone' => Client::whereNotNull('phone')->count(),
+            'withAddress' => Client::whereNotNull('address')->count(),
         ]);
     }
 }

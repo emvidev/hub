@@ -1,4 +1,125 @@
 <div>
+    <x-flash-message />
+    <!-- Stats Grid -->
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6">
+        <!-- Total Clients Card -->
+        <div
+            class="flex flex-col bg-white border border-zinc-200 rounded-xl shadow-sm dark:bg-zinc-900 dark:border-zinc-800">
+            <div class="p-4 md:p-5 flex gap-x-4">
+                <div class="shrink-0 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
+                    <i class="fa-thin fa-users text-lg text-zinc-600 dark:text-zinc-400"></i>
+                </div>
+                <div class="grow">
+                    <div class="flex items-center gap-x-2">
+                        <p class="text-xs uppercase text-zinc-500 dark:text-zinc-500">
+                            Total Clients
+                        </p>
+                    </div>
+                    <div class="mt-1 flex items-center gap-x-2">
+                        <h3 class="text-xl sm:text-2xl font-medium text-zinc-800 dark:text-zinc-200">
+                            {{ number_format($totalClients) }}
+                        </h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- End Total Clients Card -->
+
+        <!-- Active Clients Card -->
+        <div
+            class="flex flex-col bg-white border border-zinc-200 rounded-xl shadow-sm dark:bg-zinc-900 dark:border-zinc-800">
+            <div class="p-4 md:p-5 flex gap-x-4">
+                <div class="shrink-0 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
+                    <i class="fa-thin fa-envelope text-lg text-zinc-600 dark:text-zinc-400"></i>
+                </div>
+                <div class="grow">
+                    <div class="flex items-center gap-x-2">
+                        <p class="text-xs uppercase text-zinc-500 dark:text-zinc-500">
+                            With Email
+                        </p>
+                    </div>
+                    <div class="mt-1 flex items-center gap-x-2">
+                        <h3 class="text-xl sm:text-2xl font-medium text-zinc-800 dark:text-zinc-200">
+                            {{ number_format($activeClients) }}
+                        </h3>
+                        @if ($totalClients > 0)
+                            <span
+                                class="inline-flex items-center gap-x-1 py-0.5 px-2 rounded-full bg-primary-100 text-primary-900 dark:bg-primary-900/20 dark:text-primary-100">
+                                <span class="inline-block text-xs font-medium">
+                                    {{ number_format(($activeClients / $totalClients) * 100, 1) }}%
+                                </span>
+                            </span>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- End Active Clients Card -->
+
+        <!-- With Phone Card -->
+        <div
+            class="flex flex-col bg-white border border-zinc-200 rounded-xl shadow-sm dark:bg-zinc-900 dark:border-zinc-800">
+            <div class="p-4 md:p-5 flex gap-x-4">
+                <div class="shrink-0 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
+                    <i class="fa-thin fa-phone text-lg text-zinc-600 dark:text-zinc-400"></i>
+                </div>
+                <div class="grow">
+                    <div class="flex items-center gap-x-2">
+                        <p class="text-xs uppercase text-zinc-500 dark:text-zinc-500">
+                            With Phone
+                        </p>
+                    </div>
+                    <div class="mt-1 flex items-center gap-x-2">
+                        <h3 class="text-xl sm:text-2xl font-medium text-zinc-800 dark:text-zinc-200">
+                            {{ number_format($withPhone) }}
+                        </h3>
+                        @if ($totalClients > 0)
+                            <span
+                                class="inline-flex items-center gap-x-1 py-0.5 px-2 rounded-full bg-primary-100 text-primary-900 dark:bg-primary-900/20 dark:text-primary-100">
+                                <span class="inline-block text-xs font-medium">
+                                    {{ number_format(($withPhone / $totalClients) * 100, 1) }}%
+                                </span>
+                            </span>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- End With Phone Card -->
+
+        <!-- With Address Card -->
+        <div
+            class="flex flex-col bg-white border border-zinc-200 rounded-xl shadow-sm dark:bg-zinc-900 dark:border-zinc-800">
+            <div class="p-4 md:p-5 flex gap-x-4">
+                <div class="shrink-0 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
+                    <i class="fa-thin fa-location-dot text-lg text-zinc-600 dark:text-zinc-400"></i>
+                </div>
+                <div class="grow">
+                    <div class="flex items-center gap-x-2">
+                        <p class="text-xs uppercase text-zinc-500 dark:text-zinc-500">
+                            With Address
+                        </p>
+                    </div>
+                    <div class="mt-1 flex items-center gap-x-2">
+                        <h3 class="text-xl sm:text-2xl font-medium text-zinc-800 dark:text-zinc-200">
+                            {{ number_format($withAddress) }}
+                        </h3>
+                        @if ($totalClients > 0)
+                            <span
+                                class="inline-flex items-center gap-x-1 py-0.5 px-2 rounded-full bg-primary-100 text-primary-900 dark:bg-primary-900/20 dark:text-primary-100">
+                                <span class="inline-block text-xs font-medium">
+                                    {{ number_format(($withAddress / $totalClients) * 100, 1) }}%
+                                </span>
+                            </span>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- End With Address Card -->
+    </div>
+    <!-- End Stats Grid -->
+
     <!-- Card -->
     <div
         class="bg-white border border-zinc-200 rounded-xl shadow-sm overflow-hidden dark:bg-zinc-900 dark:border-zinc-800">
@@ -32,13 +153,6 @@
             </div>
         </div>
         <!-- End Header -->
-
-        @if (session()->has('message'))
-            <div
-                class="px-6 py-3 bg-primary-50 border-b border-primary-200 dark:bg-primary-900/20 dark:border-primary-800">
-                <p class="text-sm text-primary-800 dark:text-primary-200">{{ session('message') }}</p>
-            </div>
-        @endif
 
         <!-- Table -->
         <table class="min-w-full divide-y divide-zinc-200 dark:divide-zinc-800">

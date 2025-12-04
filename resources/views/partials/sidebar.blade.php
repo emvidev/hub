@@ -49,10 +49,12 @@
                         </a>
                     </li>
 
-                    <li class="hs-accordion" id="clients-accordion">
+                    <li class="hs-accordion {{ request()->routeIs('clients.*') ? 'active' : '' }}"
+                        id="clients-accordion">
                         <button type="button"
-                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                            aria-expanded="false" aria-controls="clients-accordion-child">
+                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('clients.*') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                            aria-expanded="{{ request()->routeIs('clients.*') ? 'true' : 'false' }}"
+                            aria-controls="clients-accordion-child">
                             <i class="fa-thin fa-users shrink-0 text-base"></i>
                             Clients
                             <i
@@ -60,17 +62,17 @@
                         </button>
 
                         <div id="clients-accordion-child"
-                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 hidden"
+                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 {{ request()->routeIs('clients.*') ? '' : 'hidden' }}"
                             role="region" aria-labelledby="clients-accordion">
                             <ul class="pt-1 ps-7">
                                 <li>
-                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('clients.index') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
                                         href="{{ route('clients.index') }}">
                                         All Clients
                                     </a>
                                 </li>
                                 <li>
-                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('clients.create') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
                                         href="{{ route('clients.create') }}">
                                         Add New
                                     </a>

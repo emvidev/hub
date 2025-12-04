@@ -20,6 +20,8 @@
                     </div>
                 </div>
 
+                <x-flash-message />
+
                 <!-- Client List Component -->
                 <livewire:clients.client-list lazy />
             </div>
