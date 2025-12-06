@@ -66,13 +66,12 @@
             <div class="px-6 py-4 border-t border-zinc-200 dark:border-zinc-800 flex justify-end gap-2">
                 <a href="{{ route('clients.index') }}" wire:navigate
                     class="py-2 px-3 inline-flex items-center gap-x-2 text-sm font-medium rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white text-zinc-800 hover:bg-zinc-50 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
-                    Cancel
+                    <i class="fa-thin fa-xmark"></i>
                 </a>
                 <button type="submit"
                     class="py-2 px-3 inline-flex items-center gap-x-2 text-sm font-medium rounded-lg border border-transparent bg-primary-500 text-zinc-950 hover:bg-primary-600">
                     <i class="fa-thin fa-floppy-disk" wire:loading.remove wire:target="save"></i>
                     <i class="fa-thin fa-spinner-third animate-spin" wire:loading wire:target="save"></i>
-                    {{ $client ? 'Update Client' : 'Create Client' }}
                 </button>
             </div>
         </div>

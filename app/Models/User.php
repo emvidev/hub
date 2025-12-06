@@ -86,4 +86,9 @@ class User extends Authenticatable
             ->map(fn ($word) => Str::substr($word, 0, 1))
             ->implode('');
     }
+
+    public function websites(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Website::class, 'owner_id');
+    }
 }

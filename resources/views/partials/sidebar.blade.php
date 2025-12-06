@@ -81,10 +81,12 @@
                         </div>
                     </li>
 
-                    <li class="hs-accordion" id="websites-accordion">
+                    <li class="hs-accordion {{ request()->routeIs('websites.*') ? 'active' : '' }}"
+                        id="websites-accordion">
                         <button type="button"
-                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                            aria-expanded="false" aria-controls="websites-accordion-child">
+                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('websites.*') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                            aria-expanded="{{ request()->routeIs('websites.*') ? 'true' : 'false' }}"
+                            aria-controls="websites-accordion-child">
                             <i class="fa-thin fa-globe shrink-0 text-base"></i>
                             Websites
                             <i
@@ -92,18 +94,18 @@
                         </button>
 
                         <div id="websites-accordion-child"
-                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 hidden"
+                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 {{ request()->routeIs('websites.*') ? '' : 'hidden' }}"
                             role="region" aria-labelledby="websites-accordion">
                             <ul class="pt-1 ps-7">
                                 <li>
-                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                                        href="#">
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('websites.index') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="{{ route('websites.index') }}">
                                         All Websites
                                     </a>
                                 </li>
                                 <li>
-                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                                        href="#">
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('websites.create') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="{{ route('websites.create') }}">
                                         Add New
                                     </a>
                                 </li>
@@ -116,10 +118,12 @@
                         <div class="border-t border-zinc-200 dark:border-zinc-700"></div>
                     </li>
 
-                    <li class="hs-accordion" id="services-accordion">
+                    <li class="hs-accordion {{ request()->routeIs('services.*') ? 'active' : '' }}"
+                        id="services-accordion">
                         <button type="button"
-                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                            aria-expanded="false" aria-controls="services-accordion-child">
+                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('services.*') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                            aria-expanded="{{ request()->routeIs('services.*') ? 'true' : 'false' }}"
+                            aria-controls="services-accordion-child">
                             <i class="fa-thin fa-server shrink-0 text-base"></i>
                             Services
                             <i
@@ -127,18 +131,18 @@
                         </button>
 
                         <div id="services-accordion-child"
-                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 hidden"
+                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 {{ request()->routeIs('services.*') ? '' : 'hidden' }}"
                             role="region" aria-labelledby="services-accordion">
                             <ul class="pt-1 ps-7">
                                 <li>
-                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                                        href="#">
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('services.index') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="{{ route('services.index') }}">
                                         All Services
                                     </a>
                                 </li>
                                 <li>
-                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                                        href="#">
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('services.create') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="{{ route('services.create') }}">
                                         Add New
                                     </a>
                                 </li>
@@ -146,10 +150,11 @@
                         </div>
                     </li>
 
-                    <li class="hs-accordion" id="plans-accordion">
+                    <li class="hs-accordion {{ request()->routeIs('plans.*') ? 'active' : '' }}" id="plans-accordion">
                         <button type="button"
-                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                            aria-expanded="false" aria-controls="plans-accordion-child">
+                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('plans.*') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                            aria-expanded="{{ request()->routeIs('plans.*') ? 'true' : 'false' }}"
+                            aria-controls="plans-accordion-child">
                             <i class="fa-thin fa-layer-group shrink-0 text-base"></i>
                             Plans
                             <i
@@ -157,18 +162,18 @@
                         </button>
 
                         <div id="plans-accordion-child"
-                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 hidden"
+                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 {{ request()->routeIs('plans.*') ? '' : 'hidden' }}"
                             role="region" aria-labelledby="plans-accordion">
                             <ul class="pt-1 ps-7">
                                 <li>
-                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                                        href="#">
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('plans.index') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="{{ route('plans.index') }}">
                                         All Plans
                                     </a>
                                 </li>
                                 <li>
-                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                                        href="#">
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('plans.create') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="{{ route('plans.create') }}">
                                         Add New
                                     </a>
                                 </li>
@@ -176,10 +181,12 @@
                         </div>
                     </li>
 
-                    <li class="hs-accordion" id="invoices-accordion">
+                    <li class="hs-accordion {{ request()->routeIs('invoices.*') ? 'active' : '' }}"
+                        id="invoices-accordion">
                         <button type="button"
-                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                            aria-expanded="false" aria-controls="invoices-accordion-child">
+                            class="hs-accordion-toggle w-full text-start flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('invoices.*') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                            aria-expanded="{{ request()->routeIs('invoices.*') ? 'true' : 'false' }}"
+                            aria-controls="invoices-accordion-child">
                             <i class="fa-thin fa-file-invoice shrink-0 text-base"></i>
                             Invoices
                             <i
@@ -187,18 +194,18 @@
                         </button>
 
                         <div id="invoices-accordion-child"
-                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 hidden"
+                            class="hs-accordion-content w-full overflow-hidden transition-[height] duration-300 {{ request()->routeIs('invoices.*') ? '' : 'hidden' }}"
                             role="region" aria-labelledby="invoices-accordion">
                             <ul class="pt-1 ps-7">
                                 <li>
-                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                                        href="#">
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('invoices.index') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="{{ route('invoices.index') }}">
                                         All Invoices
                                     </a>
                                 </li>
                                 <li>
-                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
-                                        href="#">
+                                    <a class="flex items-center gap-x-3.5 py-2 px-2.5 {{ request()->routeIs('invoices.create') ? 'bg-zinc-100 dark:bg-zinc-700' : '' }} text-sm text-zinc-800 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 dark:text-zinc-200"
+                                        href="{{ route('invoices.create') }}">
                                         Create Invoice
                                     </a>
                                 </li>

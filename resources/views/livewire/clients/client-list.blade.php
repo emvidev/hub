@@ -5,8 +5,9 @@
         <!-- Total Clients Card -->
         <div
             class="flex flex-col bg-white border border-zinc-200 rounded-xl shadow-sm dark:bg-zinc-900 dark:border-zinc-800">
-            <div class="p-4 md:p-5 flex gap-x-4">
-                <div class="shrink-0 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
+            <div class="p-4 md:p-5 flex gap-4">
+                <div
+                    class="shrink-0 w-20 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
                     <i class="fa-thin fa-users text-lg text-zinc-600 dark:text-zinc-400"></i>
                 </div>
                 <div class="grow">
@@ -28,8 +29,9 @@
         <!-- Active Clients Card -->
         <div
             class="flex flex-col bg-white border border-zinc-200 rounded-xl shadow-sm dark:bg-zinc-900 dark:border-zinc-800">
-            <div class="p-4 md:p-5 flex gap-x-4">
-                <div class="shrink-0 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
+            <div class="p-4 md:p-5 flex gap-4">
+                <div
+                    class="shrink-0 w-20 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
                     <i class="fa-thin fa-envelope text-lg text-zinc-600 dark:text-zinc-400"></i>
                 </div>
                 <div class="grow">
@@ -59,8 +61,9 @@
         <!-- With Phone Card -->
         <div
             class="flex flex-col bg-white border border-zinc-200 rounded-xl shadow-sm dark:bg-zinc-900 dark:border-zinc-800">
-            <div class="p-4 md:p-5 flex gap-x-4">
-                <div class="shrink-0 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
+            <div class="p-4 md:p-5 flex gap-4">
+                <div
+                    class="shrink-0 w-20 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
                     <i class="fa-thin fa-phone text-lg text-zinc-600 dark:text-zinc-400"></i>
                 </div>
                 <div class="grow">
@@ -90,8 +93,9 @@
         <!-- With Address Card -->
         <div
             class="flex flex-col bg-white border border-zinc-200 rounded-xl shadow-sm dark:bg-zinc-900 dark:border-zinc-800">
-            <div class="p-4 md:p-5 flex gap-x-4">
-                <div class="shrink-0 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
+            <div class="p-4 md:p-5 flex gap-4">
+                <div
+                    class="shrink-0 w-20 flex justify-center items-center size-11 bg-zinc-100 rounded-lg dark:bg-zinc-800">
                     <i class="fa-thin fa-location-dot text-lg text-zinc-600 dark:text-zinc-400"></i>
                 </div>
                 <div class="grow">
@@ -148,7 +152,6 @@
                 <a href="{{ route('clients.create') }}"
                     class="py-1.5 px-3 inline-flex items-center gap-x-1.5 text-sm font-medium rounded-lg border border-transparent bg-primary-500 text-zinc-950 hover:bg-primary-600 whitespace-nowrap">
                     <i class="fa-thin fa-plus"></i>
-                    Add client
                 </a>
             </div>
         </div>
@@ -184,7 +187,10 @@
                 @forelse ($clients as $client)
                     <tr class="hover:bg-zinc-50 dark:hover:bg-zinc-800/90">
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                            {{ $client->name }}
+                            <a href="{{ route('clients.show', $client) }}"
+                                class="hover:text-primary-600 dark:hover:text-primary-400">
+                                {{ $client->name }}
+                            </a>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-zinc-600 dark:text-zinc-400">
                             {{ $client->email ?? '—' }}
@@ -197,6 +203,10 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-end text-sm">
                             <div class="flex justify-end gap-x-2">
+                                <a href="{{ route('clients.show', $client) }}"
+                                    class="inline-flex items-center gap-x-1.5 py-2 px-3 rounded-lg text-sm font-medium border border-transparent bg-primary-500 text-zinc-950 hover:bg-primary-600">
+                                    <i class="fa-thin fa-eye"></i>
+                                </a>
                                 <a href="{{ route('clients.edit', $client) }}"
                                     class="inline-flex items-center gap-x-1.5 py-2 px-3 rounded-lg text-sm font-medium border border-transparent bg-primary-500 text-zinc-950 hover:bg-primary-600">
                                     <i class="fa-thin fa-pencil"></i>
