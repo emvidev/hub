@@ -1,10 +1,15 @@
 <?php
 
 use App\Models\User;
+use App\Models\Workspace;
 use Livewire\Livewire;
 
 test('profile page is displayed', function () {
-    $this->actingAs($user = User::factory()->create());
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create();
+    $workspace->users()->attach($user->id, ['role' => 'owner']);
+
+    $this->actingAs($user);
 
     $this->get(route('profile.edit'))->assertOk();
 });

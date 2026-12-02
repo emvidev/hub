@@ -22,6 +22,8 @@ new class extends Component {
 
     public bool $setupComplete = false;
 
+    public bool $isOpen = false;
+
     #[Validate('required|string|size:6', onUpdate: false)]
     public string $code = '';
 
@@ -36,6 +38,8 @@ new class extends Component {
     #[On('start-two-factor-setup')]
     public function startTwoFactorSetup(): void
     {
+        $this->isOpen = true;
+
         if (auth()->user()->hasEnabledTwoFactorAuthentication()) {
             $this->dispatch('two-factor-enabled');
 
@@ -117,6 +121,7 @@ new class extends Component {
      */
     public function closeModal(): void
     {
+        $this->isOpen = false;
         $this->reset(
             'code',
             'manualSetupKey',
@@ -158,11 +163,7 @@ new class extends Component {
     }
 }; ?>
 
-<flux:modal
-    name="two-factor-setup-modal"
-    class="max-w-md md:min-w-md"
-    @close="closeModal"
->
+<x-ui.modal wire:model="isOpen" class="max-w-md md:min-w-md">
         <div class="space-y-6">
             <div class="flex flex-col items-center space-y-4">
                 <div class="p-0.5 w-auto rounded-full border border-stone-100 dark:border-stone-600 bg-white dark:bg-stone-800 shadow-sm">
@@ -179,13 +180,13 @@ new class extends Component {
                             @endfor
                         </div>
 
-                        <flux:icon.qr-code class="relative z-20 dark:text-accent-foreground"/>
+                        <x-ui.icon name="qrcode" class="text-zinc-400" />
                     </div>
                 </div>
 
                 <div class="space-y-2 text-center">
-                    <flux:heading size="lg">{{ $this->modalConfig['title'] }}</flux:heading>
-                    <flux:text>{{ $this->modalConfig['description'] }}</flux:text>
+                    <x-ui.heading size="lg">{{ $this->modalConfig['title'] }}</x-ui.heading>
+                    <x-ui.text>{{ $this->modalConfig['description'] }}</x-ui.text>
                 </div>
             </div>
 
@@ -196,7 +197,7 @@ new class extends Component {
                         x-data
                         x-init="$nextTick(() => $el.querySelector('input')?.focus())"
                     >
-                        <flux:otp
+                        <input
                             name="code"
                             wire:model="code"
                             length="6"
@@ -207,40 +208,42 @@ new class extends Component {
                     </div>
 
                     <div class="flex items-center space-x-3">
-                        <flux:button
+                        <x-ui.button
                             variant="outline"
+                            icon="arrow-left"
                             class="flex-1"
                             wire:click="resetVerification"
                         >
                             {{ __('Back') }}
-                        </flux:button>
+                        </x-ui.button>
 
-                        <flux:button
+                        <x-ui.button
                             variant="primary"
+                            icon="check"
                             class="flex-1"
                             wire:click="confirmTwoFactor"
                             x-bind:disabled="$wire.code.length < 6"
                         >
                             {{ __('Confirm') }}
-                        </flux:button>
+                        </x-ui.button>
                     </div>
                 </div>
             @else
                 @error('setupData')
-                    <flux:callout variant="danger" icon="x-circle" heading="{{ $message }}"/>
+                    <x-ui.callout variant="danger" icon="x-circle" heading="{{ $message }}"/>
                 @enderror
 
                 <div class="flex justify-center">
                     <div class="relative w-64 overflow-hidden border rounded-lg border-stone-200 dark:border-stone-700 aspect-square">
                         @empty($qrCodeSvg)
                             <div class="absolute inset-0 flex items-center justify-center bg-white dark:bg-stone-700 animate-pulse">
-                                <flux:icon.loading/>
+                                <x-ui.icon name="spinner" class="text-zinc-400" />
                             </div>
                         @else
                             <div x-data class="flex items-center justify-center h-full p-4">
                                 <div
                                     class="bg-white p-3 rounded"
-                                    :style="($flux.appearance === 'dark' || ($flux.appearance === 'system' && $flux.dark)) ? 'filter: invert(1) brightness(1.5)' : ''"
+                                    :style="document.documentElement.classList.contains('dark') ? 'filter: invert(1) brightness(1.5)' : ''"
                                 >
                                     {!! $qrCodeSvg !!}
                                 </div>
@@ -250,14 +253,15 @@ new class extends Component {
                 </div>
 
                 <div>
-                    <flux:button
+                    <x-ui.button
                         :disabled="$errors->has('setupData')"
                         variant="primary"
+                        icon="arrow-right"
                         class="w-full"
                         wire:click="showVerificationIfNecessary"
                     >
                         {{ $this->modalConfig['buttonText'] }}
-                    </flux:button>
+                    </x-ui.button>
                 </div>
 
                 <div class="space-y-4">
@@ -286,7 +290,7 @@ new class extends Component {
                         <div class="flex items-stretch w-full border rounded-xl dark:border-stone-700">
                             @empty($manualSetupKey)
                                 <div class="flex items-center justify-center w-full p-3 bg-stone-100 dark:bg-stone-700">
-                                    <flux:icon.loading variant="mini"/>
+                                    <x-ui.icon name="copy" class="text-zinc-400" />
                                 </div>
                             @else
                                 <input
@@ -297,15 +301,13 @@ new class extends Component {
                                 />
 
                                 <button
+                                    type="button"
                                     @click="copy()"
-                                    class="px-3 transition-colors border-l cursor-pointer border-stone-200 dark:border-stone-600"
+                                    class="inline-flex items-center justify-center px-3 transition-colors border-l cursor-pointer border-stone-200 dark:border-stone-600"
+                                    aria-label="{{ __('Copy setup key') }}"
                                 >
-                                    <flux:icon.document-duplicate x-show="!copied" variant="outline"></flux:icon>
-                                    <flux:icon.check
-                                        x-show="copied"
-                                        variant="solid"
-                                        class="text-green-500"
-                                    ></flux:icon>
+                                    <x-ui.icon name="copy" x-show="!copied" class="text-zinc-500" />
+                                    <x-ui.icon name="check" x-show="copied" x-cloak class="text-green-600" />
                                 </button>
                             @endempty
                         </div>
@@ -313,4 +315,4 @@ new class extends Component {
                 </div>
             @endif
         </div>
-</flux:modal>
+</x-ui.modal>

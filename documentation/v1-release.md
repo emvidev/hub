@@ -1,0 +1,468 @@
+# Hub V1.0 — Release Build Instructions
+
+**For:** AG (builder agent)
+**Reviewer:** Claude (reviews each phase before the next starts)
+**Supersedes:** `documentation/v1.md` for everything it covers. `v1.md` stays as background reading only. Where they disagree, **this document wins**.
+**Goal:** A solid, small, releasable MVP as fast as possible. Fewer features, done properly.
+
+------------------------------------------------------------------------
+
+## 0. How to work with this document (read first)
+
+1. Build **one phase at a time**, in order (section 9).
+2. Before writing code, read `AGENTS.md` and follow it (Pint, Pest, `make:` commands, existing conventions).
+3. As you work, update **only** these parts of this document:
+   - The task checkboxes in section 9: `[ ]` → `[x]` when done **and tested**.
+   - The **"AG notes"** block at the end of each phase: what you built, files touched, test command + result.
+   - Section 10 **Deviations**: anything you did differently from this spec, and why.
+   - Section 11 **Questions**: anything ambiguous. Make a sensible call, log it here, keep going. Do not stop for minor questions.
+4. When a phase is finished, set its **Status** line to `READY FOR REVIEW`, run the full test suite, paste the summary into the AG notes, and **stop**. Do not start the next phase until the reviewer sets it to `APPROVED`.
+5. Do **not** edit sections 1–8 (the spec). If the spec is wrong, say so in Deviations or Questions.
+6. Do not add features that are not in this document, even small ones. Ideas go in Questions.
+
+Status values: `NOT STARTED` → `IN PROGRESS` → `READY FOR REVIEW` → `APPROVED` (reviewer only) or `CHANGES REQUESTED` (reviewer only, with notes).
+
+------------------------------------------------------------------------
+
+## 1. Product in one paragraph
+
+Hub helps freelancers and small service businesses answer **"who owes me what, and when?"** The user records a client and what they bought (one-time or recurring). Hub tracks each expected payment, shows what is due and overdue, emails the owner a daily summary, and (optionally) emails clients polite reminders. The user marks payments as received manually. Hub does **not** invoice, process payments, or do accounting.
+
+**Success test for every screen:** a non-technical owner can record their first purchase in under a minute, and the dashboard tells them what needs attention today without any explanation.
+
+------------------------------------------------------------------------
+
+## 2. Scope
+
+### 2.1 In V1.0
+
+- Register, verify email, log in, reset password (existing Fortify setup; keep passkeys/2FA as they are).
+- Onboarding: create one workspace (name, currency, timezone, contact email).
+- Clients: CRUD, archive/restore, search, **CSV import**.
+- Catalog (products & services): CRUD, archive/restore.
+- Purchases: one-time and recurring (**monthly, yearly only**).
+- Charges (expected payments): mark paid / undo paid, derived overdue.
+- Work status for one-time purchases.
+- Dashboard.
+- Owner **daily digest email**.
+- Client reminder emails (off by default; owner opts in).
+- Activity log on purchases.
+- Free plan usage limits via one entitlement service.
+- CSV export of all workspace data; account deletion.
+
+### 2.2 Cut from V1.0 (parking lot for V1.1+ — do NOT build)
+
+- Paid plans, checkout, subscriptions UI. (Keep a `plan` column on workspaces; everyone is `free`.)
+- Team members, invitations, roles other than owner. (Keep the `workspace_user` pivot with `role`, but only `owner` is ever created.)
+- Weekly and quarterly frequencies.
+- Partial payments, waived status.
+- Per-event workspace emails (replaced by the daily digest).
+- Per-purchase currency (single workspace currency in V1.0).
+- Client portal, payment links, invoices, PDFs, SMS/WhatsApp, reports.
+- Platform admin panel. (Plan assignment, if ever needed, is done via tinker/DB.)
+- Logo upload / branding.
+
+The existing code has partial versions of some cut features (invitations, subscriptions, team settings page, reminders page). **Remove them** rather than leave dead code.
+
+------------------------------------------------------------------------
+
+## 3. Key decisions (these are final)
+
+### D1. Every purchase has charges — one payment model for everything
+
+The old spec tracked payment on the purchase for one-time purchases and on cycles for recurring ones. That creates two code paths everywhere. Instead:
+
+- A **charge** is one expected payment: amount, due date, paid or not.
+- A **one-time** purchase has exactly **one** charge, created with the purchase.
+- A **recurring** purchase has one charge **per billing period**, generated over time.
+- Payment status, overdue, dashboard totals, reminders, mark-paid: **all work on charges only**. Purchases never have a payment status column.
+
+User-facing label: **"Payment"** (e.g. "Payments due", "Mark payment received"). Database/model name: `charges` / `Charge`.
+
+### D2. Money
+
+- Store as **integer minor units** (`amount_minor`, `bigInteger`/`unsignedBigInteger`). Never floats, never decimals in PHP math.
+- **One currency per workspace**, chosen at onboarding, not changeable once any purchase exists. Store `currency` on charges anyway (snapshot) so a later multi-currency release does not need a migration of history.
+- Format with PHP `NumberFormatter` using the workspace currency. Reuse/adapt the existing `x-ui.money` component.
+
+### D3. Statuses (separate, never combined)
+
+| Thing | Field | Values |
+|---|---|---|
+| Purchase lifecycle | `purchases.status` | `active`, `paused` (recurring only), `ended`, `cancelled` |
+| One-time work | `purchases.work_status` | `not_started`, `in_progress`, `completed` (null for recurring) |
+| Charge payment | `charges.paid_at` | null = unpaid, timestamp = paid |
+
+- There is **no** `payment_status` enum. Paid = `paid_at IS NOT NULL`. This removes a class of inconsistency bugs.
+- **Overdue** is derived, never stored: `paid_at IS NULL AND due_date < today (workspace timezone) AND charge not void`.
+- **Due soon**: unpaid, `due_date` between today and today+7.
+- **Void charges**: when a purchase is cancelled, its future unpaid charges get `voided_at` set (kept for history, excluded from all totals and reminders). Past unpaid charges stay owed unless the user voids them individually ("Cancel this payment").
+- One-time purchase: when its charge is paid **and** work is `completed`, show it as "Done" in lists — UI only, no extra column.
+
+### D4. Recurring schedule rules
+
+- Fields: `frequency` (`monthly`|`yearly`), `anchor_date` (first due date), `amount_minor`, optional `end_date`.
+- Billing is **in advance**: each charge's `due_date` is the start of its period. Period = `[due_date, next due_date - 1 day]`.
+- Due date N is computed **from the anchor**, never from the previous charge: `anchor_date->addMonthsNoOverflow(n)` / `addYearsNoOverflow(n)`. So a Jan 31 anchor gives Feb 28/29, then Mar 31 (not Mar 28).
+- **Generation horizon:** a scheduled job ensures every active recurring purchase has all charges with `due_date <= today + 35 days` created. It catches up missed periods (e.g. server down) and is idempotent.
+- On creation of a recurring purchase, run the same generator immediately for that purchase.
+- Unique index: (`purchase_id`, `sequence`) where `sequence` = n (0-based). Use `insertOrIgnore` / `firstOrCreate` inside a transaction. Running the job twice must never duplicate.
+- **Backdated start:** if `anchor_date` is in the past, generate past charges too (so the user can mark old ones paid), but see the reminder rule R4.
+- **Pause:** stores `paused_at`. No charges are generated with `due_date >= paused_at`. **Resume:** stores `resumed_at`; generation continues from the first anchor-based due date `>= resumed_at`. Skipped periods are not created. (Implement via a `skip_until` date or by checking pause windows; keep it simple — only one pause window at a time is supported.)
+- **End date:** no charge with `due_date > end_date`. When the last charge is generated and end date reached, status becomes `ended`.
+- **Cancel:** status `cancelled`, `cancelled_at` set, future unpaid charges voided (D3), history kept.
+- Editing the amount of a recurring purchase affects **only charges generated afterwards**. Existing charges keep their snapshot. Show a one-line notice in the edit form saying so.
+- Editing `anchor_date` or `frequency` after charges exist: **not allowed** in V1.0 (field disabled with a hint: "Cancel and create a new purchase to change the schedule").
+
+### D5. Snapshot rule
+
+A purchase copies `title`, `description`, and price from the catalog item at creation. Catalog edits never change existing purchases or charges. `catalog_item_id` is kept only as a reference (nullable, `nullOnDelete`).
+
+### D6. Tenancy
+
+- Every workspace-owned table has `workspace_id` (indexed, FK).
+- A `BelongsToWorkspace` trait adds a global scope filtered by the **current workspace** (resolved by a `CurrentWorkspace` service from the authenticated user's membership; V1.0: the user's single workspace) and auto-fills `workspace_id` on create.
+- Policies for every model check `$model->workspace_id === current workspace id`. Route model binding goes through the scope, so foreign IDs 404.
+- Jobs and the scheduler run **without** a user: they must explicitly iterate per workspace and call `withoutGlobalScope` deliberately, never accidentally. Add a test proving a job for workspace A never touches workspace B.
+- Validation rules for `client_id` / `catalog_item_id` use `Rule::exists(...)->where('workspace_id', $current)`.
+
+### D7. Time
+
+- Store timestamps in UTC. `due_date` and similar are `date` columns (no time), interpreted in the workspace timezone.
+- "Today" always means `now($workspace->timezone)->toDateString()`. Put this in one helper (e.g. `$workspace->today()`); never call `today()` directly in domain code.
+- Emails (digest and client reminders) are sent at **08:00 workspace local time**. The scheduler runs the sender **hourly** and picks workspaces whose local hour is 08.
+
+------------------------------------------------------------------------
+
+## 4. Data model (build exactly this; drop the current migrations and start clean)
+
+The existing migrations are dated 2026-12-02 and hold no production data. Replace them with this schema so the code and the spec use the same names. ULID primary keys everywhere (`HasUlids`). Keep the starter-kit `users`, `cache`, `jobs`, `passkeys`, and two-factor migrations.
+
+**`workspaces`** — `id`, `name`, `currency` (char 3), `timezone`, `country_code` (char 2, nullable), `contact_email` (nullable; used as Reply-To on client emails), `plan` (string, default `free`), `client_reminders_enabled` (bool, default **false**), `digest_enabled` (bool, default true), timestamps.
+
+**`workspace_user`** — `id`, `workspace_id`, `user_id`, `role` (string, V1.0 only `owner`), timestamps. Unique (`workspace_id`, `user_id`).
+
+**`clients`** — `id`, `workspace_id`, `name`, `company_name`?, `email`?, `phone`?, `address`?, `notes`? (internal), `reminders_enabled` (bool, default true), `email_bounced_at`?, `archived_at`?, timestamps. Index (`workspace_id`, `archived_at`), (`workspace_id`, `email`).
+
+**`catalog_items`** — `id`, `workspace_id`, `name`, `description`?, `default_price_minor`, `default_type` (`one_time`|`recurring`), `default_frequency`?, `archived_at`?, timestamps.
+
+**`purchases`** — `id`, `workspace_id`, `client_id`, `catalog_item_id`?, `title`, `description`?, `type` (`one_time`|`recurring`), `amount_minor`, `currency`, `status`, `work_status`?, `deadline`? (one-time project deadline, date), `frequency`?, `anchor_date`?, `end_date`?, `paused_at`?, `resumed_at`?, `cancelled_at`?, `client_reminders_enabled` (bool, default true), `internal_notes`?, `created_by` (user FK), timestamps. Indexes on (`workspace_id`, `status`), (`workspace_id`, `client_id`).
+
+**`charges`** — `id`, `workspace_id`, `purchase_id`, `sequence` (unsigned int; 0 for one-time), `amount_minor`, `currency`, `due_date` (date), `period_start`? (date), `period_end`? (date), `paid_at`?, `paid_by`? (user FK), `voided_at`?, `notes`?, timestamps. **Unique (`purchase_id`, `sequence`).** Index (`workspace_id`, `paid_at`, `due_date`).
+
+**`email_logs`** — `id`, `workspace_id`, `type` (`digest`, `client_due_soon`, `client_due_today`, `client_overdue`, `client_purchase_confirmation`), `charge_id`?, `client_id`?, `user_id`?, `recipient_email`, `dedupe_key` (**unique**), `status` (`queued`, `sent`, `failed`, `skipped`), `failure_reason`?, `sent_at`?, timestamps.
+
+**`activities`** — `id`, `workspace_id`, `subject_type`, `subject_id` (ulid morph), `actor_id`? (null = system), `event` (string, e.g. `purchase.created`, `charge.marked_paid`, `charge.marked_unpaid`, `charge.voided`, `charge.generated`, `purchase.paused`, `purchase.resumed`, `purchase.cancelled`, `purchase.ended`, `work_status.changed`, `email.sent`), `properties` (json, no internal notes, no client PII beyond IDs), `created_at`.
+
+No soft deletes in V1.0: clients and catalog items are **archived**; purchases can be **deleted only if none of their charges are paid** (hard delete with cascade); otherwise they can only be cancelled/ended. Charges are never deleted by users.
+
+Every model gets a factory with useful states (`recurring()`, `paid()`, `overdue()`, `archived()`, etc.) and the `DatabaseSeeder` creates a demo workspace with realistic data for local use.
+
+------------------------------------------------------------------------
+
+## 5. Features and acceptance criteria
+
+Each bullet under "Done when" must have a Pest test unless marked *(manual)*.
+
+### F1. Onboarding
+
+After email verification, a user with no workspace is redirected to `/onboarding`: business name, currency (searchable select, default from browser locale if easy, else USD), timezone (default from browser), contact email (default: user email). Creates the workspace + owner membership in one transaction, then goes to the dashboard.
+
+Done when:
+- A verified user without a workspace cannot reach any app page except onboarding.
+- Submitting creates exactly one workspace and one `owner` membership.
+
+### F2. Clients
+
+- List: search (name, company, email), filter Active/Archived, columns: name/company, email, open payments count, overdue amount, next due date. Paginated, eager-loaded (no N+1).
+- Create/edit in a modal. Duplicate warning (not a block) when the email or exact name already exists in the workspace.
+- Detail page `/clients/{client}`: contact info, internal notes, totals (outstanding, overdue), purchases list, payments history (all charges across purchases, newest first), "New purchase for this client" button.
+- Archive/restore. Archived clients: hidden from pickers, never emailed, existing purchases remain visible.
+- **CSV import:** upload CSV with header row; columns `name` (required), `company_name`, `email`, `phone`, `address`, `notes`. Show a preview of the first 10 rows with per-row errors, then import valid rows. Skip rows whose email already exists (report count). Max 1,000 rows per file. Respect the plan limit (F9): import stops at the limit and reports how many were skipped.
+
+Done when:
+- CRUD, archive, restore work; another workspace's client returns 404.
+- Invalid email is rejected; missing email is allowed.
+- Import creates valid rows, skips invalid and duplicate rows, and reports counts.
+- Import respects the client limit.
+
+### F3. Catalog
+
+Simple list + modal form: name, description, default price, default type, default frequency. Archive/restore. Selecting an item in the purchase form pre-fills title, description, amount, type, frequency (all still editable).
+
+Done when:
+- CRUD + archive works, scoped to workspace.
+- Editing a catalog item does not change any existing purchase or charge.
+
+### F4. Purchases — create
+
+One page/modal, progressive:
+
+1. Client (searchable select + "New client" inline mini-form: name + email).
+2. Catalog item (optional) → pre-fills.
+3. Title, amount.
+4. Type toggle: **One-time** / **Recurring**.
+   - One-time: payment due date (required, default today+14), project deadline (optional, collapsed under "More options"), work status (default `not_started`).
+   - Recurring: frequency (monthly/yearly), first payment date (anchor), optional end date.
+5. "More options" (collapsed): description, internal notes, "Send this client email reminders" (default on, shown only if workspace client reminders are on and client has an email).
+
+On save (one transaction): purchase + charge(s) via generator + `purchase.created` activity. Redirect to purchase detail with a toast.
+
+Done when:
+- One-time purchase creates exactly one charge with the right amount and due date.
+- Recurring purchase with a past anchor creates all charges up to today+35 days.
+- Client and catalog item from another workspace are rejected.
+- Title/description/amount are snapshotted.
+
+### F5. Purchases — list and detail
+
+- List filters (tabs): All, Unpaid, Overdue, Recurring, One-time, Done, Cancelled/Ended. Search by title or client. Columns: title, client, type (+ frequency), amount, work/lifecycle status, next unpaid due date with overdue badge.
+- Detail page: header with title, client link, type, status badges (**work status and payment state visually separate**), amount. Sections: Payments (charges table: period, due date, amount, state Paid/Unpaid/Overdue/Void, action button), Details, Reminder setting toggle, Activity (newest first), Emails sent (from `email_logs` for this purchase's charges).
+- Actions: Edit, Update work status (one-time), Pause/Resume (recurring), Cancel (recurring; confirm modal explains future payments will be voided), End (one-time: sets `ended`), Delete (only when no paid charges; confirm).
+
+Done when:
+- Each filter returns exactly the right purchases (test each one with mixed data).
+- Pause stops generation; resume restarts from the next anchor date on/after resume, without creating skipped periods.
+- Cancel voids future unpaid charges and keeps paid/past ones.
+- Delete is refused if any charge is paid.
+
+### F6. Mark paid / undo
+
+- "Mark received" button on each unpaid charge — on the purchase detail page, the client detail page, **and directly in dashboard lists** (one click, then a toast with **Undo** for ~8 seconds). This one-click flow is the most-used action in the product; make it fast.
+- Undo/mark unpaid outside the toast: confirm modal.
+- Both write `paid_at`/`paid_by` and an activity (`charge.marked_paid` / `charge.marked_unpaid`) with actor.
+- Marking paid cancels any queued-but-unsent client reminder for that charge (they are also re-checked before sending, R5).
+
+Done when:
+- Marking one charge paid leaves every other charge unchanged.
+- Paid stores actor and timestamp; undo clears them and both are logged.
+- A user cannot mark another workspace's charge (404).
+
+### F7. Dashboard
+
+Top cards (each links to the matching filtered list):
+- **Overdue** — amount + count.
+- **Due in next 7 days** — amount + count.
+- **Outstanding** — total unpaid, not void (label it "Outstanding (not yet received)"; never "revenue" or "balance").
+- **Active recurring** — count + monthly-equivalent amount (yearly ÷ 12, labelled "≈ per month").
+
+Lists:
+- **Needs attention:** overdue charges, oldest first, with one-click "Mark received".
+- **Coming up (14 days):** unpaid charges due soon, with "Mark received".
+- **Project deadlines (14 days):** one-time purchases not completed with a deadline soon.
+- **Recent activity** (10 items).
+
+Empty state for a new workspace: three-step checklist — "Add a client" → "Record a purchase" → "Turn on client reminders (optional)" — with buttons.
+
+Done when:
+- Card numbers match hand-computed fixtures including paid, voided, overdue, future, and other-workspace charges.
+- Dates use the workspace timezone (test a workspace at UTC+13 and UTC-10 around midnight).
+
+### F8. Emails
+
+**R1 — Owner daily digest** (one email per workspace per day, to the owner, at 08:00 local). Sections: overdue, due today, due in next 7 days, project deadlines in next 3 days, recurring payments generated yesterday. Each item links to the app. **If all sections are empty, do not send.** Toggle in settings. `dedupe_key = digest:{workspace_id}:{local_date}`.
+
+**R2 — Client reminders** (only if workspace `client_reminders_enabled` AND purchase `client_reminders_enabled` AND client `reminders_enabled` AND client has a valid, non-bounced email AND client not archived):
+- `client_due_soon`: 3 days before due date.
+- `client_due_today`: on due date.
+- `client_overdue`: 3 days after due date, and again 10 days after. **Maximum 2 overdue emails per charge, ever.**
+- `dedupe_key = {type}:{charge_id}:{stage}` (stage e.g. `d-3`, `d0`, `o3`, `o10`).
+- Content: workspace name, purchase title, period (recurring), amount, due date, workspace contact email, and the line "If you've already paid, thank you — please ignore this message or reply to let us know." **No internal notes, no payment link, no Hub marketing.** Footer: "Sent on behalf of {workspace} via Hub."
+- From: platform address with display name = workspace name. Reply-To: workspace `contact_email`.
+
+**R3 — Preview & test:** in Settings → Reminders, show a rendered preview of each client email with sample data and a "Send a test to me" button (rate-limited).
+
+**R4 — No surprise emails (important):** a charge whose `due_date` was already in the past when it was created (backdated purchase, CSV-era data) **never triggers client reminders**. Also, turning on client reminders for the first time only affects charges due from **today onward** — it must not send a burst of overdue emails about old charges. The digest still shows them to the owner.
+
+**R5 — Re-check before send:** the send job reloads the charge and re-evaluates every condition (paid, voided, purchase status, all toggles, email validity) immediately before sending. If no longer eligible → mark log `skipped`.
+
+**R6 — Delivery:** queued mail, 3 tries with backoff. Insert the `email_logs` row (with unique `dedupe_key`) **before** dispatching; a duplicate insert means "already handled" → do nothing. On permanent failure, status `failed` with reason. On hard bounce (if the mail provider webhook is wired; otherwise skip) set `clients.email_bounced_at`. Failed client emails appear in the next owner digest.
+
+Done when:
+- Each R-rule has a test (eligibility matrix, R4 backdating, dedupe on double job run, re-check skip after mark-paid, max 2 overdue, timezone send hour, digest not sent when empty).
+- Mail content test: no internal notes appear in client email.
+
+### F9. Plan limits (Free only)
+
+`PlanEntitlements` service (single class) with `canCreate(Workspace, 'clients'|'catalog_items'|'active_purchases'): bool` and `limit()`/`usage()` helpers. Free limits: **25 active clients, 25 active catalog items, 50 active purchases** (configurable in `config/plans.php`). Over the limit: creation is blocked with a friendly message; viewing, editing, marking paid, and exporting are **never** blocked. No plan-name checks anywhere else in the code.
+
+Done when:
+- Creating past each limit is refused (UI and action level); archived items don't count.
+- Lowering a limit in config never deletes or hides existing data.
+
+### F10. Settings
+
+Tabs: **Workspace** (name, timezone, contact email, country; currency read-only once purchases exist), **Reminders** (digest on/off, client reminders on/off with an explanatory sentence, previews + test send), **Profile**, **Security** (password, 2FA, passkeys — existing), **Appearance** (existing), **Data** (export, delete account).
+
+- **Export:** one ZIP with CSVs (clients, catalog, purchases, charges), generated by a queued job, emailed as a signed, expiring (24h) download link. Only this workspace's data.
+- **Delete account:** confirm with password; deletes the workspace and all its data, then the user. Queued.
+
+Done when:
+- Export contains only own-workspace rows (test with two workspaces).
+- Delete removes all workspace rows (test every table).
+
+### F11. Activity log
+
+A small `ActivityLogger` (or model method) records the events listed in section 4. Shown on purchase detail and dashboard. No separate activity page.
+
+------------------------------------------------------------------------
+
+## 6. Architecture & code conventions
+
+- Laravel 13, Livewire 4 single-file page components (`resources/views/pages/**/⚡*.blade.php`) — follow the existing pattern. Tailwind v4, existing `x-ui.*` components (extend them; do not add a UI library). Font Awesome is already installed.
+- Do not add Composer/npm dependencies without logging it in Questions first. None should be needed: read and write CSV with PHP's built-in `SplFileObject` / `fgetcsv` / `fputcsv`, and build the export ZIP with `ZipArchive`.
+- Business logic lives in **Actions** (`app/Actions/...`, one public `handle()` each): `CreateWorkspace`, `CreatePurchase`, `MarkChargePaid`, `MarkChargeUnpaid`, `PausePurchase`, `ResumePurchase`, `CancelPurchase`, `EndPurchase`, `ImportClients`, `ExportWorkspaceData`, `DeleteAccount`. Livewire components call actions; they do not contain domain logic.
+- Services: `CurrentWorkspace`, `ChargeScheduler` (pure date math: given a purchase, return due dates up to a horizon — **unit-test this heavily**), `ChargeGenerator` (persists, idempotent), `PlanEntitlements`, `ReminderPlanner` (decides which emails are due for a workspace on a local date — pure, testable).
+- Query scopes on `Charge`: `unpaid()`, `paid()`, `notVoid()`, `overdue(Workspace)`, `dueBetween()`. Use them everywhere; no ad-hoc overdue SQL.
+- Scheduled commands (in `routes/console.php`), each `->withoutOverlapping()->onOneServer()`:
+  - `hub:generate-charges` — hourly.
+  - `hub:send-emails` — hourly (digest + client reminders for workspaces at local 08:00).
+- Every multi-record write in a DB transaction.
+- Remove code for cut features (section 2.2) and the old tables/models (`Product`, `PurchaseCycle`, `PurchaseActivity`, `ReminderNotification`, `Plan`, `Subscription`, `WorkspaceInvitation`) and their pages/tests. Replace old tests with tests for this spec.
+
+------------------------------------------------------------------------
+
+## 7. Non-functional must-haves for release
+
+- Responsive down to 360px wide; dashboard and "Mark received" usable on a phone *(manual)*.
+- Accessible basics: labels on all inputs, focus states, color is never the only signal (badges have text) *(manual)*.
+- Rate limits: login, register, password reset (Fortify defaults), test-email send (5/hour), CSV import (10/hour), export (3/hour).
+- Mail via a transactional provider (Postmark or Resend) with SPF/DKIM on the sending domain *(manual, ops)*.
+- Error tracking (Laravel Nightwatch or Sentry) and log alerts *(ops)*.
+- Daily DB backups with one tested restore *(ops)*.
+- Terms + Privacy pages linked from register and email footers (static Blade pages; text supplied by owner).
+- `/` redirects to `/login` or `/dashboard`. Marketing site is separate.
+- Larastan passes at the configured level; Pint clean; all tests green.
+
+------------------------------------------------------------------------
+
+## 8. Required test coverage (summary)
+
+Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly Jan 31 / Feb 29 leap year / yearly Feb 29 anchor → Feb 28 in non-leap years, end date, pause/resume, catch-up), generator idempotency (run twice → same rows), mark paid/undo isolation and audit, overdue/due-soon boundaries at workspace-local midnight, every email rule in F8, plan limits, export/delete isolation, dashboard numbers.
+
+------------------------------------------------------------------------
+
+## 9. Phases & task checklist (AG updates this section)
+
+### Phase 1 — Clean foundation
+**Status:** READY FOR REVIEW
+
+- [x] Remove cut-feature code, old migrations/models/pages/tests listed in section 6.
+- [x] New migrations exactly per section 4; models with casts, relations, `HasUlids`; factories with states; seeder.
+- [x] `CurrentWorkspace` service, `BelongsToWorkspace` trait + global scope, `$workspace->today()`.
+- [x] Policies for Client, CatalogItem, Purchase, Charge.
+- [x] F1 onboarding + redirect middleware.
+- [x] Settings → Workspace tab.
+- [x] Tenancy test suite skeleton (two workspaces helper) + onboarding tests.
+
+**AG notes:**
+> Built Phase 1 clean foundation:
+> - Removed cut-feature models/services/mail/pages/migrations/tests (`Product`, `PurchaseCycle`, `PurchaseActivity`, `ReminderNotification`, `Plan`, `Subscription`, `WorkspaceInvitation`, `WorkspaceContext`, `SamplePurchasesSeeder`, and old 2026-12-02 migrations/pages).
+> - Created V1.0 schema migrations (`workspaces`, `workspace_user`, `clients`, `catalog_items`, `purchases`, `charges`, `email_logs`, `activities`), models (`Workspace`, `WorkspaceUser`, `Client`, `CatalogItem`, `Purchase`, `Charge`, `EmailLog`, `Activity`), factories with states, and `DatabaseSeeder`.
+> - Added `CurrentWorkspace` (scoped in `AppServiceProvider`), `BelongsToWorkspace` trait (global scope + auto-fill `workspace_id`), `$workspace->today()`, and `ClientPolicy`, `CatalogItemPolicy`, `PurchasePolicy`, `ChargePolicy`.
+> - Implemented F1 onboarding (`/onboarding`, `CreateWorkspace` action, `EnsureHasWorkspace` middleware) and updated `CreateNewUser` so registration no longer auto-creates a workspace.
+> - Updated Settings → Workspace tab (`name`, `contact_email`, `country_code`, `timezone`, and `currency` locked once purchases exist).
+> - Reviewer fixes applied: fail-closed `BelongsToWorkspace` global scope (`whereRaw('1 = 0')` when no current workspace), request-scoped caching in `CurrentWorkspace` (cleared on `set()`/`clear()`), idempotent `CreateWorkspace::handle()` with `lockForUpdate()`, removed `users.role` / `User::$role`, and gitignored `.agents/` and `public/fonts-manifest.dev.json`.
+> - Verification: `vendor/bin/pint --dirty --format agent` (passed), `composer types:check` (passed, 0 errors), `php artisan test --compact` (`48 passed`, `137 assertions`).
+
+### Phase 2 — Clients & catalog
+**Status:** NOT STARTED
+
+- [ ] F2 client list, modal form, duplicate warning, archive/restore.
+- [ ] F2 client detail page (purchases/payments sections may be empty placeholders until Phase 3).
+- [ ] F2 CSV import with preview.
+- [ ] F3 catalog.
+- [ ] F9 `PlanEntitlements` + limits on clients and catalog.
+- [ ] Tests for F2, F3, F9 (clients/catalog part).
+
+**AG notes:**
+> _(…)_
+
+### Phase 3 — Purchases, charges, mark paid
+**Status:** NOT STARTED
+
+- [ ] `ChargeScheduler` + unit tests (all date cases in section 8).
+- [ ] `ChargeGenerator` (idempotent) + `hub:generate-charges` command + tests.
+- [ ] F4 create purchase flow (incl. inline new client).
+- [ ] F5 list with filters, detail page, pause/resume/cancel/end/delete.
+- [ ] F6 mark paid/undo (detail + client page) with activity.
+- [ ] F11 activity logger.
+- [ ] F9 active-purchase limit.
+- [ ] Client detail page: purchases + payments sections filled in.
+- [ ] Tests for F4, F5, F6, F11.
+
+**AG notes:**
+> _(…)_
+
+### Phase 4 — Dashboard
+**Status:** NOT STARTED
+
+- [ ] F7 cards, lists, one-click mark received with undo toast, empty-state checklist.
+- [ ] Dashboard numbers + timezone tests.
+
+**AG notes:**
+> _(…)_
+
+### Phase 5 — Emails
+**Status:** NOT STARTED
+
+- [ ] `email_logs` + `ReminderPlanner` (pure) + tests.
+- [ ] R1 owner digest mailable + sending.
+- [ ] R2 client reminder mailables (due soon / today / overdue).
+- [ ] R4 no-surprise rule, R5 re-check, R6 dedupe/retry/failed handling.
+- [ ] `hub:send-emails` hourly at local 08:00.
+- [ ] F10 Reminders tab: toggles, previews, test send.
+- [ ] Email tests per F8.
+
+**AG notes:**
+> _(…)_
+
+### Phase 6 — Release readiness
+**Status:** NOT STARTED
+
+- [ ] F10 Data tab: export (queued ZIP + signed link), delete account.
+- [ ] Rate limits (section 7).
+- [ ] Terms/Privacy pages + links.
+- [ ] Mobile/accessibility pass on every page *(list what you checked)*.
+- [ ] Larastan, Pint, full test suite green.
+- [ ] Ops checklist written as a short section in AG notes: mail provider, queue worker, scheduler cron, backups, error tracking — what is configured vs. what the owner must do.
+
+**AG notes:**
+> _(…)_
+
+------------------------------------------------------------------------
+
+## 10. Deviations (AG writes here)
+
+| # | Phase | What differs from spec | Why |
+|---|---|---|---|
+| | | | |
+
+------------------------------------------------------------------------
+
+## 11. Questions (AG writes here; reviewer answers inline)
+
+| # | Phase | Question | AG's interim call | Reviewer answer |
+|---|---|---|---|---|
+| | | | | |
+
+------------------------------------------------------------------------
+
+## 12. Reviewer log (Claude writes here)
+
+| Phase | Date | Result | Notes |
+|---|---|---|---|
+| 1 | 2026-12-02 | CHANGES REQUESTED | Solid work: schema matches section 4, tests/Pint/Larastan green, seeder runs, cut features fully removed. Three small fixes before Phase 2 — see below. |
+
+**Phase 1 — required fixes**
+
+1. **Workspace scope must fail closed.** `BelongsToWorkspace` currently applies **no filter** when `CurrentWorkspace::id()` is null, so any code without a resolved workspace (queued jobs, scheduled commands, a user with no membership) silently reads **every workspace's data**. Change it so a null workspace adds `whereRaw('1 = 0')` (returns nothing). Jobs and commands must then either call `CurrentWorkspace::set($workspace)` per workspace or use `withoutGlobalScope('workspace')` explicitly, as D6 says. Add a test: with no current workspace, `Client::count()` is 0 even though clients exist.
+2. **Cache the resolved workspace.** `CurrentWorkspace::get()` runs `$user->workspaces()->first()` on **every** call, and the global scope calls it on every scoped query, so each Eloquent query costs one extra query. Store the resolved workspace on the (request-scoped) service after the first lookup. Keep `set()`/`clear()` working (clear should also drop the cached value).
+3. **Make onboarding idempotent.** `CreateWorkspace::handle()` creates a second workspace on a double submit or a stale tab, because only `mount()` checks. Inside the transaction, lock the user row (`User::lockForUpdate()->find($user->id)`) and return the existing workspace if the user already has one. Add a test: calling the action twice leaves exactly one workspace.
+
+**Phase 1 — nits (fix now if quick, otherwise log as a deviation)**
+
+- `users.role` column (default `user`) and the `User::$role` attribute are leftovers from the old platform-admin idea. Roles live on `workspace_user` only, so remove them.
+- `.agents/` and `public/fonts-manifest.dev.json` are untracked: gitignore them or commit them deliberately.
+- **Process:** commit at the end of each phase (e.g. `Phase 1: clean foundation`). Right now Phase 1 is uncommitted and mixed with earlier uncommitted starter-kit changes, which makes reviewing harder. Commit Phase 1 once the fixes above are in.
+

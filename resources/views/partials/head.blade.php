@@ -12,4 +12,25 @@
 @fonts
 
 @vite(['resources/css/app.css', 'resources/js/app.js'])
-@fluxAppearance
+
+<script>
+    window.hubApplyTheme = () => {
+        const theme = localStorage.getItem('hub-theme') || 'system';
+        const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (document.documentElement.classList.contains('dark') !== dark) {
+            document.documentElement.classList.toggle('dark', dark);
+        }
+    };
+
+    window.hubApplyTheme();
+
+    if (! window.__hubThemeListenersBound) {
+        window.__hubThemeListenersBound = true;
+        new MutationObserver(window.hubApplyTheme).observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['class'],
+        });
+        document.addEventListener('livewire:navigated', window.hubApplyTheme);
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', window.hubApplyTheme);
+    }
+</script>

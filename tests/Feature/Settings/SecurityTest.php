@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Fortify\Features;
 use Livewire\Livewire;
@@ -19,6 +20,8 @@ beforeEach(function () {
 
 test('security settings page can be rendered', function () {
     $user = User::factory()->create();
+    $workspace = Workspace::factory()->create();
+    $workspace->users()->attach($user->id, ['role' => 'owner']);
 
     $response = $this->actingAs($user)
         ->withSession(['auth.password_confirmed_at' => time()])
@@ -34,6 +37,8 @@ test('security settings page can be rendered', function () {
 
 test('security settings page requires password confirmation when enabled', function () {
     $user = User::factory()->create();
+    $workspace = Workspace::factory()->create();
+    $workspace->users()->attach($user->id, ['role' => 'owner']);
 
     $response = $this->actingAs($user)
         ->get(route('security.edit'));
@@ -45,6 +50,8 @@ test('security settings page renders without two factor when feature is disabled
     config(['fortify.features' => []]);
 
     $user = User::factory()->create();
+    $workspace = Workspace::factory()->create();
+    $workspace->users()->attach($user->id, ['role' => 'owner']);
 
     $this->actingAs($user)
         ->withSession(['auth.password_confirmed_at' => time()])

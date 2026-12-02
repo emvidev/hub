@@ -1,11 +1,22 @@
 <?php
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome')->name('home');
+Route::get('/', function (): RedirectResponse {
+    if (auth()->check()) {
+        return redirect()->route('dashboard');
+    }
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::view('dashboard', 'dashboard')->name('dashboard');
+    return redirect()->route('login');
+})->name('home');
+
+Route::middleware(['auth', 'verified'])->group(function (): void {
+    Route::livewire('onboarding', 'pages::onboarding')->name('onboarding');
+});
+
+Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
+    Route::livewire('dashboard', 'pages::dashboard.index')->name('dashboard');
 });
 
 require __DIR__.'/settings.php';
