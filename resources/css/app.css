@@ -1,11 +1,10 @@
 @import 'tailwindcss';
+@import '../../vendor/livewire/flux/dist/flux.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-
-/* Preline UI */
-@import "../../node_modules/preline/variants.css";
-@source "../../node_modules/preline/dist/*.js";
+@source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
+@source '../../vendor/livewire/flux/stubs/**/*.blade.php';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -24,19 +23,6 @@
     --color-zinc-900: #171717;
     --color-zinc-950: #0a0a0a;
 
-    /* Brand Primary Color - #CEEF26 */
-    --color-primary-50: #fafee8;
-    --color-primary-100: #f4fcc5;
-    --color-primary-200: #edf98e;
-    --color-primary-300: #e3f34d;
-    --color-primary-400: #d4ea1f;
-    --color-primary-500: #ceef26;
-    --color-primary-600: #a3be0e;
-    --color-primary-700: #7b8f0f;
-    --color-primary-800: #637114;
-    --color-primary-900: #535f16;
-    --color-primary-950: #2d3507;
-
     --color-accent: var(--color-neutral-800);
     --color-accent-content: var(--color-neutral-800);
     --color-accent-foreground: var(--color-white);
@@ -51,6 +37,7 @@
 }
 
 @layer base {
+
     *,
     ::after,
     ::before,
@@ -58,22 +45,22 @@
     ::file-selector-button {
         border-color: var(--color-gray-200, currentColor);
     }
-
-    /* Adds pointer cursor to buttons */
-    button:not(:disabled),
-    [role="button"]:not(:disabled) {
-        cursor: pointer;
-    }
-
-    /* Custom button styles for more rounded corners */
-    .btn-primary {
-        @apply py-2.5 px-5 inline-flex items-center gap-x-2 text-sm font-semibold rounded-xl border border-transparent bg-primary-500 text-zinc-950 hover:bg-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none transition-all;
-    }
-    
-    .btn-secondary {
-        @apply py-2.5 px-5 inline-flex items-center gap-x-2 text-sm font-medium rounded-xl border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-200 disabled:opacity-50 disabled:pointer-events-none dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-700 transition-all;
-    }
 }
 
-/* Defaults hover styles on all devices */
-@custom-variant hover (&:hover);
+[data-flux-field]:not(ui-radio, ui-checkbox) {
+    @apply grid gap-2;
+}
+
+[data-flux-label] {
+    @apply  !mb-0 !leading-tight;
+}
+
+input:focus[data-flux-control],
+textarea:focus[data-flux-control],
+select:focus[data-flux-control] {
+    @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
+}
+
+/* \[:where(&)\]:size-4 {
+    @apply size-4;
+} */

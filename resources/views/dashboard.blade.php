@@ -1,33 +1,18 @@
-@extends('layouts.app')
-
-@section('title', 'Dashboard')
-
-@section('content')
-    @include('partials.header')
-
-    <!-- ========== MAIN CONTENT ========== -->
-    <div class="-mt-px">
-        @include('partials.sidebar')
-
-        <!-- Content -->
-        <div class="w-full lg:ps-64">
-            <div class="p-4 sm:p-6 space-y-4 sm:space-y-6">
-                <!-- Page Header -->
-                <div class="flex justify-between items-center">
-                    <div>
-                        <h1 class="text-2xl font-semibold text-zinc-900 dark:text-white">Dashboard</h1>
-                        <p class="text-sm text-zinc-600 dark:text-zinc-400">Welcome back, {{ auth()->user()->name }}!</p>
-                    </div>
-                </div>
-
-                <!-- Stats Cards - Lazy Loaded Livewire Component -->
-                <livewire:dashboard.stats lazy />
-
-                <!-- Recent Activity - Lazy Loaded Livewire Component -->
-                <livewire:dashboard.recent-activity lazy />
+<x-layouts::app :title="__('Dashboard')">
+    <div class="flex h-full w-full flex-1 flex-col gap-4 rounded-xl">
+        <div class="grid auto-rows-min gap-4 md:grid-cols-3">
+            <div class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
+                <x-placeholder-pattern class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
+            </div>
+            <div class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
+                <x-placeholder-pattern class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
+            </div>
+            <div class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
+                <x-placeholder-pattern class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
             </div>
         </div>
-        <!-- End Content -->
+        <div class="relative h-full flex-1 overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
+            <x-placeholder-pattern class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
+        </div>
     </div>
-    <!-- ========== END MAIN CONTENT ========== -->
-@endsection
+</x-layouts::app>
