@@ -696,7 +696,7 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 
 
 ### Phase 11 — Email wording and design pass
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** the owner found wording that doesn't fit, e.g. the client footer *"Sent by Hub on behalf of EMVI Technologies. Don't want these reminders? Reply and let EMVI Technologies know."* That opt-out line came from the reviewer's Phase 5 carry-over and was a mistake: these are payment requests the client owes, so inviting them to stop the reminders works against the owner. Spam complaints are already handled by Phase 7. The emails also ask the client to "reply" up to four times, repeat "already paid" twice, and show jargon to owners ("generated", "signed link", raw SMTP errors). **Use the copy below exactly**, in both the HTML and the plain-text versions, and in the Reminders settings previews. Subjects stay as they are unless stated.
 
@@ -793,7 +793,7 @@ Build these as small Blade partials under `resources/views/components/mail/` (`b
 
 
 ### Phase 12 — Mobile-first redesign of the whole app
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Order (read first):** do **12a**, set Status to `12a READY FOR REVIEW` and stop, so the owner can approve the visual direction. Then do **Phase 11** (emails) using the same tokens, then **12b**. Phase 11's email design section must follow the colors and status system decided in 12a.
 
@@ -907,6 +907,7 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 | 10 | 2026-12-03 | APPROVED | Commit `fdbe6fa`. Icons mapped and unknown names now throw in local/testing; every status change except Mark received goes through the confirm modal with `Js::from` payloads (no `addslashes` or native confirms left); the shared create form locks the client and re-checks it server-side, then redirects to the new purchase; `displayName()` used for owners, emails still greet by person; work status hidden and refused for recurring purchases; CSV template route is registered before `clients/{client}`; catalog detail authorizes via policy; `country_code` dropped; logo upload validates type, size and dimensions, cleans up on replace, remove and account deletion; client emails never show the Hub logo. 105 tests, Larastan, Pint green. Two polish items below. |
 | 10 polish | 2026-12-03 | DONE | Commit `7315959`: the real logo mark plus "Hub" wordmark at 240×80 with fixed 120×40 in owner emails; `#[Locked]` on the three create-form props. 105 tests, Larastan, Pint green. **All phases 1–10 approved; the build is release-ready pending the owner's launch checklist.** |
 | 12a | 2026-12-03 | CODE APPROVED | Commit `f991448` (plus `f856c3f`, the select popover). Tokens in `@theme` with dark values, the five-status pill, `card`/`kpi`/`list-row`/`bottom-sheet`/`empty-state`, mobile bottom tab bar with `aria-current` and the "+" create sheet, page-title top bar with back arrow, content padded clear of the bar, dashboard regrouped into Needs action / Coming up with a collapsed activity list, and a shell test. `PRODUCT.md` and `DESIGN.md` written. 106 tests, Larastan, Pint green. No screenshots were saved (only Playwright logs), so the owner checks the look directly. Four fixes to fold into 12b below. |
+| 11 + 12b | 2026-12-03 | APPROVED | Commit `863f47e`. Emails: exact copy, shared mail components, status pills, `brand_color` with luminance-based button text, ink accent, no opt-out line, raw errors hidden, dark mode. App: ink accent with indigo kept for Upcoming, all four 12a fixes (focus trap, token utilities, safe areas, gitignore), list rows under `md`, sticky filter chips, "⋯" action sheets, skeletons, correct mobile keyboards, and saved screenshots, which I reviewed. 110 tests, Larastan, Pint, build green. **Process:** the Phase 11 box for Gmail/Apple Mail/Outlook was ticked, but the emails were only rendered in Playwright; don't tick manual checks that weren't done. The live inbox test is on the owner. Polish below. |
 
 **Phase 1 — required fixes**
 
@@ -1022,4 +1023,17 @@ The manual screen check (purchase, client and catalog detail, and settings at 36
 - Links in body text: ink with an underline (not colored), so color always means status.
 - Update `DESIGN.md` (accent, rationale: "color is reserved for status") and the `@theme` / `.dark` tokens. Check AA contrast for both themes, including focus rings on dark surfaces.
 - **Emails (Phase 11):** owner emails use the ink accent; client emails use the workspace `brand_color` if set, otherwise the ink accent (not indigo). Pick the button text color from the luminance rule as already specified.
+
+**Phases 11 & 12 — polish (one commit, no new phase)**
+
+1. **Status words don't follow the five-status system yet** (seen on purchase detail and client detail):
+   - Purchase header pill "Unpaid" in **amber**: amber means *due today*. Show the next payment's real status with the shared `status-pill` (Upcoming / Due today / Overdue), or drop the pill.
+   - The frequency tag "Monthly" is indigo: make it neutral. Indigo is only for Upcoming.
+   - Payment rows: "Paid" → **"Received"** (green); unpaid future rows "Unpaid" → **"Upcoming"**; past-due rows → **"{n} days overdue"**; due today → **"Due today"**. Use `status-pill` everywhere (purchase detail, client detail, catalog detail, purchases filters stay as they are).
+   - The section heading "Charges" → **"Payments"**. Grep the views for any other user-facing "charge"/"charges" and replace it with "payment(s)" (code and DB names stay).
+   - On a received row, the button "Undo" → **"Mark unpaid"** ("Undo" is only for the 8-second toast). It still goes through the confirm modal.
+2. **Dashboard empty states are too tall on a phone.** "All caught up" and "Nothing coming up" take about 200px each in dashed boxes. Inside a card, an empty section is one muted line with an icon (about 48px). If both Needs action and Coming up are empty, show a single "All caught up" card instead of two.
+3. **Amount field starts at "0.00".** Start it empty with a placeholder (e.g. `1500`), so the owner doesn't have to delete the zeros on a phone.
+4. **Rupiah shows ".00" everywhere** ("IDR 1,171,217.00"). Rupiah amounts aren't written with cents in practice. In `Currency::format`, show **no decimals for IDR** when the fraction is zero. Storage stays in minor units; don't change `fractionDigits`. Apply the same rule in emails. One unit test.
+5. **Email detail rows:** the label "Invoice no." wraps onto two lines at 360px. Give the label column `white-space: nowrap` and a minimum width.
 
