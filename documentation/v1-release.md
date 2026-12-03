@@ -622,7 +622,7 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 
 
 ### Phase 10 — Owner feedback: usability, catalog detail, logos
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** feedback from the owner after using the app. Do the Phase 9 polish items first if they aren't done yet.
 
@@ -729,6 +729,8 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 | 7 | 2026-12-03 | APPROVED | Commits `15c266d`. Basic auth with `hash_equals`; 404 when not configured; matches only by `Metadata.email_log_id` (no cross-tenant email matching, tested); idempotent with row locks; soft bounces ignored; recovery on email change; badge, callout and digest section. One nit and one process note below. |
 | 8 | 2026-12-03 | APPROVED | Commits `0477aac`, `6672fac`. Shared table layout with preheader and plain-text parts for all three emails; per-stage copy; second-overdue copy only after a sent overdue email; owner text is escaped inside the `{!! !!}` sentences; payment link `https`-only and instructions escaped with `nl2br(e())`; no Hub legal links in client emails; digest subject with counts, 10-row caps. Preview iframe fix is a nice touch. 93 tests, Larastan, Pint green. Carry-overs below. |
 | 9 | 2026-12-03 | APPROVED | Commit `49ceb60`. All four 7/8 carry-overs done and tested (Reply-To falls back to the owner; contact email required while reminders are on, enforced from both settings tabs; late bounce for an old address no longer flags the new one; mail `lang` uses the locale). Auth panel copy is exact, the compact version shows above the form below `lg`, the form keeps the `h1`, and the free-client count comes from config. Invoice number: authorized, trimmed, refused on void charges, logged, shown in reminder/digest/export. The digest section uses the shared `dueBetween` scope, is capped at 10, and alone is enough to send. Tooling kept out of the commit. 98 tests, Larastan, Pint green. Two small polish items below; the manual screen check is now on the owner. |
+| 9 polish | 2026-12-03 | DONE | Commit `a5ce2a0`: toggle disabled when the digest is off (tested), invoice labels translated. |
+| 10 | 2026-12-03 | APPROVED | Commit `fdbe6fa`. Icons mapped and unknown names now throw in local/testing; every status change except Mark received goes through the confirm modal with `Js::from` payloads (no `addslashes` or native confirms left); the shared create form locks the client and re-checks it server-side, then redirects to the new purchase; `displayName()` used for owners, emails still greet by person; work status hidden and refused for recurring purchases; CSV template route is registered before `clients/{client}`; catalog detail authorizes via policy; `country_code` dropped; logo upload validates type, size and dimensions, cleans up on replace, remove and account deletion; client emails never show the Hub logo. 105 tests, Larastan, Pint green. Two polish items below. |
 
 **Phase 1 — required fixes**
 
@@ -823,4 +825,11 @@ After these, Phase 6 and V1 are done. Set Status to READY FOR REVIEW and stop.
 2. **Untranslated label:** `purchases/show` builds `'Invoice #'.$charge->invoice_number` in two places without `__()`. Use `__('Invoice #:number', ['number' => ...])`, as the emails do.
 
 The manual check of `/login` and `/register` (360px, tablet, desktop, light/dark) is moved to the owner's launch checklist.
+
+**Phase 10 — polish (small; one commit)**
+
+1. **The Hub logo PNG is a placeholder.** `public/images/hub-logo.png` is a 120×40 "H"-box-plus-text graphic, not the real app logo (`components/app-logo-icon.blade.php`), and it's 1× so it looks blurry on phones. Render the real logo mark plus "Hub" wordmark to a 240×80 PNG (transparent background), and keep `width="120" height="40"` in the email markup.
+2. **Mark `lockedClientId`, `lockedCatalogItemId` and `initialClientId` as `#[Locked]`** in `purchases/⚡create-form`. The server already re-checks the workspace, so this isn't a leak, but the browser shouldn't be able to change a "locked" value.
+
+The manual screen check (purchase, client and catalog detail, and settings at 360px and desktop, light/dark) is on the owner's launch checklist.
 
