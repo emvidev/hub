@@ -144,7 +144,7 @@ it('computes dashboard card metrics accurately and excludes paid, voided, and fo
         'overdue_count' => 1,
         'due_soon_minor' => 10000,
         'due_soon_count' => 1,
-        'outstanding_minor' => 140000, // 10000 + 10000 + 120000
+        'outstanding_minor' => 10000, // overdue + due today only (excludes future forecasts)
         'active_recurring_count' => 2,
         'monthly_equivalent_minor' => 20000, // 10000 + (120000 / 12)
         'currency' => 'USD',

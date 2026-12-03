@@ -73,8 +73,7 @@ new #[Title('Dashboard')] class extends Component
         $dueSoonCount = (clone $dueSoonQuery)->count();
 
         $outstandingMinor = (int) Charge::query()
-            ->unpaid()
-            ->notVoid()
+            ->outstanding($workspace)
             ->sum('amount_minor');
 
         $activeRecurring = Purchase::query()
@@ -276,7 +275,7 @@ new #[Title('Dashboard')] class extends Component
                         <p class="mt-2 font-medium text-zinc-950 dark:text-white">{{ __('Turn on client reminders (optional)') }}</p>
                         <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Send gentle due-date reminders automatically.') }}</p>
                     </div>
-                    <x-ui.button size="sm" variant="outline" :href="route('workspace.settings')" wire:navigate>{{ __('Workspace settings') }}</x-ui.button>
+                    <x-ui.button size="sm" variant="outline" :href="route('settings.reminders')" wire:navigate>{{ __('Reminder settings') }}</x-ui.button>
                 </div>
             </div>
         </section>
@@ -294,7 +293,7 @@ new #[Title('Dashboard')] class extends Component
             </p>
         </a>
 
-        <a href="{{ route('purchases.index', ['filter' => 'unpaid']) }}" wire:navigate class="group rounded-2xl border border-zinc-200 bg-white p-5 transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700">
+        <a href="{{ route('purchases.index', ['filter' => 'due_soon']) }}" wire:navigate class="group rounded-2xl border border-zinc-200 bg-white p-5 transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700">
             <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">{{ __('Due in next 7 days') }}</p>
             <p class="mt-2 text-2xl font-semibold text-zinc-950 dark:text-white">
                 <x-ui.money :amount-minor="$this->metrics['due_soon_minor']" :currency="$this->metrics['currency']" />
@@ -309,7 +308,7 @@ new #[Title('Dashboard')] class extends Component
             <p class="mt-2 text-2xl font-semibold text-zinc-950 dark:text-white">
                 <x-ui.money :amount-minor="$this->metrics['outstanding_minor']" :currency="$this->metrics['currency']" />
             </p>
-            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Total unpaid across active charges') }}</p>
+            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Overdue plus due today') }}</p>
         </a>
 
         <a href="{{ route('purchases.index', ['filter' => 'recurring']) }}" wire:navigate class="group rounded-2xl border border-zinc-200 bg-white p-5 transition-colors hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700">

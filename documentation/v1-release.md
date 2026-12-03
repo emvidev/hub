@@ -408,7 +408,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Added `tests/Unit/ChargeSchedulerTest.php` and `tests/Feature/PurchasesTest.php` covering all Phase 3 features and reviewer fixes; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (73 passed, 289 assertions) all pass.
 
 ### Phase 4 — Dashboard
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 - [x] F7 cards, lists, one-click mark received with undo toast, empty-state checklist.
 - [x] Dashboard numbers + timezone tests.
@@ -420,18 +420,22 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Added `tests/Feature/DashboardTest.php` covering empty state, hand-computed card metrics (paid/voided/paused/foreign excluded), one-click mark paid + undo + 404 isolation, and `Pacific/Apia` (`UTC+13`) / `Pacific/Honolulu` (`UTC-10`) midnight boundary tests; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (75 passed, 318 assertions) all pass.
 
 ### Phase 5 — Emails
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
-- [ ] `email_logs` + `ReminderPlanner` (pure) + tests.
-- [ ] R1 owner digest mailable + sending.
-- [ ] R2 client reminder mailables (due soon / today / overdue).
-- [ ] R4 no-surprise rule, R5 re-check, R6 dedupe/retry/failed handling.
-- [ ] `hub:send-emails` hourly at local 08:00.
-- [ ] F10 Reminders tab: toggles, previews, test send.
-- [ ] Email tests per F8.
+- [x] `email_logs` + `ReminderPlanner` (pure) + tests.
+- [x] R1 owner digest mailable + sending.
+- [x] R2 client reminder mailables (due soon / today / overdue).
+- [x] R4 no-surprise rule, R5 re-check, R6 dedupe/retry/failed handling.
+- [x] `hub:send-emails` hourly at local 08:00.
+- [x] F10 Reminders tab: toggles, previews, test send.
+- [x] Email tests per F8.
 
 **AG notes:**
-> _(…)_
+> - Completed Phase 4 carry-overs: added `Charge::scopeOutstanding(Workspace)` (`due_date <= today`) and used it on Dashboard and Client detail; added `due_soon` filter tab to `purchases/index` and linked the "Due in next 7 days" card to it; pointed Dashboard checklist step 3 to `route('settings.reminders')`.
+> - Added `client_reminders_enabled_at` to `workspaces` (stamped when client reminders are enabled) and implemented pure `ReminderPlanner` (R2 eligibility matrix, `d-3`/`d0`/`o3`/`o10` stages, max 2 overdue cap, R4 backdated & pre-enable guards) with `tests/Unit/ReminderPlannerTest.php`.
+> - Implemented `OwnerDailyDigestMail`, `ClientPaymentReminderMail` (workspace From name, `contact_email` Reply-To, no internal notes), `SendOwnerDigestJob`, `SendClientReminderJob` (R5 re-check, 3 retries with backoff, failure logging, D6 workspace scoping), and `EmailDispatcher` (`email_logs` dedupe insert before dispatch).
+> - Registered `hub:send-emails` hourly command in `routes/console.php` dispatching at local hour `08`, and built `resources/views/pages/settings/⚡reminders.blade.php` (toggles, sample previews, rate-limited test send) + navigation in `settings/layout.blade.php` and `sidebar.blade.php`.
+> - Added `tests/Feature/EmailsTest.php` covering R1–R6, timezone send hour, and Reminders settings; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (82 passed, 388 assertions) all pass.
 
 ### Phase 6 — Release readiness
 **Status:** NOT STARTED
@@ -474,6 +478,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 | 2 | 2026-12-03 | APPROVED | Re-review of commit `1bd2c38`: restoring is now blocked at the limit through the shared `ToggleArchive` action (tested), and CSV import handles the BOM and `;` separator (tested). 56 tests, Larastan, Pint green. One small UI carry-over below. Phase 3 may start. |
 | 3 | 2026-12-03 | CHANGES REQUESTED | Big phase, well structured: actions and services as specified, Charge scopes used consistently, generator locks + unique key, the command sets and clears the workspace per tenant, every handler authorizes, and all "done when" tests exist. 69 tests, Larastan, Pint green. Most fixes below come from a gap **in my spec** (D4), not from AG's code: because charges are generated 35 days ahead, the next charge already exists when the user pauses, ends or edits, and the spec didn't say what happens to it. |
 | 3 | 2026-12-03 | APPROVED | Re-review of commit `4eca12a`: all 5 fixes and 3 nits in, each with a test. Generation starts from max sequence + 1, pause deletes forecasts, end and earlier end date void them through the shared `voidForecasts`, auto-end happens only after `end_date`, and edits update unpaid forecasts. 73 tests, Larastan, Pint green. Two small carry-overs below. Phase 4 may start. |
+| 4 | 2026-12-03 | APPROVED | Commit `4db230c`. Clean dashboard: all figures go through the `Charge` scopes, lists are eager-loaded, one-click Mark received authorizes and has an 8s Undo, the empty-state checklist works, and there are midnight tests for UTC+13 and UTC-10. The Phase 3 carry-over is done and tested. 75 tests, Larastan, Pint green. Two small carry-overs below (one is a spec refinement from me). Phase 5 may start. |
 
 **Phase 1 — required fixes**
 
@@ -521,4 +526,10 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 
 - **An end date in the past voids charges that are already due.** `saveEdit` calls `voidForecasts($purchase, end_date + 1 day)`. If the user sets an end date in the past, that also voids unpaid charges that are already overdue, which are history under the D4 clarification. Use `max(end_date + 1 day, today)` as the starting date. One test.
 - **Process:** set the phase **Status** to `READY FOR REVIEW` when you hand over. The Phase 3 fix round left it at `CHANGES REQUESTED`.
+
+**Phase 4 carry-overs (do these first in Phase 5)**
+
+1. **Spec refinement: "Outstanding" should mean money owed now.** It currently sums every unpaid charge, including forecasts up to 35 days ahead. So next month's retainer counts as "outstanding" the moment it's generated, and the figure jumps depending on the horizon. Change the dashboard card **and** the client detail "Outstanding" total to unpaid, not void, with `due_date <= today`, i.e. overdue plus due today. Forecasts already appear in "Due in next 7 days" and "Coming up". Add an `outstanding()` scope on `Charge` and use it in both places. Update the dashboard metrics test.
+2. **The "Due in next 7 days" card opens the wrong list.** It links to the **Unpaid** filter, which shows everything unpaid. Add a **Due soon** tab to the purchases list (purchases with an unpaid, not-void charge due between today and today + 7) and point the card at it. One filter test.
+3. When the Reminders settings tab exists (this phase), point the checklist's step 3 ("Turn on client reminders") at it instead of Workspace settings.
 

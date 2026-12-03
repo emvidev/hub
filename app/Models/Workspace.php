@@ -23,6 +23,7 @@ class Workspace extends Model
         'contact_email',
         'plan',
         'client_reminders_enabled',
+        'client_reminders_enabled_at',
         'digest_enabled',
     ];
 
@@ -38,6 +39,7 @@ class Workspace extends Model
     {
         return [
             'client_reminders_enabled' => 'boolean',
+            'client_reminders_enabled_at' => 'datetime',
             'digest_enabled' => 'boolean',
         ];
     }

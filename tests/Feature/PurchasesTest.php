@@ -123,12 +123,18 @@ it('filters purchases on index and enforces active_purchases limit on free plan'
     $action = app(CreatePurchase::class);
 
     foreach (range(1, 5) as $i) {
+        $dueDate = match ($i) {
+            1 => now()->subDays(3)->toDateString(),
+            4 => now()->addDays(5)->toDateString(),
+            default => now()->addDays(10)->toDateString(),
+        };
+
         $purchase = $action->handle($workspace, $user, [
             'client_id' => $client->id,
             'title' => "Purchase {$i}",
             'amount_minor' => 10000,
             'type' => 'one_time',
-            'due_date' => $i === 1 ? now()->subDays(3)->toDateString() : now()->addDays(10)->toDateString(),
+            'due_date' => $dueDate,
             'work_status' => $i === 2 ? 'completed' : 'not_started',
         ]);
 
@@ -154,6 +160,10 @@ it('filters purchases on index and enforces active_purchases limit on free plan'
         ->test('pages::purchases.index')
         ->set('filter', 'overdue')
         ->assertSee('Purchase 1')
+        ->assertDontSee('Purchase 3')
+        ->set('filter', 'due_soon')
+        ->assertSee('Purchase 4')
+        ->assertDontSee('Purchase 1')
         ->assertDontSee('Purchase 3')
         ->set('filter', 'done')
         ->assertSee('Purchase 2')

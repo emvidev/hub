@@ -1,0 +1,146 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Mail\OwnerDailyDigestMail;
+use App\Models\Charge;
+use App\Models\EmailLog;
+use App\Models\Purchase;
+use App\Models\Workspace;
+use App\Services\CurrentWorkspace;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Throwable;
+
+class SendOwnerDigestJob implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 3;
+
+    public function __construct(
+        public readonly string $emailLogId,
+        public readonly string $localDate,
+    ) {}
+
+    /**
+     * @return list<int>
+     */
+    public function backoff(): array
+    {
+        return [60, 300, 900];
+    }
+
+    public function handle(CurrentWorkspace $currentWorkspace): void
+    {
+        $log = EmailLog::withoutGlobalScope('workspace')->find($this->emailLogId);
+
+        if ($log === null || $log->status !== 'queued') {
+            return;
+        }
+
+        $workspace = Workspace::query()->find($log->workspace_id);
+
+        if ($workspace === null || ! $workspace->digest_enabled) {
+            $log->update(['status' => 'skipped']);
+
+            return;
+        }
+
+        $currentWorkspace->set($workspace);
+
+        try {
+            $today = $workspace->today();
+            $todayDate = $today->toDateString();
+
+            $overdue = Charge::query()
+                ->with(['purchase.client'])
+                ->overdue($workspace)
+                ->orderBy('due_date')
+                ->get();
+
+            $dueToday = Charge::query()
+                ->with(['purchase.client'])
+                ->dueBetween($todayDate, $todayDate)
+                ->orderBy('id')
+                ->get();
+
+            $dueSoon = Charge::query()
+                ->with(['purchase.client'])
+                ->dueBetween($today->addDay(), $today->addDays(7))
+                ->orderBy('due_date')
+                ->get();
+
+            $deadlines = Purchase::query()
+                ->with('client')
+                ->where('type', 'one_time')
+                ->where('status', 'active')
+                ->where('work_status', '!=', 'completed')
+                ->whereNotNull('deadline')
+                ->whereDate('deadline', '>=', $todayDate)
+                ->whereDate('deadline', '<=', $today->addDays(3)->toDateString())
+                ->orderBy('deadline')
+                ->get();
+
+            $yesterdayStartUtc = $today->subDay()->startOfDay()->utc();
+            $yesterdayEndUtc = $today->subDay()->endOfDay()->utc();
+
+            $generatedYesterday = Charge::query()
+                ->with(['purchase.client'])
+                ->whereHas('purchase', fn ($query) => $query->where('type', 'recurring'))
+                ->whereBetween('created_at', [$yesterdayStartUtc, $yesterdayEndUtc])
+                ->orderBy('due_date')
+                ->get();
+
+            $failedEmails = EmailLog::query()
+                ->where('status', 'failed')
+                ->where('type', '!=', 'digest')
+                ->whereBetween('updated_at', [$yesterdayStartUtc, $yesterdayEndUtc])
+                ->get();
+
+            $sections = [
+                'overdue' => $overdue,
+                'due_today' => $dueToday,
+                'due_soon' => $dueSoon,
+                'deadlines' => $deadlines,
+                'generated_yesterday' => $generatedYesterday,
+                'failed_emails' => $failedEmails,
+            ];
+
+            $allEmpty = collect($sections)->every(fn ($collection): bool => $collection->isEmpty());
+
+            if ($allEmpty) {
+                $log->update(['status' => 'skipped']);
+
+                return;
+            }
+
+            Mail::to($log->recipient_email)->send(new OwnerDailyDigestMail(
+                workspace: $workspace,
+                localDate: $this->localDate,
+                sections: $sections,
+            ));
+
+            $log->update([
+                'status' => 'sent',
+                'sent_at' => now(),
+            ]);
+        } finally {
+            $currentWorkspace->clear();
+        }
+    }
+
+    public function failed(Throwable $exception): void
+    {
+        $log = EmailLog::withoutGlobalScope('workspace')->find($this->emailLogId);
+
+        if ($log !== null) {
+            $log->update([
+                'status' => 'failed',
+                'failure_reason' => Str::limit($exception->getMessage(), 500),
+            ]);
+        }
+    }
+}

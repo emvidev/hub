@@ -204,6 +204,7 @@ new #[Title('Purchases')] class extends Component
                 });
             })
             ->when($this->filter === 'unpaid', fn (Builder $query): Builder => $query->whereHas('charges', fn (Builder $q) => $q->unpaid()->notVoid()))
+            ->when($this->filter === 'due_soon', fn (Builder $query): Builder => $query->whereHas('charges', fn (Builder $q) => $q->dueBetween($today, $workspace->today()->addDays(7))))
             ->when($this->filter === 'overdue', fn (Builder $query): Builder => $query->whereHas('charges', fn (Builder $q) => $q->overdue($workspace)))
             ->when($this->filter === 'recurring', fn (Builder $query): Builder => $query->where('type', 'recurring'))
             ->when($this->filter === 'one_time', fn (Builder $query): Builder => $query->where('type', 'one_time'))
@@ -335,6 +336,7 @@ new #[Title('Purchases')] class extends Component
                 @foreach ([
                     'all' => __('All'),
                     'unpaid' => __('Unpaid'),
+                    'due_soon' => __('Due soon'),
                     'overdue' => __('Overdue'),
                     'recurring' => __('Recurring'),
                     'one_time' => __('One-time'),

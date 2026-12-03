@@ -12,6 +12,7 @@
     <nav class="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800" aria-label="{{ __('Settings navigation') }}">
         @foreach ([
             ['workspace.settings', 'workspace.*', 'Workspace', 'building'],
+            ['settings.reminders', 'settings.reminders*', 'Reminders', 'bell'],
             ['profile.edit', 'profile.*', 'Profile', 'user'],
             ['security.edit', 'security.*', 'Security', 'shield-halved'],
             ['appearance.edit', 'appearance.*', 'Appearance', 'palette'],

@@ -103,14 +103,11 @@ new #[Title('Client details')] class extends Component
         $today = $workspace->today()->toDateString();
 
         $outstanding = (int) $this->client->charges()
-            ->whereNull('charges.paid_at')
-            ->whereNull('charges.voided_at')
+            ->outstanding($workspace)
             ->sum('charges.amount_minor');
 
         $overdue = (int) $this->client->charges()
-            ->whereNull('charges.paid_at')
-            ->whereNull('charges.voided_at')
-            ->whereDate('charges.due_date', '<', $today)
+            ->overdue($workspace)
             ->sum('charges.amount_minor');
 
         return [

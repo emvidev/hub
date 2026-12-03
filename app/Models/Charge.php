@@ -91,6 +91,17 @@ class Charge extends Model
      * @param  Builder<Charge>  $query
      * @return Builder<Charge>
      */
+    public function scopeOutstanding(Builder $query, Workspace $workspace): Builder
+    {
+        return $query->unpaid()
+            ->notVoid()
+            ->whereDate('due_date', '<=', $workspace->today()->toDateString());
+    }
+
+    /**
+     * @param  Builder<Charge>  $query
+     * @return Builder<Charge>
+     */
     public function scopeDueBetween(Builder $query, CarbonInterface|string $start, CarbonInterface|string $end): Builder
     {
         $startDate = $start instanceof CarbonInterface ? $start->toDateString() : Carbon::parse($start)->toDateString();
