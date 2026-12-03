@@ -1358,7 +1358,7 @@ Do this **before anything else in this phase**, and only after Phases 16 and 17 
 3. Sign up again on the live site; any test accounts made before are gone.
 
 ### Phase 19 — Simplify clients: business + person in charge only
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** the owner finds Phase 18's client model overcomplicated. Owner decision: a client is a **business** with **one person in charge (PIC)**.
 - **No** type switch, **no** legal entity section, **no** PIC role.
@@ -1401,6 +1401,37 @@ Hub isn't live and the production database will be rebuilt, so **edit the existi
 - [x] Bounce tests stay green.
 - [x] Playwright screenshot of the create form at 390 px and desktop, light and dark.
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push**: the owner pushes and deploys on their own call.
+
+### Phase 20 — User type: app owner account
+**Status:** NOT STARTED
+
+**Why:** the owner wants a **user type** so Hub knows which account is the **app owner** (EMVI), the person who runs Hub itself. That's different from a business's own "owner" role in a workspace. An app-owner dashboard comes in **v2**; this phase only adds the field and uses it where Hub already has app-owner features (the admin feedback page). Hub isn't live and prod will be rebuilt, so **edit the existing `create_users_table` migration directly**.
+
+**No new packages.**
+
+#### A. Data model
+- [ ] `users.type`: string, not null, default **`customer`**. Add a backed enum `App\Enums\UserType` with cases `Customer = 'customer'` and `AppOwner = 'app_owner'`. Cast it on `User`, and add `User::isAppOwner()`.
+- [ ] **Never mass-assignable:** keep it out of `#[Fillable]`. Registration, the Google/Apple sign-in and profile updates can't set it. Test that a request trying to set `type` is ignored.
+
+#### B. Making someone the app owner (no UI)
+- [ ] An Artisan command: `php artisan hub:app-owner {email}` sets the type to `app_owner`, and `--revoke` sets it back to `customer`. It prints the result, and errors clearly if no such user exists.
+- [ ] The local `DatabaseSeeder` makes its seeded test user an app owner, so the admin page works locally.
+
+#### C. Use it
+- [ ] The `admin-feedback` gate becomes: `isAppOwner()` **and** a verified email **and** two-factor confirmed. It no longer compares against `HUB_ADMIN_EMAIL`. Keep the 404 fallback.
+- [ ] `HUB_ADMIN_EMAIL` stays only as the **inbox** for app-owner emails (new feedback, the weekly stats, backup failures). Reviewer's call: a mailbox address is configuration, while access belongs on the account. Update its comment in `.env.production.example`, and in the launch checklist (`documentation/launch-checklist.md`) say: after signing up on prod, run `php artisan hub:app-owner you@example.com` from `/var/www/hub/current`, then turn on 2FA.
+- [ ] Nothing else in the app changes for app owners. They still have their own workspace like any customer. **No v2 dashboard work.**
+
+#### D. Also fix
+- [ ] The stale PHPDoc array shape for the import preview in `clients/⚡index.blade.php` (remove `type` and `legal_name`).
+
+#### E. Tests
+- [ ] The default type is `customer`; a mass-assignment attempt is ignored.
+- [ ] The command promotes a user, `--revoke` reverts, and an unknown email errors.
+- [ ] The admin feedback page:
+  - shows for an app owner with a verified email and 2FA;
+  - returns 404 for an app owner without 2FA, and for a customer **even when their email equals `HUB_ADMIN_EMAIL`**.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ## 10. Deviations (AG writes here)
 
@@ -1452,6 +1483,7 @@ Hub isn't live and the production database will be rebuilt, so **edit the existi
 | 17 | 2026-12-03 | CHANGES REQUESTED | Commit `b675e49`. Good: provider whitelist plus "configured" check (404 otherwise), Apple callback CSRF-exempt, verified-email rule, 2FA hand-off through `login.id` and `TwoFactorAuthenticationChallenged`, password-less users can't log in with an empty password, the last sign-in method can't be removed, export and deletion covered, version and build via `REVISION`, form-first mobile layout. **Two blocking issues**, see "Phase 17 — required fixes". |
 | 16 + 17 fixes | 2026-12-03 | APPROVED | Commits `954a85d` and `bb4ffda`. Backups are now Spatie, **database only**, on the local `backups` disk (`storage/app/private/backups`), unencrypted, `backup:clean` at 02:00 and `backup:run --only-db` at 02:30 UTC, production only, kept for 3 days; the Spaces disk and the s3 package are removed. Apple uses `stateless()` for redirect and callback; Google stays stateful. Linking a social login to an **unverified** existing user first clears the password, two-factor, passkeys and remember token and deletes the user's sessions; tested. One leftover: Spatie still emails `HUB_ADMIN_EMAIL` if a backup **fails** (no success emails). Kept, as it costs nothing to set up; turn it off on request. The reviewer removed the leftover `BACKUP_*` lines from `.env.production.example` and the stale backup lines in the docs. |
 | 18 | 2026-12-03 | APPROVED | Commit `1231122`. Migrations consolidated to 14 files (one per table, `country_code` gone, `password` nullable from the start). The reviewer rebuilt the schema from empty and confirmed the final columns of `users`, `workspaces`, `charges` and `email_logs`; AG's `SHOW CREATE TABLE` comparison is in section 10. `clients` is created in the business / legal entity / PIC shape. `displayName()` = `name`, reminders greet `greetingName()` (PIC, falling back to the business name), and there's a Business / Individual switch in the form. 148 tests, Larastan, Pint green. **Owner:** rebuild the prod database once (section F) before deploying. |
+| 19 | 2026-12-03 | APPROVED | Commit `7e98e0b`. `clients` is now name, address, contact_name, email, phone, notes, reminders_enabled, email_bounced_at, archived_at (the migration was edited in place). Type, legal, tax and role are gone from code, views and tests, apart from one stale PHPDoc array shape for the import preview in `clients/⚡index.blade.php` (still lists `type` and `legal_name`), which is fixed in Phase 20. 147 tests, Larastan, Pint green. |
 
 **Phase 1 — required fixes**
 
