@@ -65,6 +65,18 @@
         </ul>
     @endif
 
+    @if ($sections['bounced_clients']->isNotEmpty())
+        <h3 style="font-size: 15px; margin-top: 24px; color: #dc2626;">{{ __('Bounced emails') }}</h3>
+        <ul style="padding-left: 18px;">
+            @foreach ($sections['bounced_clients'] as $bouncedClient)
+                <li style="margin-bottom: 6px;">
+                    <a href="{{ route('clients.show', $bouncedClient) }}" style="color: #18181b; font-weight: 600;">{{ $bouncedClient->name }}</a>
+                    ({{ $bouncedClient->email }})
+                </li>
+            @endforeach
+        </ul>
+    @endif
+
     @if ($sections['failed_emails']->isNotEmpty())
         <h3 style="font-size: 15px; margin-top: 24px; color: #dc2626;">{{ __('Failed client emails') }}</h3>
         <ul style="padding-left: 18px;">

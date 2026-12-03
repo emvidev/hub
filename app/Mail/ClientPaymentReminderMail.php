@@ -22,6 +22,7 @@ class ClientPaymentReminderMail extends Mailable
         public readonly string $formattedAmount,
         public readonly string $dueDateFormatted,
         public readonly ?string $periodFormatted = null,
+        public readonly ?string $emailLogId = null,
     ) {}
 
     public function envelope(): Envelope
@@ -41,6 +42,8 @@ class ClientPaymentReminderMail extends Mailable
             from: new Address($fromAddress, $this->workspace->name),
             replyTo: $replyTo,
             subject: $subject,
+            tags: [$this->reminderType],
+            metadata: $this->emailLogId !== null ? ['email_log_id' => $this->emailLogId] : [],
         );
     }
 

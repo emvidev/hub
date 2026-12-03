@@ -143,6 +143,9 @@ new #[Title('Clients')] class extends Component
         } else {
             $client = Client::query()->findOrFail($this->editingClientId);
             Gate::authorize('update', $client);
+            if ($data['email'] !== $client->email) {
+                $data['email_bounced_at'] = null;
+            }
             $client->update($data);
             $message = __('Client updated.');
         }
@@ -382,7 +385,14 @@ new #[Title('Clients')] class extends Component
                                         <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ $client->company_name }}</div>
                                     @endif
                                 </td>
-                                <td class="px-6 py-4">{{ $client->email ?: '—' }}</td>
+                                <td class="px-6 py-4">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span>{{ $client->email ?: '—' }}</span>
+                                        @if ($client->email_bounced_at !== null)
+                                            <x-ui.badge color="red">{{ __('Email bounced') }}</x-ui.badge>
+                                        @endif
+                                    </div>
+                                </td>
                                 <td class="px-6 py-4 tabular-nums">{{ $client->open_payments_count }}</td>
                                 <td class="px-6 py-4">
                                     @if ($overdueMinor > 0)

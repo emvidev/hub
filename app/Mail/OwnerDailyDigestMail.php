@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Charge;
+use App\Models\Client;
 use App\Models\EmailLog;
 use App\Models\Purchase;
 use App\Models\Workspace;
@@ -25,6 +26,7 @@ class OwnerDailyDigestMail extends Mailable
      *   due_soon: Collection<int, Charge>,
      *   deadlines: Collection<int, Purchase>,
      *   generated_yesterday: Collection<int, Charge>,
+     *   bounced_clients: Collection<int, Client>,
      *   failed_emails: Collection<int, EmailLog>,
      * }  $sections
      */

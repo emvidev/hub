@@ -16,6 +16,8 @@ return [
 
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
+        'webhook_username' => env('POSTMARK_WEBHOOK_USERNAME'),
+        'webhook_password' => env('POSTMARK_WEBHOOK_PASSWORD'),
     ],
 
     'resend' => [

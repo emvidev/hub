@@ -163,6 +163,12 @@ new #[Title('Client details')] class extends Component
         </x-ui.callout>
     @enderror
 
+    @if ($client->email_bounced_at !== null)
+        <x-ui.callout color="red" :heading="__('Email bounced')">
+            {{ __('Reminders to this client are paused because their email bounced. Update the email address to resume them.') }}
+        </x-ui.callout>
+    @endif
+
     <section class="grid divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
         <div class="p-5">
             <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">{{ __('Outstanding (not yet received)') }}</p>
@@ -182,7 +188,12 @@ new #[Title('Client details')] class extends Component
             <dl class="mt-4 space-y-4 text-sm">
                 <div>
                     <dt class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Email') }}</dt>
-                    <dd class="mt-1 text-zinc-950 dark:text-white">{{ $client->email ?: '—' }}</dd>
+                    <dd class="mt-1 flex flex-wrap items-center gap-2 text-zinc-950 dark:text-white">
+                        <span>{{ $client->email ?: '—' }}</span>
+                        @if ($client->email_bounced_at !== null)
+                            <x-ui.badge color="red">{{ __('Email bounced') }}</x-ui.badge>
+                        @endif
+                    </dd>
                 </div>
                 <div>
                     <dt class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Phone') }}</dt>

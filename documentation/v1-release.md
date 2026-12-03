@@ -461,7 +461,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 
 
 ### Phase 7 — Bounce & complaint handling
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
 **Why:** R6 already says a hard bounce sets `clients.email_bounced_at`, and `ReminderPlanner` already skips bounced clients, but nothing ever sets the field. Without this, Hub keeps emailing dead addresses and spam-complainers, which damages sending reputation for **every** workspace. The provider is **Postmark** (reviewer's call: built for transactional mail, simple webhook auth). Adding `symfony/postmark-mailer` (and `symfony/http-client` if required) is approved.
 
@@ -484,19 +484,23 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 7. **Docs.** Add to the ops checklist in your AG notes how to set the webhook in Postmark (URL with Basic credentials, events: Bounce + Spam Complaint).
 
 **Done when (tests):**
-- [ ] Reminder mail carries `email_log_id` metadata.
-- [ ] Hard bounce with valid credentials → log `bounced`, client `email_bounced_at` set, activity logged; the next `ReminderPlanner` run plans nothing for that client.
-- [ ] Spam complaint → same effect with status `complained`.
-- [ ] Soft bounce → no change.
-- [ ] Wrong credentials → 401, no change; credentials not configured → 404.
-- [ ] Metadata pointing to an unknown log → 200, no change. A client with the same email in another workspace is **not** touched.
-- [ ] Repeated webhook is idempotent.
-- [ ] Changing the client's email clears `email_bounced_at`; saving the same email doesn't.
-- [ ] Badge on list and detail; digest shows the bounce section.
-- [ ] Larastan, Pint, full test suite green.
+- [x] Reminder mail carries `email_log_id` metadata.
+- [x] Hard bounce with valid credentials → log `bounced`, client `email_bounced_at` set, activity logged; the next `ReminderPlanner` run plans nothing for that client.
+- [x] Spam complaint → same effect with status `complained`.
+- [x] Soft bounce → no change.
+- [x] Wrong credentials → 401, no change; credentials not configured → 404.
+- [x] Metadata pointing to an unknown log → 200, no change. A client with the same email in another workspace is **not** touched.
+- [x] Repeated webhook is idempotent.
+- [x] Changing the client's email clears `email_bounced_at`; saving the same email doesn't.
+- [x] Badge on list and detail; digest shows the bounce section.
+- [x] Larastan, Pint, full test suite green.
 
 **AG notes:**
-> 
+> - Installed `symfony/postmark-mailer` & `symfony/http-client`, added `webhook_username` / `webhook_password` in `config/services.php`, excluded `webhooks/postmark` from CSRF in `bootstrap/app.php`, and tagged `ClientPaymentReminderMail` with `tags: [$reminderType]` and `metadata: ['email_log_id' => $emailLogId]`.
+> - Built `App\Http\Controllers\PostmarkWebhookController` (`POST /webhooks/postmark`) with HTTP Basic auth (`hash_equals`, 404 when unconfigured, 401 on invalid), handling `HardBounce` / `BadEmailAddress` / `ManuallyDeactivated` (`bounced`) and `SpamComplaint` (`complained`) idempotently via `Metadata.email_log_id` (`withoutGlobalScope('workspace')`), setting `clients.email_bounced_at`, and logging `client.email_bounced`.
+> - Cleared `email_bounced_at` in `clients/index` when saving a changed email; added `Email bounced` badge on `clients/index` & `clients/show`, callout on `clients/show`, and `Bounced emails` section in `SendOwnerDigestJob` / `owner-daily-digest.blade.php`.
+> - **Ops webhook setup (Postmark):** In Postmark Server → Webhooks → Add Webhook, set URL to `https://<POSTMARK_WEBHOOK_USERNAME>:<POSTMARK_WEBHOOK_PASSWORD>@<app-domain>/webhooks/postmark` (matching `POSTMARK_WEBHOOK_USERNAME` and `POSTMARK_WEBHOOK_PASSWORD` in `.env`), and check **Bounce** and **Spam Complaint**.
+> - Added `tests/Feature/PostmarkWebhookTest.php`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (90 passed, 490 assertions) all pass.
 
 
 ### Phase 8 — Better emails

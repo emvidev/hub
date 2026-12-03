@@ -16,6 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'workspace' => EnsureHasWorkspace::class,
         ]);
+        $middleware->validateCsrfTokens(except: [
+            'webhooks/postmark',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

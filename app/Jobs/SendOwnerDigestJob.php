@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Mail\OwnerDailyDigestMail;
 use App\Models\Charge;
+use App\Models\Client;
 use App\Models\EmailLog;
 use App\Models\Purchase;
 use App\Models\Workspace;
@@ -94,6 +95,12 @@ class SendOwnerDigestJob implements ShouldQueue
                 ->orderBy('due_date')
                 ->get();
 
+            $bouncedClients = Client::query()
+                ->whereNotNull('email_bounced_at')
+                ->whereBetween('email_bounced_at', [$yesterdayStartUtc, $yesterdayEndUtc])
+                ->orderBy('name')
+                ->get();
+
             $failedEmails = EmailLog::query()
                 ->where('status', 'failed')
                 ->where('type', '!=', 'digest')
@@ -106,6 +113,7 @@ class SendOwnerDigestJob implements ShouldQueue
                 'due_soon' => $dueSoon,
                 'deadlines' => $deadlines,
                 'generated_yesterday' => $generatedYesterday,
+                'bounced_clients' => $bouncedClients,
                 'failed_emails' => $failedEmails,
             ];
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PostmarkWebhookController;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Route;
 
@@ -26,5 +27,6 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
 
 Route::view('terms', 'pages.legal.terms')->name('terms');
 Route::view('privacy', 'pages.legal.privacy')->name('privacy');
+Route::post('webhooks/postmark', PostmarkWebhookController::class)->name('webhooks.postmark');
 
 require __DIR__.'/settings.php';

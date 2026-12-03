@@ -102,6 +102,7 @@ class SendClientReminderJob implements ShouldQueue
                 formattedAmount: $formattedAmount,
                 dueDateFormatted: $dueDateFormatted,
                 periodFormatted: $period,
+                emailLogId: $log->id,
             ));
 
             $log->update([
