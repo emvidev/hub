@@ -93,8 +93,8 @@
                     </div>
                 </nav>
 
-                <div class="border-t border-border-subtle p-3.5">
-                    <div class="flex items-center justify-between gap-2.5 rounded-xl px-2 py-1.5">
+                <div class="flex h-16 shrink-0 items-center border-t border-border-subtle px-3.5">
+                    <div class="flex w-full items-center justify-between gap-2.5 rounded-xl px-2 py-1">
                         <div class="flex min-w-0 items-center gap-2.5">
                             <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-xs font-semibold text-ink">
                                 {{ auth()->user()->initials() }}
@@ -104,9 +104,21 @@
                                 <p class="truncate text-xs text-ink-muted">{{ auth()->user()->email }}</p>
                             </div>
                         </div>
-                        <form method="POST" action="{{ route('logout') }}" class="shrink-0">
+                        <form x-ref="desktopLogoutForm" method="POST" action="{{ route('logout') }}" class="shrink-0">
                             @csrf
-                            <button type="submit" title="{{ __('Log out') }}" aria-label="{{ __('Log out') }}" class="flex size-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-ink">
+                            <button
+                                type="button"
+                                x-on:click="$dispatch('confirm-action', {
+                                    title: @js(__('Log out?')),
+                                    message: @js(__('You will need to sign in again to access your workspace.')),
+                                    confirmLabel: @js(__('Log out')),
+                                    variant: 'danger',
+                                    onConfirm: () => $refs.desktopLogoutForm.submit(),
+                                })"
+                                title="{{ __('Log out') }}"
+                                aria-label="{{ __('Log out') }}"
+                                class="flex size-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-ink"
+                            >
                                 <x-ui.icon name="right-from-bracket" />
                             </button>
                         </form>
@@ -136,7 +148,7 @@
                 </div>
 
                 <footer class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-border-subtle bg-canvas/95 backdrop-blur lg:bottom-0">
-                    <div class="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-ink-muted sm:px-6 lg:px-8">
+                    <div class="mx-auto flex min-h-16 w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-ink-muted sm:px-6 lg:h-16 lg:px-8 lg:py-0">
                         <span>{{ \App\Support\HubVersion::full() }}</span>
                         <div class="flex items-center gap-4">
                             <a href="{{ route('about') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('About Hub') }}</a>
@@ -250,9 +262,19 @@
                             <x-ui.icon name="inbox" class="w-4 text-center text-ink-muted" />
                             <span>{{ __('Feedback') }}</span>
                         </a>
-                        <form method="POST" action="{{ route('logout') }}">
+                        <form x-ref="mobileLogoutForm" method="POST" action="{{ route('logout') }}">
                             @csrf
-                            <button type="submit" class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30">
+                            <button
+                                type="button"
+                                x-on:click="moreOpen = false; $dispatch('confirm-action', {
+                                    title: @js(__('Log out?')),
+                                    message: @js(__('You will need to sign in again to access your workspace.')),
+                                    confirmLabel: @js(__('Log out')),
+                                    variant: 'danger',
+                                    onConfirm: () => $refs.mobileLogoutForm.submit(),
+                                })"
+                                class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+                            >
                                 <x-ui.icon name="right-from-bracket" class="w-4 text-center" />
                                 <span>{{ __('Log out') }}</span>
                             </button>
