@@ -1091,43 +1091,43 @@ Use `search-docs` for Laravel's Resend mailer, and check Resend's current webhoo
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
 
 ### Phase 16 — Backups with spatie/laravel-backup
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
 **Why:** the owner wants each app to back itself up with **`spatie/laravel-backup`**, not a server shell script. Hub runs on a shared DigitalOcean droplet (Singapore) with MySQL on the droplet. Backups go **off the droplet** to a DigitalOcean Space, `emvi-backups` in `sgp1`, shared by all EMVI apps with one folder per app. DigitalOcean droplet backups are a separate second layer that the owner enables.
 
 **Owner approval:** the owner approves adding **`spatie/laravel-backup`** and **`league/flysystem-aws-s3-v3`** (needed for the Spaces disk). No other packages. Check the installed spatie version's docs for exact config keys and command options.
 
 #### A. Storage disk
-- [ ] A new `backups` disk in `config/filesystems.php`:
+- [x] A new `backups` disk in `config/filesystems.php`:
   - driver `s3`, with its **own** env keys (don't reuse `AWS_*`): `BACKUP_SPACES_KEY`, `BACKUP_SPACES_SECRET`, `BACKUP_SPACES_REGION=sgp1`, `BACKUP_SPACES_BUCKET=emvi-backups`, `BACKUP_SPACES_ENDPOINT=https://sgp1.digitaloceanspaces.com`;
   - `root` = `BACKUP_SPACES_ROOT`, default `hub`, so each app has its own folder;
   - visibility private, `throw` true.
 
 #### B. What gets backed up (`config/backup.php`, published)
-- [ ] Backup name `hub`.
-- [ ] **Files: only** `storage/app/public/logos` and `storage/app/private/feedback`. **Not** `base_path()` (the spatie default): the code is in git, and `.env` is in the owner's password manager. Exports are temporary, so leave them out.
-- [ ] **Database:** the `mysql` connection, dumped in a single transaction so the app isn't locked.
-- [ ] **Encrypt the zip:** `BACKUP_ARCHIVE_PASSWORD`; when set, the archive is encrypted with AES-256. Backups hold customers' clients and payments, so the password is required in production. Document it as "store in password manager; without it backups can't be opened".
-- [ ] Destination disk: `backups` only.
-- [ ] **Retention:**
+- [x] Backup name `hub`.
+- [x] **Files: only** `storage/app/public/logos` and `storage/app/private/feedback`. **Not** `base_path()` (the spatie default): the code is in git, and `.env` is in the owner's password manager. Exports are temporary, so leave them out.
+- [x] **Database:** the `mysql` connection, dumped in a single transaction so the app isn't locked.
+- [x] **Encrypt the zip:** `BACKUP_ARCHIVE_PASSWORD`; when set, the archive is encrypted with AES-256. Backups hold customers' clients and payments, so the password is required in production. Document it as "store in password manager; without it backups can't be opened".
+- [x] Destination disk: `backups` only.
+- [x] **Retention:**
   - keep every backup for 7 days;
   - then one per day up to 30 days;
   - one per week for 8 weeks;
   - one per month for 6 months;
   - delete the oldest when the total exceeds 5000 MB.
-- [ ] **Health check:** the newest backup must be at most 1 day old, and total storage at most 5000 MB.
+- [x] **Health check:** the newest backup must be at most 1 day old, and total storage at most 5000 MB.
 
 #### C. Schedule (`routes/console.php`)
-- [ ] `backup:clean` daily at 02:00 UTC, `backup:run` daily at 02:30 UTC, `backup:monitor` daily at 03:00 UTC.
-- [ ] Each one `withoutOverlapping()->onOneServer()` and **production only** (`->environments(['production'])`), so local machines never upload backups.
+- [x] `backup:clean` daily at 02:00 UTC, `backup:run` daily at 02:30 UTC, `backup:monitor` daily at 03:00 UTC.
+- [x] Each one `withoutOverlapping()->onOneServer()` and **production only** (`->environments(['production'])`), so local machines never upload backups.
 
 #### D. Alerts
-- [ ] Mail notifications go to `config('hub.admin_email')`, through the app's normal mailer (Resend), **only on problems**: backup failed, unhealthy backup found, cleanup failed. Don't email on success.
-- [ ] If `HUB_ADMIN_EMAIL` is empty, nothing is sent and nothing errors.
+- [x] Mail notifications go to `config('hub.admin_email')`, through the app's normal mailer (Resend), **only on problems**: backup failed, unhealthy backup found, cleanup failed. Don't email on success.
+- [x] If `HUB_ADMIN_EMAIL` is empty, nothing is sent and nothing errors.
 
 #### E. Env and docs
-- [ ] `.env.production.example`: the `BACKUP_*` keys above, each with a one-line comment.
-- [ ] `documentation/droplet-setup.md` step 14: replace the rclone, `backup` MySQL user, `~/.my.cnf`, `backup.sh` and backup cron sections with:
+- [x] `.env.production.example`: the `BACKUP_*` keys above, each with a one-line comment.
+- [x] `documentation/droplet-setup.md` step 14: replace the rclone, `backup` MySQL user, `~/.my.cnf`, `backup.sh` and backup cron sections with:
   - (1) enable DigitalOcean droplet backups;
   - (2) create the `emvi-backups` Space in `sgp1` and a Spaces key scoped to that bucket;
   - (3) fill the `BACKUP_*` lines in the shared `.env` and run `php artisan config:cache` in `current`;
@@ -1138,13 +1138,13 @@ Use `search-docs` for Laravel's Resend mailer, and check Resend's current webhoo
     - import `db-dumps/mysql-hub.sql` into a scratch database (`sudo mysql -e "CREATE DATABASE hub_restore_test"`), count a table, then drop it.
   - Note that the existing every-minute scheduler cron already runs the backups; no new cron.
   - Note that `mysqldump` comes with `mysql-server`.
-- [ ] Update `documentation/launch-checklist.md` section 3 to match.
+- [x] Update `documentation/launch-checklist.md` section 3 to match.
 
 #### F. Tests (keep them light; don't run a real backup)
-- [ ] The three backup commands are scheduled at the stated times, production only.
-- [ ] Config: the destination is only `backups`; the files included are exactly the two folders; `base_path()` isn't included; the database is `mysql`; the backups disk root defaults to `hub`.
-- [ ] Notifications are routed to `HUB_ADMIN_EMAIL`.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
+- [x] The three backup commands are scheduled at the stated times, production only.
+- [x] Config: the destination is only `backups`; the files included are exactly the two folders; `base_path()` isn't included; the database is `mysql`; the backups disk root defaults to `hub`.
+- [x] Notifications are routed to `HUB_ADMIN_EMAIL`.
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
 
 ### Phase 17 — Sign in with Google and Apple, version in the app footer, mobile-first login and register
 **Status:** NOT STARTED

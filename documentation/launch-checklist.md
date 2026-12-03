@@ -20,10 +20,10 @@ Ordered checklist for deploying and verifying Hub on a **DigitalOcean Droplet** 
 - [ ] Provision **DigitalOcean Managed MySQL or Postgres** (automatic daily backups and point-in-time restore). If running MySQL/Postgres on the droplet instead, bind it to `127.0.0.1` and run a nightly `mysqldump` / `pg_dump` copied **off the droplet** (e.g. to DigitalOcean Spaces).
 
 ## 3. Backups
-- [ ] Back up `storage/app/public/logos` (workspace logos).
-- [ ] Back up `storage/app/private/feedback` (feedback screenshots).
-- [ ] Store `.env` separately in a password manager (exports in `storage/app/exports` are temporary and do not need backing up).
-- [ ] Enable **DigitalOcean droplet backups** as a second layer and perform at least **one test restore** to verify backups are valid.
+- [ ] Create the `emvi-backups` Space in DigitalOcean Spaces (`sgp1`, private) and set `BACKUP_SPACES_*` and `BACKUP_ARCHIVE_PASSWORD` in `.env` (store `BACKUP_ARCHIVE_PASSWORD` and `.env` in your password manager).
+- [ ] Verify `spatie/laravel-backup` backs up `mysql` plus `storage/app/public/logos` and `storage/app/private/feedback` (temporary `exports` are excluded) via `php artisan backup:run && php artisan backup:list`.
+- [ ] Confirm the scheduler runs `backup:clean` (02:00 UTC), `backup:run` (02:30 UTC), and `backup:monitor` (03:00 UTC) in production and alerts `HUB_ADMIN_EMAIL` on problems.
+- [ ] Enable **DigitalOcean droplet backups** as a second layer and perform at least **one test restore** from the Space archive into a scratch database.
 
 ## 4. Deploys, Workers & Scheduler
 - [ ] Run an ordered deploy script (ideally with zero-downtime `releases/` + `current` symlink via Forge/Ploi/Envoyer):

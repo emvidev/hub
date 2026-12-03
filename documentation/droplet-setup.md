@@ -468,76 +468,36 @@ Check: `$ cd /var/www/hub/current && php artisan schedule:list` shows `hub:gener
 Three layers:
 
 1. **DigitalOcean droplet backups:** in DigitalOcean → droplet → **Backups → Enable** (weekly or daily, about 20–30% of the droplet price). This restores the whole server.
-2. **Nightly database and file backup, copied off the droplet** to **DigitalOcean Spaces** (S3-compatible storage). Create one Space for all apps (e.g. `emvi-backups`, **private**, same region as the droplet: `sgp1`), then **API → Spaces Keys → Generate** a key pair.
-3. **`.env` in your password manager** (from steps 8 and 10).
+2. **Nightly encrypted database and file backups via `spatie/laravel-backup`**, uploaded off the droplet to **DigitalOcean Spaces** (`emvi-backups` in `sgp1`). Create the `emvi-backups` Space (**private**, `sgp1`) and generate a **Spaces Key** scoped to that bucket.
+3. **`.env` and `BACKUP_ARCHIVE_PASSWORD` in your password manager** (without `BACKUP_ARCHIVE_PASSWORD`, the encrypted backup ZIPs cannot be opened).
 
-Install rclone and connect it to Spaces:
-
-```bash
-$ sudo apt -y install rclone
-$ rclone config
-#   n (new remote) → name: spaces → storage: s3 → provider: DigitalOcean
-#   access_key_id / secret_access_key: your Spaces key pair
-#   endpoint: <region>.digitaloceanspaces.com  (e.g. sgp1.digitaloceanspaces.com)
-#   accept the other defaults
-$ rclone lsd spaces:    # should list emvi-backups
-```
-
-A read-only MySQL user for backups that can dump **every** app's database (so new apps need no new credentials):
+Configure the `BACKUP_*` variables in `/var/www/hub/shared/.env` and refresh the config cache:
 
 ```bash
-$ openssl rand -base64 24          # BACKUP_DB_PASSWORD
-$ sudo mysql -e "CREATE USER 'backup'@'localhost' IDENTIFIED BY 'PASTE_BACKUP_DB_PASSWORD'; GRANT SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER, PROCESS ON *.* TO 'backup'@'localhost'; FLUSH PRIVILEGES;"
-$ cat > ~/.my.cnf <<'EOF'
-[mysqldump]
-user=backup
-password=PASTE_BACKUP_DB_PASSWORD
-EOF
-$ chmod 600 ~/.my.cnf
+$ cd /var/www/hub/current
+$ php artisan config:cache
 ```
 
-Backup script for all apps. Each app is one line in `APPS`: its name, its database, and the folders under `storage/app` to keep. Add a line when you add an app:
+Note: `mysqldump` comes with `mysql-server`, and the existing every-minute Laravel scheduler cron already runs `backup:clean` (02:00 UTC), `backup:run` (02:30 UTC), and `backup:monitor` (03:00 UTC) in production — no new cron is needed.
+
+Run your first backup and verify it appears:
 
 ```bash
-$ cat > ~/backup.sh <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-STAMP=$(date +%Y%m%d-%H%M)
-
-# app-name | database | folders under /var/www/<app>/shared/storage/app
-APPS=(
-  "hub|hub|public/logos private/feedback"
-)
-
-for entry in "${APPS[@]}"; do
-  IFS='|' read -r APP DB DIRS <<< "$entry"
-  TMP=$(mktemp -d)
-  mysqldump --single-transaction --quick --routines "$DB" | gzip > "$TMP/db-$STAMP.sql.gz"
-  ROOT="/var/www/$APP/shared/storage/app"
-  for d in $DIRS; do mkdir -p "$ROOT/$d"; done
-  tar -czf "$TMP/files-$STAMP.tar.gz" -C "$ROOT" $DIRS
-  rclone copy "$TMP" "spaces:emvi-backups/$APP/daily/"
-  rclone delete "spaces:emvi-backups/$APP/daily/" --min-age 30d
-  rm -rf "$TMP"
-done
-EOF
-$ chmod +x ~/backup.sh && ~/backup.sh && rclone ls spaces:emvi-backups/hub/daily/
-```
-
-Run it every night at 02:30 UTC (`crontab -e`):
-
-```cron
-30 2 * * * /home/emvi/backup.sh >> /home/emvi/backup.log 2>&1
+$ cd /var/www/hub/current
+$ php artisan backup:run
+$ php artisan backup:list
 ```
 
 **Test a restore once** before launch, into a scratch database:
 
+1. Download the newest `.zip` from the `emvi-backups` Space under `hub/` (via the DigitalOcean web UI, or `aws` / `s3cmd` on your Mac).
+2. Unzip it using `BACKUP_ARCHIVE_PASSWORD`.
+3. Import `db-dumps/mysql-hub.sql` into a scratch database, verify a table count, then drop the scratch database:
+
 ```bash
-$ rclone copy spaces:emvi-backups/hub/daily/ /tmp/restore --include "db-*" --max-age 2d
 $ sudo mysql -e "CREATE DATABASE hub_restore_test"
-$ gunzip -c /tmp/restore/db-*.sql.gz | sudo mysql hub_restore_test
+$ sudo mysql hub_restore_test < db-dumps/mysql-hub.sql
 $ sudo mysql -e "SELECT COUNT(*) FROM hub_restore_test.users; DROP DATABASE hub_restore_test;"
-$ rm -rf /tmp/restore
 ```
 
 The `hub` user can't create other databases, which is why the restore test uses `sudo mysql`.

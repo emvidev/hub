@@ -60,6 +60,19 @@ return [
             'report' => false,
         ],
 
+        'backups' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_SPACES_KEY'),
+            'secret' => env('BACKUP_SPACES_SECRET'),
+            'region' => env('BACKUP_SPACES_REGION', 'sgp1'),
+            'bucket' => env('BACKUP_SPACES_BUCKET', 'emvi-backups'),
+            'endpoint' => env('BACKUP_SPACES_ENDPOINT', 'https://sgp1.digitaloceanspaces.com'),
+            'root' => env('BACKUP_SPACES_ROOT', 'hub'),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

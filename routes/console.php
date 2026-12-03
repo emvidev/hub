@@ -109,3 +109,24 @@ Schedule::command('hub:stats --email')
     ->when(fn (): bool => filled(config('hub.admin_email')))
     ->withoutOverlapping()
     ->onOneServer();
+
+Schedule::command('backup:clean')
+    ->dailyAt('02:00')
+    ->timezone('UTC')
+    ->environments(['production'])
+    ->withoutOverlapping()
+    ->onOneServer();
+
+Schedule::command('backup:run')
+    ->dailyAt('02:30')
+    ->timezone('UTC')
+    ->environments(['production'])
+    ->withoutOverlapping()
+    ->onOneServer();
+
+Schedule::command('backup:monitor')
+    ->dailyAt('03:00')
+    ->timezone('UTC')
+    ->environments(['production'])
+    ->withoutOverlapping()
+    ->onOneServer();
