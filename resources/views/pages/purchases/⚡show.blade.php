@@ -664,14 +664,14 @@ new #[Title('Purchase details')] class extends Component
                                                     <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
                                                 @enderror
                                             @elseif ($isVoided)
-                                                <span class="text-zinc-400">{{ $charge->invoice_number ? 'Invoice #'.$charge->invoice_number : '—' }}</span>
+                                                <span class="text-zinc-400">{{ $charge->invoice_number ? __('Invoice #:number', ['number' => $charge->invoice_number]) : '—' }}</span>
                                             @else
                                                 <button
                                                     type="button"
                                                     wire:click="startEditingInvoiceNumber('{{ $charge->id }}')"
                                                     class="inline-flex items-center gap-1.5 text-zinc-700 hover:text-indigo-600 dark:text-zinc-300 dark:hover:text-indigo-400"
                                                 >
-                                                    <span>{{ $charge->invoice_number ? 'Invoice #'.$charge->invoice_number : __('Add invoice no.') }}</span>
+                                                    <span>{{ $charge->invoice_number ? __('Invoice #:number', ['number' => $charge->invoice_number]) : __('Add invoice no.') }}</span>
                                                 </button>
                                             @endif
                                         </td>

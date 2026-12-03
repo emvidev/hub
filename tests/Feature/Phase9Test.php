@@ -314,3 +314,21 @@ it('lists uninvoiced upcoming charges in digest when invoice_reminders_enabled i
     ]);
     expect($invoiceOnlyDigest->envelope()->subject)->toBe('North Studio: 1 invoice to send this week');
 });
+
+it('disables invoice reminder checkbox when daily digest is off and preserves stored value on save', function () {
+    $owner = User::factory()->create();
+    $workspace = Workspace::factory()->create([
+        'digest_enabled' => false,
+        'invoice_reminders_enabled' => true,
+    ]);
+    $workspace->users()->attach($owner->id, ['role' => 'owner']);
+
+    Livewire::actingAs($owner)
+        ->test('pages::settings.reminders')
+        ->assertSee('Needs the daily summary email.')
+        ->set('invoiceRemindersEnabled', false)
+        ->call('saveSettings')
+        ->assertHasNoErrors();
+
+    expect($workspace->fresh()->invoice_reminders_enabled)->toBeTrue();
+});

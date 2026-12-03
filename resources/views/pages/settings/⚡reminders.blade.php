@@ -56,7 +56,9 @@ new #[Title('Reminder settings')] class extends Component
 
         $updates = [
             'digest_enabled' => (bool) $validated['digestEnabled'],
-            'invoice_reminders_enabled' => (bool) $validated['invoiceRemindersEnabled'],
+            'invoice_reminders_enabled' => (bool) $validated['digestEnabled']
+                ? (bool) $validated['invoiceRemindersEnabled']
+                : $workspace->invoice_reminders_enabled,
             'client_reminders_enabled' => (bool) $validated['clientRemindersEnabled'],
             'payment_instructions' => trim((string) ($validated['paymentInstructions'] ?? '')) ?: null,
             'payment_link' => trim((string) ($validated['paymentLink'] ?? '')) ?: null,
@@ -143,7 +145,7 @@ new #[Title('Reminder settings')] class extends Component
                 </div>
 
                 <label class="flex items-start gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-                    <input type="checkbox" wire:model="digestEnabled" class="mt-1 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900" />
+                    <input type="checkbox" wire:model.live="digestEnabled" class="mt-1 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900" />
                     <div>
                         <div class="text-sm font-medium text-zinc-950 dark:text-white">{{ __('Daily owner digest at 08:00') }}</div>
                         <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
@@ -152,13 +154,21 @@ new #[Title('Reminder settings')] class extends Component
                     </div>
                 </label>
 
-                <label class="flex items-start gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-                    <input type="checkbox" wire:model="invoiceRemindersEnabled" class="mt-1 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900" />
+                <label @class([
+                    'flex items-start gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800',
+                    'opacity-60' => ! $digestEnabled,
+                ])>
+                    <input type="checkbox" wire:model="invoiceRemindersEnabled" @disabled(! $digestEnabled) class="mt-1 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 disabled:cursor-not-allowed dark:border-zinc-700 dark:bg-zinc-900" />
                     <div>
                         <div class="text-sm font-medium text-zinc-950 dark:text-white">{{ __('Remind me to send invoices.') }}</div>
                         <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                             {{ __("Each morning, list payments due in the next 7 days that don't have an invoice number yet.") }}
                         </p>
+                        @if (! $digestEnabled)
+                            <p class="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+                                {{ __('Needs the daily summary email.') }}
+                            </p>
+                        @endif
                     </div>
                 </label>
 
