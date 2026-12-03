@@ -1,9 +1,17 @@
 <?php
 
+use App\Actions\MarkChargePaid;
+use App\Actions\MarkChargeUnpaid;
 use App\Actions\ToggleArchive;
+use App\Models\Charge;
 use App\Models\Client;
+use App\Models\Purchase;
+use App\Models\User;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
+use App\Support\Currency;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -27,6 +35,62 @@ new #[Title('Client details')] class extends Component
         $this->client->refresh();
 
         $this->dispatch('notify', message: $result === 'restored' ? __('Client restored.') : __('Client archived.'));
+    }
+
+    public function markPaid(string $chargeId, MarkChargePaid $action): void
+    {
+        Gate::authorize('update', $this->client);
+
+        $charge = $this->client->charges()->findOrFail($chargeId);
+        $actor = Auth::user();
+        if (! $actor instanceof User) {
+            abort(403);
+        }
+
+        $action->handle($charge, $actor);
+        unset($this->totals, $this->charges, $this->purchases);
+
+        $this->dispatch('notify', message: __('Charge marked as received.'));
+    }
+
+    public function markUnpaid(string $chargeId, MarkChargeUnpaid $action): void
+    {
+        Gate::authorize('update', $this->client);
+
+        $charge = $this->client->charges()->findOrFail($chargeId);
+        $actor = Auth::user();
+        if (! $actor instanceof User) {
+            abort(403);
+        }
+
+        $action->handle($charge, $actor);
+        unset($this->totals, $this->charges, $this->purchases);
+
+        $this->dispatch('notify', message: __('Payment undone.'));
+    }
+
+    /**
+     * @return Collection<int, Purchase>
+     */
+    #[Computed]
+    public function purchases(): Collection
+    {
+        return $this->client->purchases()
+            ->latest('id')
+            ->get();
+    }
+
+    /**
+     * @return Collection<int, Charge>
+     */
+    #[Computed]
+    public function charges(): Collection
+    {
+        return $this->client->charges()
+            ->with('purchase')
+            ->orderByDesc('charges.due_date')
+            ->orderByDesc('charges.id')
+            ->get();
     }
 
     /**
@@ -92,7 +156,7 @@ new #[Title('Client details')] class extends Component
                     method: 'toggleArchive'
                 })"
             >{{ $client->archived_at === null ? __('Archive') : __('Restore') }}</x-ui.button>
-            <x-ui.button variant="primary" icon="plus" disabled>{{ __('New purchase for this client') }}</x-ui.button>
+            <x-ui.button variant="primary" icon="plus" :href="route('purchases.index', ['client' => $client->id])" wire:navigate>{{ __('New purchase for this client') }}</x-ui.button>
         </div>
     </div>
 
@@ -144,13 +208,99 @@ new #[Title('Client details')] class extends Component
 
         <div class="flex flex-col gap-6 lg:col-span-8">
             <section class="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-                <x-ui.heading size="lg">{{ __('Purchases') }}</x-ui.heading>
-                <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Purchase list for this client will be connected in Phase 3.') }}</p>
+                <div class="flex items-center justify-between gap-4">
+                    <x-ui.heading size="lg">{{ __('Purchases') }}</x-ui.heading>
+                    <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ $this->purchases->count() }} {{ __('total') }}</span>
+                </div>
+
+                @if ($this->purchases->isEmpty())
+                    <p class="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{{ __('No purchases yet for this client.') }}</p>
+                @else
+                    <div class="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+                        @foreach ($this->purchases as $purchase)
+                            @php
+                                $statusColor = match ($purchase->status) {
+                                    'active' => 'green',
+                                    'paused' => 'amber',
+                                    'cancelled' => 'red',
+                                    default => 'zinc',
+                                };
+                            @endphp
+                            <div wire:key="client-purchase-{{ $purchase->id }}" class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                                <div class="min-w-0">
+                                    <a href="{{ route('purchases.show', $purchase) }}" wire:navigate class="font-medium text-zinc-950 hover:underline dark:text-white">
+                                        {{ $purchase->title }}
+                                    </a>
+                                    <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                                        <span>{{ $purchase->type === 'recurring' ? ucfirst($purchase->frequency ?? 'recurring') : __('One-time') }}</span>
+                                        <span>·</span>
+                                        <span class="font-mono">{{ Currency::format($purchase->amount_minor, $purchase->currency) }}</span>
+                                    </div>
+                                </div>
+                                <x-ui.badge :color="$statusColor">{{ ucfirst($purchase->status) }}</x-ui.badge>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             </section>
 
             <section class="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
                 <x-ui.heading size="lg">{{ __('Payments history') }}</x-ui.heading>
-                <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">{{ __('All charges across purchases will appear here in Phase 3.') }}</p>
+
+                @if ($this->charges->isEmpty())
+                    <p class="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{{ __('No charges recorded for this client yet.') }}</p>
+                @else
+                    @php $today = $this->workspace()->today()->toDateString(); @endphp
+                    <div class="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+                        @foreach ($this->charges as $charge)
+                            @php
+                                $isPaid = $charge->paid_at !== null;
+                                $isVoided = $charge->voided_at !== null;
+                                $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() < $today;
+                            @endphp
+                            <div wire:key="client-charge-{{ $charge->id }}" class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <a href="{{ route('purchases.show', $charge->purchase) }}" wire:navigate class="text-sm font-medium text-zinc-950 hover:underline dark:text-white">
+                                            {{ $charge->purchase->title }}
+                                        </a>
+                                        @if ($isPaid)
+                                            <x-ui.badge color="green">{{ __('Paid') }}</x-ui.badge>
+                                        @elseif ($isVoided)
+                                            <x-ui.badge color="zinc">{{ __('Voided') }}</x-ui.badge>
+                                        @elseif ($isOverdue)
+                                            <x-ui.badge color="red">{{ __('Overdue') }}</x-ui.badge>
+                                        @else
+                                            <x-ui.badge color="amber">{{ __('Unpaid') }}</x-ui.badge>
+                                        @endif
+                                    </div>
+                                    <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                        {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
+                                        @if ($isPaid && $charge->paid_at)
+                                            · {{ __('Paid') }} {{ $charge->paid_at->format('M j, Y') }}
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-3">
+                                    <span class="font-mono text-sm font-medium text-zinc-950 dark:text-white">
+                                        {{ Currency::format($charge->amount_minor, $charge->currency) }}
+                                    </span>
+
+                                    @if ($isPaid)
+                                        <x-ui.button size="sm" variant="ghost" wire:click="markUnpaid('{{ $charge->id }}')">
+                                            {{ __('Undo') }}
+                                        </x-ui.button>
+                                    @elseif (! $isVoided)
+                                        <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
+                                            {{ __('Mark received') }}
+                                        </x-ui.button>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             </section>
         </div>
     </div>

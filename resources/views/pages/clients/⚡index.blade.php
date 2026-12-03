@@ -304,6 +304,12 @@ new #[Title('Clients')] class extends Component
         </x-ui.callout>
     @endif
 
+    @error('limit')
+        <x-ui.callout color="amber" :heading="__('Free plan limit reached')">
+            {{ $message }}
+        </x-ui.callout>
+    @enderror
+
     <section class="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <div class="flex flex-col gap-4 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800 lg:flex-row lg:items-center lg:justify-between">
             <div class="flex items-baseline gap-2.5">

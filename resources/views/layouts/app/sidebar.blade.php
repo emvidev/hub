@@ -16,6 +16,7 @@
                         @foreach ([
                             ['dashboard', 'dashboard', 'Dashboard', 'house'],
                             ['clients.index', 'clients.*', 'Clients', 'users'],
+                            ['purchases.index', 'purchases.*', 'Purchases', 'file-lines'],
                             ['catalog.index', 'catalog.*', 'Catalog', 'tag'],
                         ] as [$route, $activeRoute, $label, $icon])
                             <a href="{{ route($route) }}" wire:navigate @class([

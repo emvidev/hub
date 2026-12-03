@@ -366,7 +366,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Verification: `vendor/bin/pint --dirty --format agent` (passed), `composer types:check` (passed, 0 errors), `php artisan test --compact` (`48 passed`, `137 assertions`).
 
 ### Phase 2 — Clients & catalog
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 - [x] F2 client list, modal form, duplicate warning, archive/restore.
 - [x] F2 client detail page (purchases/payments sections may be empty placeholders until Phase 3).
@@ -388,20 +388,24 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Verification: `npm run build` (passed), `vendor/bin/pint --dirty --format agent` (passed), `composer types:check` (passed, 0 errors), `php artisan test --compact` (`56 passed`, `191 assertions`).
 
 ### Phase 3 — Purchases, charges, mark paid
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
-- [ ] `ChargeScheduler` + unit tests (all date cases in section 8).
-- [ ] `ChargeGenerator` (idempotent) + `hub:generate-charges` command + tests.
-- [ ] F4 create purchase flow (incl. inline new client).
-- [ ] F5 list with filters, detail page, pause/resume/cancel/end/delete.
-- [ ] F6 mark paid/undo (detail + client page) with activity.
-- [ ] F11 activity logger.
-- [ ] F9 active-purchase limit.
-- [ ] Client detail page: purchases + payments sections filled in.
-- [ ] Tests for F4, F5, F6, F11.
+- [x] `ChargeScheduler` + unit tests (all date cases in section 8).
+- [x] `ChargeGenerator` (idempotent) + `hub:generate-charges` command + tests.
+- [x] F4 create purchase flow (incl. inline new client).
+- [x] F5 list with filters, detail page, pause/resume/cancel/end/delete.
+- [x] F6 mark paid/undo (detail + client page) with activity.
+- [x] F11 activity logger.
+- [x] F9 active-purchase limit.
+- [x] Client detail page: purchases + payments sections filled in.
+- [x] Tests for F4, F5, F6, F11.
 
 **AG notes:**
-> _(…)_
+> - Completed Phase 2 carry-over: surfaced `@error('limit')` callouts on `clients/index` and `catalog/index`.
+> - Implemented `ChargeScheduler` (pure date math with `addMonthsNoOverflow` / `addYearsNoOverflow`, `end_date`, and `paused_at`/`resumed_at` period skipping) and idempotent `ChargeGenerator` (`firstOrCreate` + `lockForUpdate()`) with `hub:generate-charges` scheduled hourly in `routes/console.php`.
+> - Implemented `ActivityLogger`, `Purchase` relationships (`activities`, `emailLogs`), `Charge` scopes (`unpaid`, `paid`, `notVoid`, `overdue`, `dueBetween`), and actions (`CreatePurchase`, `MarkChargePaid`, `MarkChargeUnpaid`, `PausePurchase`, `ResumePurchase`, `CancelPurchase`, `EndPurchase`, `DeletePurchase`).
+> - Built `purchases/index` (F4 modal with inline new client & catalog pre-fill, F5 search/filters), `purchases/show` (charges table, work status, reminder toggle, edit modal with D4 schedule locking after charges exist, pause/resume/cancel/end/delete, activity & emails), filled in `clients/show` Purchases & Payments history, and registered routes/sidebar navigation.
+> - Added `tests/Unit/ChargeSchedulerTest.php` and `tests/Feature/PurchasesTest.php`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (69 passed, 251 assertions) all pass.
 
 ### Phase 4 — Dashboard
 **Status:** NOT STARTED
@@ -464,6 +468,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 | 1 | 2026-12-02 | CHANGES REQUESTED | Solid work: schema matches section 4, tests/Pint/Larastan green, seeder runs, cut features fully removed. Three small fixes before Phase 2 — see below. |
 | 1 | 2026-12-02 | APPROVED | Re-review of commit `8b9959a`: all 3 fixes in, with tests (fail-closed scope, cached workspace, idempotent onboarding). `users.role` removed, files gitignored, phase committed. 48 tests, Larastan, Pint green. Carry-forward note below. Phase 2 may start. |
 | 2 | 2026-12-03 | CHANGES REQUESTED | Good phase: clean Livewire pages, eager-loaded list (no N+1), integer money handled correctly, foreign client 404s, all F2/F3/F9 "done when" tests present. 54 tests, Larastan, Pint green. Two fixes before Phase 3 — see below. |
+| 2 | 2026-12-03 | APPROVED | Re-review of commit `1bd2c38`: restoring is now blocked at the limit through the shared `ToggleArchive` action (tested), and CSV import handles the BOM and `;` separator (tested). 56 tests, Larastan, Pint green. One small UI carry-over below. Phase 3 may start. |
 
 **Phase 1 — required fixes**
 
@@ -483,4 +488,6 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 
 1. **Restoring from the archive gets around the plan limits.** `toggleArchive` on the clients list, the client detail page and the catalog restores items without calling `PlanEntitlements::canCreate`. The loop is: archive a client, add a new one, restore the old one, and repeat to get unlimited active clients. Because restoring makes an item active again, it counts as creating one. Block the restore when the workspace is at its limit, with the same friendly message. Archiving is always allowed. Ideally move the archive/restore logic into one small action (e.g. `ToggleArchive` or `RestoreClient`) so the three places can't drift apart. Add a test: at the limit, restoring an archived client is refused and that client stays archived.
 2. **CSV import rejects files saved from Excel.** Excel's "CSV UTF-8" export starts the file with a byte-order mark (`\xEF\xBB\xBF`). `trim()` doesn't remove it, so the header becomes `\u{FEFF}name` and the import fails with *"CSV header must include a "name" column"*. I confirmed this with a sample file. Strip the BOM from the first header cell. Also, Excel in many European locales (and in Turkey) saves CSV with **`;`** as the separator: detect the separator from the header line by counting `,` against `;`, and parse with whichever appears more. Add tests for a file with a BOM and for a semicolon-separated file.
+
+**Phase 2 carry-over (do this first in Phase 3):** the clients **list** and the **catalog** list don't show the `limit` error, because only the client detail page has `@error('limit')`. When someone at the limit clicks Restore, the restore is correctly blocked but nothing appears on screen, so it looks broken. Show the same amber callout (or an error toast) on both list pages.
 

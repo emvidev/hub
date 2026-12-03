@@ -20,6 +20,8 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     Route::livewire('clients', 'pages::clients.index')->name('clients.index');
     Route::livewire('clients/{client}', 'pages::clients.show')->name('clients.show');
     Route::livewire('catalog', 'pages::catalog.index')->name('catalog.index');
+    Route::livewire('purchases', 'pages::purchases.index')->name('purchases.index');
+    Route::livewire('purchases/{purchase}', 'pages::purchases.show')->name('purchases.show');
 });
 
 require __DIR__.'/settings.php';

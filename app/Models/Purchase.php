@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Purchase extends Model
 {
@@ -87,5 +89,21 @@ class Purchase extends Model
     public function charges(): HasMany
     {
         return $this->hasMany(Charge::class)->orderBy('sequence');
+    }
+
+    /**
+     * @return MorphMany<Activity, $this>
+     */
+    public function activities(): MorphMany
+    {
+        return $this->morphMany(Activity::class, 'subject')->orderByDesc('created_at');
+    }
+
+    /**
+     * @return HasManyThrough<EmailLog, Charge, $this>
+     */
+    public function emailLogs(): HasManyThrough
+    {
+        return $this->hasManyThrough(EmailLog::class, Charge::class)->latest('sent_at');
     }
 }

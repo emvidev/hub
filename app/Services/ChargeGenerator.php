@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Charge;
+use App\Models\Purchase;
+use App\Models\User;
+use App\Models\Workspace;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+class ChargeGenerator
+{
+    public function __construct(
+        private readonly ChargeScheduler $scheduler,
+        private readonly ActivityLogger $activities,
+    ) {}
+
+    public function generateForPurchase(
+        Purchase $purchase,
+        ?CarbonImmutable $horizon = null,
+        ?CarbonImmutable $oneTimeDueDate = null,
+        ?User $actor = null,
+    ): int {
+        $purchase->loadMissing('workspace');
+        $workspace = $purchase->workspace;
+        $effectiveHorizon = $horizon ?? $workspace->today()->addDays(35);
+
+        return DB::transaction(function () use ($purchase, $workspace, $effectiveHorizon, $oneTimeDueDate, $actor): int {
+            $lockedPurchase = Purchase::withoutGlobalScope('workspace')
+                ->with('workspace')
+                ->whereKey($purchase->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($lockedPurchase === null || ! in_array($lockedPurchase->status, ['active', 'paused'], true)) {
+                return 0;
+            }
+
+            $entries = $this->scheduler->scheduleFor($lockedPurchase, $effectiveHorizon, $oneTimeDueDate);
+            $createdCount = 0;
+
+            foreach ($entries as $entry) {
+                $charge = Charge::withoutGlobalScope('workspace')->firstOrCreate(
+                    [
+                        'purchase_id' => $lockedPurchase->id,
+                        'sequence' => $entry['sequence'],
+                    ],
+                    [
+                        'workspace_id' => $workspace->id,
+                        'amount_minor' => $lockedPurchase->amount_minor,
+                        'currency' => $lockedPurchase->currency,
+                        'due_date' => $entry['due_date']->toDateString(),
+                        'period_start' => $entry['period_start']?->toDateString(),
+                        'period_end' => $entry['period_end']?->toDateString(),
+                    ],
+                );
+
+                if ($charge->wasRecentlyCreated) {
+                    $createdCount++;
+                    $this->activities->log($workspace, $lockedPurchase, 'charge.generated', $actor, [
+                        'charge_id' => $charge->id,
+                        'sequence' => $charge->sequence,
+                        'due_date' => CarbonImmutable::parse($charge->due_date)->toDateString(),
+                    ]);
+                }
+            }
+
+            if ($lockedPurchase->type === 'recurring'
+                && $lockedPurchase->status === 'active'
+                && $lockedPurchase->end_date !== null
+                && $effectiveHorizon->gte(CarbonImmutable::parse($lockedPurchase->end_date, $workspace->timezone))
+            ) {
+                $lockedPurchase->update(['status' => 'ended']);
+                $this->activities->log($workspace, $lockedPurchase, 'purchase.ended', $actor);
+            }
+
+            return $createdCount;
+        });
+    }
+
+    public function generateForWorkspace(Workspace $workspace, ?CarbonImmutable $horizon = null): int
+    {
+        $generated = 0;
+
+        Purchase::query()
+            ->where('type', 'recurring')
+            ->where('status', 'active')
+            ->chunkById(100, function ($purchases) use (&$generated, $horizon): void {
+                foreach ($purchases as $purchase) {
+                    $generated += $this->generateForPurchase($purchase, $horizon);
+                }
+            });
+
+        return $generated;
+    }
+}
