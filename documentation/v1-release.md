@@ -459,6 +459,45 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - **Phase 6 fixes:** Removed starter-kit `delete-user-form` / `delete-user-modal` from Settings → Profile (account deletion lives solely in Settings → Data); added daily `hub:prune-exports` scheduled cleanup for exports older than 24h; synchronously disabled `client_reminders_enabled` & `digest_enabled` upon account deletion request; added UTF-8 BOM to exported CSVs; formatted rate-limit wait times in minutes via `ActionRateLimiter::minutesRemaining()`.
 > - Added `tests/Feature/ReleaseReadinessTest.php`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (86 passed, 459 assertions) all pass.
 
+
+### Phase 7 — Bounce & complaint handling
+**Status:** NOT STARTED
+
+**Why:** R6 already says a hard bounce sets `clients.email_bounced_at`, and `ReminderPlanner` already skips bounced clients, but nothing ever sets the field. Without this, Hub keeps emailing dead addresses and spam-complainers, which damages sending reputation for **every** workspace. The provider is **Postmark** (reviewer's call: built for transactional mail, simple webhook auth). Adding `symfony/postmark-mailer` (and `symfony/http-client` if required) is approved.
+
+**Spec**
+
+1. **Tag outgoing client reminders.** `ClientPaymentReminderMail` sets Postmark metadata `email_log_id` (Laravel `Envelope(metadata: [...])`) and a `Tag` of the log `type`. Owner digests and export mails are not tagged and are ignored by the webhook.
+2. **Webhook endpoint.** `POST /webhooks/postmark`, outside the `web` CSRF check, no session. Authenticated with HTTP Basic credentials from `config('services.postmark.webhook_username')` / `webhook_password` (env `POSTMARK_WEBHOOK_USERNAME` / `POSTMARK_WEBHOOK_PASSWORD`), compared with `hash_equals`. Wrong or missing credentials → 401. If the credentials aren't configured, the route returns 404 (feature off).
+3. **Events handled:**
+   - `RecordType: Bounce` with `Type: HardBounce` (also `BadEmailAddress`, `ManuallyDeactivated`), and `RecordType: SpamComplaint`.
+   - Everything else (soft bounces, delivery, opens) → 200, no change.
+4. **Matching.** Read `Metadata.email_log_id` and load that `email_logs` row with `withoutGlobalScope('workspace')`. **Never match by email address alone**: the same address can belong to clients in several workspaces. No metadata or no row → 200, no change. Then:
+   - set `email_logs.status = 'bounced'` (or `'complained'`) and `failure_reason` to the provider's description;
+   - set the client's `email_bounced_at = now()` if it's still null;
+   - log a `client.email_bounced` activity (actor null) in that workspace.
+   The handler is idempotent: a repeated webhook changes nothing and returns 200.
+5. **Recovery.** When the owner saves a **different** email on the client, clear `email_bounced_at`. Saving the same email keeps it.
+6. **Owner visibility.**
+   - Clients list and client detail: a red text badge "Email bounced" next to the email, plus a callout on the detail page: *"Reminders to this client are paused because their email bounced. Update the email address to resume them."*
+   - Owner daily digest: a "Bounced emails" section listing clients whose `email_bounced_at` falls on the previous local day, with a link to each client. A day where the only content is bounces still sends the digest.
+7. **Docs.** Add to the ops checklist in your AG notes how to set the webhook in Postmark (URL with Basic credentials, events: Bounce + Spam Complaint).
+
+**Done when (tests):**
+- [ ] Reminder mail carries `email_log_id` metadata.
+- [ ] Hard bounce with valid credentials → log `bounced`, client `email_bounced_at` set, activity logged; the next `ReminderPlanner` run plans nothing for that client.
+- [ ] Spam complaint → same effect with status `complained`.
+- [ ] Soft bounce → no change.
+- [ ] Wrong credentials → 401, no change; credentials not configured → 404.
+- [ ] Metadata pointing to an unknown log → 200, no change. A client with the same email in another workspace is **not** touched.
+- [ ] Repeated webhook is idempotent.
+- [ ] Changing the client's email clears `email_bounced_at`; saving the same email doesn't.
+- [ ] Badge on list and detail; digest shows the bounce section.
+- [ ] Larastan, Pint, full test suite green.
+
+**AG notes:**
+> 
+
 ------------------------------------------------------------------------
 
 ## 10. Deviations (AG writes here)
