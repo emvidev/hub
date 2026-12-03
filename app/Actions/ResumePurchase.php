@@ -18,21 +18,25 @@ class ResumePurchase
     public function handle(Purchase $purchase, User $actor): Purchase
     {
         return DB::transaction(function () use ($purchase, $actor): Purchase {
-            $purchase->loadMissing('workspace');
+            $locked = Purchase::withoutGlobalScope('workspace')
+                ->with('workspace')
+                ->whereKey($purchase->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            if ($purchase->type !== 'recurring' || $purchase->status !== 'paused') {
-                return $purchase;
+            if ($locked->type !== 'recurring' || $locked->status !== 'paused') {
+                return $locked;
             }
 
-            $purchase->update([
+            $locked->update([
                 'status' => 'active',
                 'resumed_at' => now(),
             ]);
 
-            $this->activities->log($purchase->workspace, $purchase, 'purchase.resumed', $actor);
-            $this->generator->generateForPurchase($purchase, actor: $actor);
+            $this->activities->log($locked->workspace, $locked, 'purchase.resumed', $actor);
+            $this->generator->generateForPurchase($locked, actor: $actor);
 
-            return $purchase->fresh() ?? $purchase;
+            return $locked->fresh() ?? $locked;
         });
     }
 }

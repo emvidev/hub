@@ -12,8 +12,12 @@ class ChargeScheduler
      *
      * @return list<array{sequence: int, due_date: CarbonImmutable, period_start: ?CarbonImmutable, period_end: ?CarbonImmutable}>
      */
-    public function scheduleFor(Purchase $purchase, CarbonImmutable $horizon, ?CarbonImmutable $oneTimeDueDate = null): array
-    {
+    public function scheduleFor(
+        Purchase $purchase,
+        CarbonImmutable $horizon,
+        ?CarbonImmutable $oneTimeDueDate = null,
+        int $startSequence = 0,
+    ): array {
         $timezone = $purchase->workspace->timezone;
 
         if ($purchase->type === 'one_time') {
@@ -45,7 +49,7 @@ class ChargeScheduler
             : null;
 
         $results = [];
-        $sequence = 0;
+        $sequence = max(0, $startSequence);
 
         while (true) {
             $dueDate = $this->dueDateForSequence($anchor, (string) $purchase->frequency, $sequence);

@@ -37,7 +37,13 @@ class ChargeGenerator
                 return 0;
             }
 
-            $entries = $this->scheduler->scheduleFor($lockedPurchase, $effectiveHorizon, $oneTimeDueDate);
+            $maxSequence = Charge::withoutGlobalScope('workspace')
+                ->where('purchase_id', $lockedPurchase->id)
+                ->max('sequence');
+
+            $startSequence = $maxSequence !== null ? ((int) $maxSequence + 1) : 0;
+
+            $entries = $this->scheduler->scheduleFor($lockedPurchase, $effectiveHorizon, $oneTimeDueDate, $startSequence);
             $createdCount = 0;
 
             foreach ($entries as $entry) {
@@ -69,13 +75,38 @@ class ChargeGenerator
             if ($lockedPurchase->type === 'recurring'
                 && $lockedPurchase->status === 'active'
                 && $lockedPurchase->end_date !== null
-                && $effectiveHorizon->gte(CarbonImmutable::parse($lockedPurchase->end_date, $workspace->timezone))
+                && $workspace->today()->gt(CarbonImmutable::parse($lockedPurchase->end_date, $workspace->timezone))
             ) {
                 $lockedPurchase->update(['status' => 'ended']);
                 $this->activities->log($workspace, $lockedPurchase, 'purchase.ended', $actor);
             }
 
             return $createdCount;
+        });
+    }
+
+    public function voidForecasts(Purchase $purchase, CarbonImmutable $fromDate, ?User $actor = null): int
+    {
+        $purchase->loadMissing('workspace');
+
+        return DB::transaction(function () use ($purchase, $fromDate, $actor): int {
+            $forecasts = Charge::withoutGlobalScope('workspace')
+                ->where('purchase_id', $purchase->id)
+                ->whereNull('paid_at')
+                ->whereNull('voided_at')
+                ->whereDate('due_date', '>=', $fromDate->toDateString())
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($forecasts as $charge) {
+                $charge->update(['voided_at' => now()]);
+                $this->activities->log($purchase->workspace, $purchase, 'charge.voided', $actor, [
+                    'charge_id' => $charge->id,
+                    'sequence' => $charge->sequence,
+                ]);
+            }
+
+            return $forecasts->count();
         });
     }
 

@@ -2,15 +2,18 @@
 
 namespace App\Actions;
 
-use App\Models\Charge;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\ChargeGenerator;
 use Illuminate\Support\Facades\DB;
 
 class CancelPurchase
 {
-    public function __construct(private readonly ActivityLogger $activities) {}
+    public function __construct(
+        private readonly ChargeGenerator $generator,
+        private readonly ActivityLogger $activities,
+    ) {}
 
     public function handle(Purchase $purchase, User $actor): Purchase
     {
@@ -21,22 +24,7 @@ class CancelPurchase
                 return $purchase;
             }
 
-            $today = $purchase->workspace->today()->toDateString();
-
-            $futureUnpaid = Charge::withoutGlobalScope('workspace')
-                ->where('purchase_id', $purchase->id)
-                ->whereNull('paid_at')
-                ->whereNull('voided_at')
-                ->whereDate('due_date', '>=', $today)
-                ->get();
-
-            foreach ($futureUnpaid as $charge) {
-                $charge->update(['voided_at' => now()]);
-                $this->activities->log($purchase->workspace, $purchase, 'charge.voided', $actor, [
-                    'charge_id' => $charge->id,
-                    'sequence' => $charge->sequence,
-                ]);
-            }
+            $this->generator->voidForecasts($purchase, $purchase->workspace->today(), $actor);
 
             $purchase->update([
                 'status' => 'cancelled',

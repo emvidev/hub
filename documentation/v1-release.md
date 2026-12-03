@@ -388,7 +388,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Verification: `npm run build` (passed), `vendor/bin/pint --dirty --format agent` (passed), `composer types:check` (passed, 0 errors), `php artisan test --compact` (`56 passed`, `191 assertions`).
 
 ### Phase 3 — Purchases, charges, mark paid
-**Status:** READY FOR REVIEW
+**Status:** CHANGES REQUESTED (see Reviewer log, Phase 3 items 1–5; then set READY FOR REVIEW again)
 
 - [x] `ChargeScheduler` + unit tests (all date cases in section 8).
 - [x] `ChargeGenerator` (idempotent) + `hub:generate-charges` command + tests.
@@ -402,10 +402,10 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 
 **AG notes:**
 > - Completed Phase 2 carry-over: surfaced `@error('limit')` callouts on `clients/index` and `catalog/index`.
-> - Implemented `ChargeScheduler` (pure date math with `addMonthsNoOverflow` / `addYearsNoOverflow`, `end_date`, and `paused_at`/`resumed_at` period skipping) and idempotent `ChargeGenerator` (`firstOrCreate` + `lockForUpdate()`) with `hub:generate-charges` scheduled hourly in `routes/console.php`.
-> - Implemented `ActivityLogger`, `Purchase` relationships (`activities`, `emailLogs`), `Charge` scopes (`unpaid`, `paid`, `notVoid`, `overdue`, `dueBetween`), and actions (`CreatePurchase`, `MarkChargePaid`, `MarkChargeUnpaid`, `PausePurchase`, `ResumePurchase`, `CancelPurchase`, `EndPurchase`, `DeletePurchase`).
-> - Built `purchases/index` (F4 modal with inline new client & catalog pre-fill, F5 search/filters), `purchases/show` (charges table, work status, reminder toggle, edit modal with D4 schedule locking after charges exist, pause/resume/cancel/end/delete, activity & emails), filled in `clients/show` Purchases & Payments history, and registered routes/sidebar navigation.
-> - Added `tests/Unit/ChargeSchedulerTest.php` and `tests/Feature/PurchasesTest.php`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (69 passed, 251 assertions) all pass.
+> - Implemented `ChargeScheduler` (starting from `max(existing sequence) + 1` so prior pause windows are never revisited) and idempotent `ChargeGenerator` (including shared `voidForecasts(Purchase, fromDate, actor)` and auto-ending only when `today() > end_date`).
+> - Implemented `ActivityLogger`, `Purchase` relationships (`activities`, `emailLogs`), `Charge` scopes, and actions (`CreatePurchase`, `MarkChargePaid` refusing voided charges, `MarkChargeUnpaid`, `PausePurchase` deleting forecast charges and logging `charge.removed`, `ResumePurchase` locking from DB, `CancelPurchase`, `EndPurchase` voiding recurring forecasts, `DeletePurchase` deleting activities and using the `'delete'` validation key).
+> - Built `purchases/index`, `purchases/show` (including one-time payment due date editing locked after payment, recurring forecast amount updates, earlier `end_date` forecast voiding, and `old_amount_minor`/`new_amount_minor` activity logging), `clients/show` Purchases & Payments history, and routes/sidebar navigation.
+> - Added `tests/Unit/ChargeSchedulerTest.php` and `tests/Feature/PurchasesTest.php` covering all Phase 3 features and reviewer fixes; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (73 passed, 289 assertions) all pass.
 
 ### Phase 4 — Dashboard
 **Status:** NOT STARTED
@@ -469,6 +469,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 | 1 | 2026-12-02 | APPROVED | Re-review of commit `8b9959a`: all 3 fixes in, with tests (fail-closed scope, cached workspace, idempotent onboarding). `users.role` removed, files gitignored, phase committed. 48 tests, Larastan, Pint green. Carry-forward note below. Phase 2 may start. |
 | 2 | 2026-12-03 | CHANGES REQUESTED | Good phase: clean Livewire pages, eager-loaded list (no N+1), integer money handled correctly, foreign client 404s, all F2/F3/F9 "done when" tests present. 54 tests, Larastan, Pint green. Two fixes before Phase 3 — see below. |
 | 2 | 2026-12-03 | APPROVED | Re-review of commit `1bd2c38`: restoring is now blocked at the limit through the shared `ToggleArchive` action (tested), and CSV import handles the BOM and `;` separator (tested). 56 tests, Larastan, Pint green. One small UI carry-over below. Phase 3 may start. |
+| 3 | 2026-12-03 | CHANGES REQUESTED | Big phase, well structured: actions and services as specified, Charge scopes used consistently, generator locks + unique key, the command sets and clears the workspace per tenant, every handler authorizes, and all "done when" tests exist. 69 tests, Larastan, Pint green. Most fixes below come from a gap **in my spec** (D4), not from AG's code: because charges are generated 35 days ahead, the next charge already exists when the user pauses, ends or edits, and the spec didn't say what happens to it. |
 
 **Phase 1 — required fixes**
 
@@ -490,4 +491,25 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 2. **CSV import rejects files saved from Excel.** Excel's "CSV UTF-8" export starts the file with a byte-order mark (`\xEF\xBB\xBF`). `trim()` doesn't remove it, so the header becomes `\u{FEFF}name` and the import fails with *"CSV header must include a "name" column"*. I confirmed this with a sample file. Strip the BOM from the first header cell. Also, Excel in many European locales (and in Turkey) saves CSV with **`;`** as the separator: detect the separator from the header line by counting `,` against `;`, and parse with whichever appears more. Add tests for a file with a BOM and for a semicolon-separated file.
 
 **Phase 2 carry-over (do this first in Phase 3):** the clients **list** and the **catalog** list don't show the `limit` error, because only the client detail page has `@error('limit')`. When someone at the limit clicks Restore, the restore is correctly blocked but nothing appears on screen, so it looks broken. Show the same amber callout (or an error toast) on both list pages.
+
+**Phase 3 — spec clarification (this amends D4; it applies from now on)**
+
+> Charges with a due date of today or later that are still unpaid are **forecasts**. Any change that means a period will no longer be billed, or will be billed differently, must update those forecasts. Charges that are already due or past due are history and are never changed automatically.
+
+**Phase 3 — required fixes**
+
+1. **A second pause brings back periods that were skipped during the first pause.** `ChargeScheduler` walks every sequence from 0, but only the latest `paused_at`/`resumed_at` window is stored, because `PausePurchase` overwrites both. Example: monthly from Jan 1; pause Feb 15 and resume Apr 15 (Mar 1 and Apr 1 skipped, correct); pause Jun 15 and resume Jul 15. The next generation then **creates Mar 1 and Apr 1** as unpaid charges, which are instantly overdue and later trigger client emails. Fix: the generator starts from `max(existing sequence) + 1` (or 0 if there are none). For new sequences only, it skips due dates before `resumed_at` and stops at `paused_at` while the purchase is paused. Existing sequences are never revisited. Test: two pause/resume cycles create no charges inside either paused window.
+2. **Pausing leaves the already-generated next charge in place.** With the 35-day horizon, pausing on Dec 3 leaves the Jan 1 charge unpaid, so it becomes overdue. Fix: `PausePurchase` **deletes** forecast charges (unpaid, not void, `due_date` on or after the pause day). These are forecasts, not history, and nothing has been emailed about future charges. Log `charge.removed` with the sequence. Because of fix 1, resuming then regenerates from the right point. Test: pause, then resume within the same period, and the next charge comes back exactly once, with no duplicates and no leftover voided row.
+3. **Ending a recurring purchase, or moving its end date earlier, leaves future charges billable.** `EndPurchase` changes only the status, and `saveEdit` changes `end_date` without touching existing charges. Fix: `EndPurchase` (recurring) voids forecast charges, as `CancelPurchase` already does. Saving an earlier `end_date` voids unpaid charges with `due_date > end_date`. Move the voiding into one small service (e.g. `ChargeGenerator::voidForecasts(Purchase, fromDate)`) so cancel, end and the end-date edit share it. Tests for both cases.
+4. **Recurring purchases switch to `ended` about 35 days too early.** The generator sets `ended` when `horizon >= end_date`, so a purchase ending Jan 31 shows "Ended" from late December while it still has an upcoming charge, and it drops out of the "active recurring" figures. Fix: set `ended` only when the workspace's `today()` is **after** `end_date`. Keep that check in the hourly command for active purchases. Test with the time travelled to just before and just after the end date.
+5. **Editing the amount (and due date) doesn't update charges that haven't been paid yet.**
+   - **One-time:** changing the amount updates `purchases.amount_minor` but leaves its single charge at the old amount, so the client still "owes" the old figure. The due date can't be edited at all after creation. Fix: add a **payment due date** field to the one-time edit form. Saving updates the unpaid charge's `amount_minor` and `due_date`. If the charge is already paid, the amount and due date are locked, with a hint saying so.
+   - **Recurring:** apply a new amount to **forecast** charges (unpaid, `due_date` on or after today) as well as to charges generated later. Past-due charges keep their amount. Update the hint text to *"Changes apply to upcoming unpaid payments. Past payments keep their amount."*
+   - Log the old and new amounts in the `purchase.updated` activity. Tests for both types.
+
+**Phase 3 — nits (fix now)**
+
+- `markPaid` should refuse a **voided** charge (404 or a validation error), and the button shouldn't appear on void rows.
+- `deletePurchase` reads `errors()->first('purchase')`, but `DeletePurchase` throws on the key `delete`, so the real message is replaced by the generic fallback. Use the same key in both places.
+- Deleting a purchase leaves its `activities` rows behind, pointing at a subject that no longer exists. The Phase 4 "Recent activity" list will hit them. Delete them in `DeletePurchase` (inside the transaction), or make the activity list handle a missing subject.
 

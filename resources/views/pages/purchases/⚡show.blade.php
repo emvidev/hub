@@ -14,10 +14,13 @@ use App\Models\Purchase;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\ActivityLogger;
+use App\Services\ChargeGenerator;
 use App\Services\CurrentWorkspace;
 use App\Support\Currency;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -42,6 +45,8 @@ new #[Title('Purchase details')] class extends Component
     public string $anchorDate = '';
 
     public string $endDate = '';
+
+    public string $dueDate = '';
 
     public string $deadline = '';
 
@@ -227,19 +232,28 @@ new #[Title('Purchase details')] class extends Component
         $this->showEditModal = true;
     }
 
-    public function saveEdit(ActivityLogger $activityLogger): void
+    public function saveEdit(ActivityLogger $activityLogger, ChargeGenerator $generator): void
     {
         Gate::authorize('update', $this->purchase);
+        $workspace = $this->workspace();
+        $oneTimeLocked = $this->purchase->type === 'one_time' && $this->hasPaidCharges;
 
         $rules = [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'amount' => ['required', 'numeric', 'min:0'],
             'deadline' => ['nullable', 'date'],
             'endDate' => ['nullable', 'date'],
             'internalNotes' => ['nullable', 'string', 'max:5000'],
             'clientRemindersEnabled' => ['boolean'],
         ];
+
+        if (! $oneTimeLocked) {
+            $rules['amount'] = ['required', 'numeric', 'min:0'];
+        }
+
+        if ($this->purchase->type === 'one_time' && ! $oneTimeLocked) {
+            $rules['dueDate'] = ['required', 'date'];
+        }
 
         if ($this->purchase->type === 'recurring' && ! $this->hasCharges) {
             $rules['frequency'] = ['required', Rule::in(['monthly', 'yearly'])];
@@ -248,35 +262,73 @@ new #[Title('Purchase details')] class extends Component
 
         $validated = $this->validate($rules);
 
-        $amountMinor = Currency::toMinor((string) $validated['amount'], $this->purchase->currency);
-        $updates = [
-            'title' => trim($validated['title']),
-            'description' => $validated['description'] !== '' ? trim((string) $validated['description']) : null,
-            'amount_minor' => $amountMinor,
-            'deadline' => $validated['deadline'] !== '' ? $validated['deadline'] : null,
-            'end_date' => $this->purchase->type === 'recurring' && $validated['endDate'] !== '' ? $validated['endDate'] : null,
-            'internal_notes' => $validated['internalNotes'] !== '' ? trim((string) $validated['internalNotes']) : null,
-            'client_reminders_enabled' => (bool) $validated['clientRemindersEnabled'],
-        ];
-
-        if ($this->purchase->type === 'recurring' && ! $this->hasCharges) {
-            $updates['frequency'] = $validated['frequency'];
-            $updates['anchor_date'] = $validated['anchorDate'];
-        }
-
-        $this->purchase->forceFill($updates)->save();
-
         $actor = Auth::user();
-        $activityLogger->log(
-            workspace: $this->workspace(),
-            subject: $this->purchase,
-            event: 'purchase.updated',
-            actor: $actor instanceof User ? $actor : null,
-            properties: [
-                'title' => $this->purchase->title,
-                'amount_minor' => $this->purchase->amount_minor,
-            ],
-        );
+        $actorUser = $actor instanceof User ? $actor : null;
+
+        DB::transaction(function () use ($validated, $workspace, $oneTimeLocked, $activityLogger, $generator, $actorUser): void {
+            $oldAmountMinor = $this->purchase->amount_minor;
+            $newAmountMinor = $oneTimeLocked
+                ? $oldAmountMinor
+                : Currency::toMinor((string) $validated['amount'], $this->purchase->currency);
+
+            $updates = [
+                'title' => trim($validated['title']),
+                'description' => $validated['description'] !== '' ? trim((string) $validated['description']) : null,
+                'amount_minor' => $newAmountMinor,
+                'deadline' => $validated['deadline'] !== '' ? $validated['deadline'] : null,
+                'end_date' => $this->purchase->type === 'recurring' && $validated['endDate'] !== '' ? $validated['endDate'] : null,
+                'internal_notes' => $validated['internalNotes'] !== '' ? trim((string) $validated['internalNotes']) : null,
+                'client_reminders_enabled' => (bool) $validated['clientRemindersEnabled'],
+            ];
+
+            if ($this->purchase->type === 'recurring' && ! $this->hasCharges) {
+                $updates['frequency'] = $validated['frequency'];
+                $updates['anchor_date'] = $validated['anchorDate'];
+            }
+
+            $this->purchase->forceFill($updates)->save();
+
+            if ($this->purchase->type === 'one_time' && ! $oneTimeLocked) {
+                $this->purchase->charges()
+                    ->whereNull('paid_at')
+                    ->whereNull('voided_at')
+                    ->update([
+                        'amount_minor' => $newAmountMinor,
+                        'due_date' => $validated['dueDate'],
+                    ]);
+            }
+
+            if ($this->purchase->type === 'recurring') {
+                if ($newAmountMinor !== $oldAmountMinor) {
+                    $this->purchase->charges()
+                        ->whereNull('paid_at')
+                        ->whereNull('voided_at')
+                        ->whereDate('due_date', '>=', $workspace->today()->toDateString())
+                        ->update(['amount_minor' => $newAmountMinor]);
+                }
+
+                if ($updates['end_date'] !== null) {
+                    $afterEndDate = CarbonImmutable::parse($updates['end_date'], $workspace->timezone)->addDay();
+                    $generator->voidForecasts($this->purchase, $afterEndDate, $actorUser);
+                }
+
+                if ($this->purchase->status === 'active') {
+                    $generator->generateForPurchase($this->purchase, actor: $actorUser);
+                }
+            }
+
+            $activityLogger->log(
+                workspace: $workspace,
+                subject: $this->purchase,
+                event: 'purchase.updated',
+                actor: $actorUser,
+                properties: [
+                    'title' => $this->purchase->title,
+                    'old_amount_minor' => $oldAmountMinor,
+                    'new_amount_minor' => $newAmountMinor,
+                ],
+            );
+        });
 
         $this->showEditModal = false;
         $this->refreshPurchase();
@@ -334,7 +386,7 @@ new #[Title('Purchase details')] class extends Component
         try {
             $action->handle($this->purchase);
         } catch (ValidationException $exception) {
-            $message = $exception->validator->errors()->first('purchase') ?: __('Unable to delete purchase.');
+            $message = $exception->validator->errors()->first('delete') ?: __('Unable to delete purchase.');
             $this->addError('delete', $message);
 
             return;
@@ -352,6 +404,10 @@ new #[Title('Purchase details')] class extends Component
         $this->frequency = $this->purchase->frequency ?? 'monthly';
         $this->anchorDate = $this->purchase->anchor_date?->toDateString() ?? $this->workspace()->today()->toDateString();
         $this->endDate = $this->purchase->end_date?->toDateString() ?? '';
+        $firstCharge = $this->purchase->charges()->orderBy('sequence')->first();
+        $this->dueDate = $firstCharge !== null
+            ? CarbonImmutable::parse($firstCharge->due_date)->toDateString()
+            : $this->workspace()->today()->toDateString();
         $this->deadline = $this->purchase->deadline?->toDateString() ?? '';
         $this->internalNotes = $this->purchase->internal_notes ?? '';
         $this->clientRemindersEnabled = $this->purchase->client_reminders_enabled;
@@ -694,14 +750,24 @@ new #[Title('Purchase details')] class extends Component
             <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
                 <x-ui.input name="title" wire:model="title" :label="__('Title')" type="text" required />
 
+                @php $oneTimeLocked = $purchase->type === 'one_time' && $this->hasPaidCharges; @endphp
+
                 <div>
-                    <x-ui.input name="amount" wire:model="amount" :label="__('Amount') . ' (' . $purchase->currency . ')'" type="number" :step="Currency::step($purchase->currency)" min="0" required />
+                    <x-ui.input name="amount" wire:model="amount" :label="__('Amount') . ' (' . $purchase->currency . ')'" type="number" :step="Currency::step($purchase->currency)" min="0" :disabled="$oneTimeLocked" required />
                     @if ($purchase->type === 'recurring')
                         <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                            {{ __('Changing the amount only affects charges generated afterwards.') }}
+                            {{ __('Changes apply to upcoming unpaid payments. Past payments keep their amount.') }}
+                        </p>
+                    @elseif ($oneTimeLocked)
+                        <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                            {{ __('Amount and due date are locked because payment has been received.') }}
                         </p>
                     @endif
                 </div>
+
+                @if ($purchase->type === 'one_time')
+                    <x-ui.input name="dueDate" wire:model="dueDate" :label="__('Payment due date')" type="date" :disabled="$oneTimeLocked" required />
+                @endif
 
                 @if ($purchase->type === 'recurring')
                     <div class="grid gap-4 sm:grid-cols-2">

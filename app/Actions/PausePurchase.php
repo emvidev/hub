@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Models\Charge;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Services\ActivityLogger;
@@ -14,21 +15,46 @@ class PausePurchase
     public function handle(Purchase $purchase, User $actor): Purchase
     {
         return DB::transaction(function () use ($purchase, $actor): Purchase {
-            $purchase->loadMissing('workspace');
+            $locked = Purchase::withoutGlobalScope('workspace')
+                ->with('workspace')
+                ->whereKey($purchase->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            if ($purchase->type !== 'recurring' || $purchase->status !== 'active') {
-                return $purchase;
+            if ($locked->type !== 'recurring' || $locked->status !== 'active') {
+                return $locked;
             }
 
-            $purchase->update([
+            $pauseDay = $locked->workspace->today()->toDateString();
+
+            $forecasts = Charge::withoutGlobalScope('workspace')
+                ->where('purchase_id', $locked->id)
+                ->whereNull('paid_at')
+                ->whereNull('voided_at')
+                ->whereDate('due_date', '>=', $pauseDay)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($forecasts as $charge) {
+                $sequence = $charge->sequence;
+                $chargeId = $charge->id;
+                $charge->delete();
+
+                $this->activities->log($locked->workspace, $locked, 'charge.removed', $actor, [
+                    'charge_id' => $chargeId,
+                    'sequence' => $sequence,
+                ]);
+            }
+
+            $locked->update([
                 'status' => 'paused',
                 'paused_at' => now(),
                 'resumed_at' => null,
             ]);
 
-            $this->activities->log($purchase->workspace, $purchase, 'purchase.paused', $actor);
+            $this->activities->log($locked->workspace, $locked, 'purchase.paused', $actor);
 
-            return $purchase->fresh() ?? $purchase;
+            return $locked->fresh() ?? $locked;
         });
     }
 }

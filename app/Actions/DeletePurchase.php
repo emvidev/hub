@@ -17,6 +17,7 @@ class DeletePurchase
         }
 
         DB::transaction(function () use ($purchase): void {
+            $purchase->activities()->delete();
             $purchase->delete();
         });
     }

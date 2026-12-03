@@ -7,6 +7,7 @@ use App\Models\EmailLog;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class MarkChargePaid
 {
@@ -20,6 +21,12 @@ class MarkChargePaid
                 ->whereKey($charge->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if ($locked->voided_at !== null) {
+                throw ValidationException::withMessages([
+                    'charge' => __('Voided charges cannot be marked as paid.'),
+                ]);
+            }
 
             if ($locked->paid_at !== null) {
                 return $locked;
