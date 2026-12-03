@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\ToggleArchive;
 use App\Models\CatalogItem;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
@@ -114,16 +115,15 @@ new #[Title('Catalog')] class extends Component
         $this->dispatch('notify', message: $message);
     }
 
-    public function toggleArchive(string $itemId): void
+    public function toggleArchive(string $itemId, ToggleArchive $toggleArchive): void
     {
         $item = CatalogItem::query()->findOrFail($itemId);
         Gate::authorize('update', $item);
 
-        $isArchived = $item->archived_at !== null;
-        $item->update(['archived_at' => $isArchived ? null : now()]);
+        $result = $toggleArchive->handle($item, $this->workspace());
         unset($this->items, $this->canCreateItem);
 
-        $this->dispatch('notify', message: $isArchived ? __('Catalog item restored.') : __('Catalog item archived.'));
+        $this->dispatch('notify', message: $result === 'restored' ? __('Catalog item restored.') : __('Catalog item archived.'));
     }
 
     /**

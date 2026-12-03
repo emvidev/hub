@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\ImportClients;
+use App\Actions\ToggleArchive;
 use App\Models\Client;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
@@ -151,16 +152,15 @@ new #[Title('Clients')] class extends Component
         $this->dispatch('notify', message: $message);
     }
 
-    public function toggleArchive(string $clientId): void
+    public function toggleArchive(string $clientId, ToggleArchive $toggleArchive): void
     {
         $client = Client::query()->findOrFail($clientId);
         Gate::authorize('update', $client);
 
-        $isArchived = $client->archived_at !== null;
-        $client->update(['archived_at' => $isArchived ? null : now()]);
+        $result = $toggleArchive->handle($client, $this->workspace());
         unset($this->clients, $this->canCreateClient);
 
-        $this->dispatch('notify', message: $isArchived ? __('Client restored.') : __('Client archived.'));
+        $this->dispatch('notify', message: $result === 'restored' ? __('Client restored.') : __('Client archived.'));
     }
 
     public function importCsv(ImportClients $importer): void

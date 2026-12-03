@@ -96,8 +96,19 @@ class ImportClients
      */
     private function parse(string $path, Workspace $workspace): array
     {
+        $firstLine = '';
+        $handle = fopen($path, 'r');
+        if ($handle !== false) {
+            $firstLine = (string) fgets($handle);
+            fclose($handle);
+        }
+
+        $firstLine = (string) preg_replace('/^\xEF\xBB\xBF/', '', $firstLine);
+        $delimiter = substr_count($firstLine, ';') > substr_count($firstLine, ',') ? ';' : ',';
+
         $file = new SplFileObject($path, 'r');
         $file->setFlags(SplFileObject::READ_CSV | SplFileObject::SKIP_EMPTY | SplFileObject::DROP_NEW_LINE);
+        $file->setCsvControl($delimiter);
 
         $header = null;
         $headerMap = [];
@@ -124,7 +135,14 @@ class ImportClients
             $lineNumber++;
 
             if ($header === null) {
-                $header = array_map(fn ($col): string => strtolower(trim((string) $col)), $rawRow);
+                $header = array_map(function ($col, int $index): string {
+                    $value = (string) $col;
+                    if ($index === 0) {
+                        $value = (string) preg_replace('/^\xEF\xBB\xBF/', '', $value);
+                    }
+
+                    return strtolower(trim($value));
+                }, $rawRow, array_keys($rawRow));
                 if (! in_array('name', $header, true)) {
                     throw ValidationException::withMessages([
                         'csvFile' => __('CSV header must include a "name" column.'),

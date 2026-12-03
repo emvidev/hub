@@ -55,3 +55,47 @@ it('blocks creating clients and catalog items past the free plan limit while exc
         ->call('saveItem')
         ->assertHasErrors(['name']);
 });
+
+it('refuses restoring an archived client or catalog item when the workspace is at its plan limit', function () {
+    config(['plans.free.clients' => 1, 'plans.free.catalog_items' => 1]);
+
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['plan' => 'free']);
+    $workspace->users()->attach($user->id, ['role' => 'owner']);
+
+    Client::withoutGlobalScope('workspace')->create(['workspace_id' => $workspace->id, 'name' => 'Active Client']);
+    $archivedClient = Client::withoutGlobalScope('workspace')->create([
+        'workspace_id' => $workspace->id,
+        'name' => 'Archived Client',
+        'archived_at' => now(),
+    ]);
+
+    Livewire::actingAs($user)
+        ->test('pages::clients.index')
+        ->call('toggleArchive', $archivedClient->id)
+        ->assertHasErrors(['limit']);
+
+    expect($archivedClient->fresh()->archived_at)->not->toBeNull();
+
+    Livewire::actingAs($user)
+        ->test('pages::clients.show', ['client' => $archivedClient])
+        ->call('toggleArchive')
+        ->assertHasErrors(['limit']);
+
+    expect($archivedClient->fresh()->archived_at)->not->toBeNull();
+
+    CatalogItem::withoutGlobalScope('workspace')->create(['workspace_id' => $workspace->id, 'name' => 'Active Item', 'default_price_minor' => 1000]);
+    $archivedItem = CatalogItem::withoutGlobalScope('workspace')->create([
+        'workspace_id' => $workspace->id,
+        'name' => 'Archived Item',
+        'default_price_minor' => 1000,
+        'archived_at' => now(),
+    ]);
+
+    Livewire::actingAs($user)
+        ->test('pages::catalog.index')
+        ->call('toggleArchive', $archivedItem->id)
+        ->assertHasErrors(['limit']);
+
+    expect($archivedItem->fresh()->archived_at)->not->toBeNull();
+});

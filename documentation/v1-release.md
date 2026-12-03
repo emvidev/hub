@@ -384,7 +384,8 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Built `resources/views/pages/catalog/⚡index.blade.php` (CRUD, archive/restore, search, Active/Archived tabs, integer minor-unit pricing, `one_time`/`recurring` defaults).
 > - Updated `routes/web.php` and `resources/views/layouts/app/sidebar.blade.php` (`Clients`, `Catalog`).
 > - Added `tests/Feature/ClientsTest.php`, `tests/Feature/CatalogTest.php`, and `tests/Feature/PlanEntitlementsTest.php`.
-> - Verification: `npm run build` (passed), `vendor/bin/pint --dirty --format agent` (passed), `composer types:check` (passed, 0 errors), `php artisan test --compact` (`54 passed`, `175 assertions`).
+> - Reviewer fixes applied: extracted `app/Actions/ToggleArchive.php` to enforce `PlanEntitlements::canCreate()` when restoring clients or catalog items (wired into `clients/index`, `clients/show`, and `catalog/index`); updated `app/Actions/ImportClients.php` to strip UTF-8 BOM (`\xEF\xBB\xBF`) and auto-detect `;` vs `,` delimiter; added tests for restore limit enforcement, UTF-8 BOM CSV, and semicolon-delimited CSV.
+> - Verification: `npm run build` (passed), `vendor/bin/pint --dirty --format agent` (passed), `composer types:check` (passed, 0 errors), `php artisan test --compact` (`56 passed`, `191 assertions`).
 
 ### Phase 3 — Purchases, charges, mark paid
 **Status:** NOT STARTED
@@ -462,6 +463,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 |---|---|---|---|
 | 1 | 2026-12-02 | CHANGES REQUESTED | Solid work: schema matches section 4, tests/Pint/Larastan green, seeder runs, cut features fully removed. Three small fixes before Phase 2 — see below. |
 | 1 | 2026-12-02 | APPROVED | Re-review of commit `8b9959a`: all 3 fixes in, with tests (fail-closed scope, cached workspace, idempotent onboarding). `users.role` removed, files gitignored, phase committed. 48 tests, Larastan, Pint green. Carry-forward note below. Phase 2 may start. |
+| 2 | 2026-12-03 | CHANGES REQUESTED | Good phase: clean Livewire pages, eager-loaded list (no N+1), integer money handled correctly, foreign client 404s, all F2/F3/F9 "done when" tests present. 54 tests, Larastan, Pint green. Two fixes before Phase 3 — see below. |
 
 **Phase 1 — required fixes**
 
@@ -476,3 +478,9 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 - **Process:** commit at the end of each phase (e.g. `Phase 1: clean foundation`). Right now Phase 1 is uncommitted and mixed with earlier uncommitted starter-kit changes, which makes reviewing harder. Commit Phase 1 once the fixes above are in.
 
 **Carry-forward for Phase 3 and Phase 5 (queued jobs and scheduled commands):** background work has no logged-in user, so scoped models return nothing until a workspace is set. Loop over workspaces with `Workspace::query()->each(...)`. For each one, call `app(CurrentWorkspace::class)->set($workspace)` first and `clear()` in a `finally` block. Note that `set()` is tied to the user who is currently logged in: if a different user logs in afterwards, the workspace is looked up again for that user. Add the D6 test showing that a job run for workspace A never reads or writes workspace B.
+
+**Phase 2 — required fixes**
+
+1. **Restoring from the archive gets around the plan limits.** `toggleArchive` on the clients list, the client detail page and the catalog restores items without calling `PlanEntitlements::canCreate`. The loop is: archive a client, add a new one, restore the old one, and repeat to get unlimited active clients. Because restoring makes an item active again, it counts as creating one. Block the restore when the workspace is at its limit, with the same friendly message. Archiving is always allowed. Ideally move the archive/restore logic into one small action (e.g. `ToggleArchive` or `RestoreClient`) so the three places can't drift apart. Add a test: at the limit, restoring an archived client is refused and that client stays archived.
+2. **CSV import rejects files saved from Excel.** Excel's "CSV UTF-8" export starts the file with a byte-order mark (`\xEF\xBB\xBF`). `trim()` doesn't remove it, so the header becomes `\u{FEFF}name` and the import fails with *"CSV header must include a "name" column"*. I confirmed this with a sample file. Strip the BOM from the first header cell. Also, Excel in many European locales (and in Turkey) saves CSV with **`;`** as the separator: detect the separator from the header line by counting `,` against `;`, and parse with whichever appears more. Add tests for a file with a BOM and for a semicolon-separated file.
+

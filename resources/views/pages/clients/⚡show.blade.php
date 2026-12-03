@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\ToggleArchive;
 use App\Models\Client;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
@@ -18,15 +19,14 @@ new #[Title('Client details')] class extends Component
         $this->client = $client;
     }
 
-    public function toggleArchive(): void
+    public function toggleArchive(ToggleArchive $toggleArchive): void
     {
         Gate::authorize('update', $this->client);
 
-        $isArchived = $this->client->archived_at !== null;
-        $this->client->update(['archived_at' => $isArchived ? null : now()]);
+        $result = $toggleArchive->handle($this->client, $this->workspace());
         $this->client->refresh();
 
-        $this->dispatch('notify', message: $isArchived ? __('Client restored.') : __('Client archived.'));
+        $this->dispatch('notify', message: $result === 'restored' ? __('Client restored.') : __('Client archived.'));
     }
 
     /**
@@ -95,6 +95,12 @@ new #[Title('Client details')] class extends Component
             <x-ui.button variant="primary" icon="plus" disabled>{{ __('New purchase for this client') }}</x-ui.button>
         </div>
     </div>
+
+    @error('limit')
+        <x-ui.callout color="amber" :heading="__('Free plan limit reached')">
+            {{ $message }}
+        </x-ui.callout>
+    @enderror
 
     <section class="grid divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
         <div class="p-5">

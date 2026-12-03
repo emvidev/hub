@@ -127,3 +127,30 @@ it('imports valid CSV rows, skips invalid and duplicate rows, and respects the c
 
     expect(Client::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->count())->toBe(3);
 });
+
+it('imports CSV files with a UTF-8 BOM and semicolon delimiters', function () {
+    $workspace = Workspace::factory()->create(['plan' => 'free']);
+
+    $bomCsv = "\xEF\xBB\xBFname,company_name,email\nBOM Client,BOM Co,bom@example.com";
+    $bomFile = UploadedFile::fake()->createWithContent('bom.csv', $bomCsv);
+
+    $bomResult = app(ImportClients::class)->handle($bomFile->getRealPath(), $workspace);
+    expect($bomResult['imported'])->toBe(1);
+
+    $semiCsv = "name;company_name;email;phone\nSemi Client;Semi Co;semi@example.com;+90 555 0000";
+    $semiFile = UploadedFile::fake()->createWithContent('semi.csv', $semiCsv);
+
+    $semiResult = app(ImportClients::class)->handle($semiFile->getRealPath(), $workspace);
+    expect($semiResult['imported'])->toBe(1);
+
+    $this->assertDatabaseHas('clients', [
+        'workspace_id' => $workspace->id,
+        'name' => 'BOM Client',
+        'email' => 'bom@example.com',
+    ]);
+    $this->assertDatabaseHas('clients', [
+        'workspace_id' => $workspace->id,
+        'name' => 'Semi Client',
+        'email' => 'semi@example.com',
+    ]);
+});
