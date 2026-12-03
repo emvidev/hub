@@ -48,6 +48,10 @@ new #[Title('Purchase details')] class extends Component
 
     public string $dueDate = '';
 
+    public ?string $editingInvoiceChargeId = null;
+
+    public string $invoiceNumberInput = '';
+
     public string $deadline = '';
 
     public string $internalNotes = '';
@@ -171,6 +175,78 @@ new #[Title('Purchase details')] class extends Component
         $this->refreshPurchase();
 
         $this->dispatch('notify', message: __('Payment undone.'));
+    }
+
+    public function startEditingInvoiceNumber(string $chargeId): void
+    {
+        Gate::authorize('update', $this->purchase);
+
+        $charge = $this->purchase->charges()->findOrFail($chargeId);
+        if ($charge->voided_at !== null) {
+            throw ValidationException::withMessages([
+                'invoiceNumberInput' => __('Voided charges cannot have an invoice number.'),
+            ]);
+        }
+
+        $this->resetValidation('invoiceNumberInput');
+        $this->editingInvoiceChargeId = $charge->id;
+        $this->invoiceNumberInput = $charge->invoice_number ?? '';
+    }
+
+    public function cancelEditingInvoiceNumber(): void
+    {
+        $this->editingInvoiceChargeId = null;
+        $this->invoiceNumberInput = '';
+        $this->resetValidation('invoiceNumberInput');
+    }
+
+    public function saveInvoiceNumber(ActivityLogger $activityLogger): void
+    {
+        Gate::authorize('update', $this->purchase);
+
+        if ($this->editingInvoiceChargeId === null) {
+            return;
+        }
+
+        $charge = $this->purchase->charges()->findOrFail($this->editingInvoiceChargeId);
+        if ($charge->voided_at !== null) {
+            throw ValidationException::withMessages([
+                'invoiceNumberInput' => __('Voided charges cannot have an invoice number.'),
+            ]);
+        }
+
+        $this->invoiceNumberInput = trim($this->invoiceNumberInput);
+
+        $validated = $this->validate([
+            'invoiceNumberInput' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $new = trim((string) ($validated['invoiceNumberInput'] ?? ''));
+        $newValue = $new === '' ? null : $new;
+        $oldValue = $charge->invoice_number;
+
+        if ($newValue !== $oldValue) {
+            $charge->update(['invoice_number' => $newValue]);
+
+            $actor = Auth::user();
+            $activityLogger->log(
+                workspace: $this->workspace(),
+                subject: $this->purchase,
+                event: 'charge.invoice_number_set',
+                actor: $actor instanceof User ? $actor : null,
+                properties: [
+                    'charge_id' => $charge->id,
+                    'old_invoice_number' => $oldValue,
+                    'new_invoice_number' => $newValue,
+                ],
+            );
+        }
+
+        $this->editingInvoiceChargeId = null;
+        $this->invoiceNumberInput = '';
+        $this->refreshPurchase();
+
+        $this->dispatch('notify', message: __('Invoice number updated.'));
     }
 
     public function updateWorkStatus(string $status, ActivityLogger $activityLogger): void
@@ -546,6 +622,7 @@ new #[Title('Purchase details')] class extends Component
                                 <tr class="text-left text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                                     <th class="px-5 py-3">{{ __('Due date') }}</th>
                                     <th class="px-5 py-3">{{ __('Period') }}</th>
+                                    <th class="px-5 py-3">{{ __('Invoice no.') }}</th>
                                     <th class="px-5 py-3">{{ __('Amount') }}</th>
                                     <th class="px-5 py-3">{{ __('Status') }}</th>
                                     <th class="px-5 py-3 text-right">{{ __('Action') }}</th>
@@ -567,6 +644,35 @@ new #[Title('Purchase details')] class extends Component
                                                 {{ $charge->period_start->format('M j') }} – {{ $charge->period_end->format('M j, Y') }}
                                             @else
                                                 —
+                                            @endif
+                                        </td>
+                                        <td class="px-5 py-3.5 text-xs">
+                                            @if ($editingInvoiceChargeId === $charge->id)
+                                                <form wire:submit="saveInvoiceNumber" class="flex items-center gap-1.5">
+                                                    <input
+                                                        type="text"
+                                                        wire:model="invoiceNumberInput"
+                                                        maxlength="50"
+                                                        placeholder="2026-014"
+                                                        aria-label="{{ __('Invoice number') }}"
+                                                        class="w-28 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                                                    />
+                                                    <x-ui.button size="sm" type="submit" variant="primary">{{ __('Save') }}</x-ui.button>
+                                                    <x-ui.button size="sm" type="button" variant="ghost" wire:click="cancelEditingInvoiceNumber">{{ __('Cancel') }}</x-ui.button>
+                                                </form>
+                                                @error('invoiceNumberInput')
+                                                    <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                                                @enderror
+                                            @elseif ($isVoided)
+                                                <span class="text-zinc-400">{{ $charge->invoice_number ? 'Invoice #'.$charge->invoice_number : '—' }}</span>
+                                            @else
+                                                <button
+                                                    type="button"
+                                                    wire:click="startEditingInvoiceNumber('{{ $charge->id }}')"
+                                                    class="inline-flex items-center gap-1.5 text-zinc-700 hover:text-indigo-600 dark:text-zinc-300 dark:hover:text-indigo-400"
+                                                >
+                                                    <span>{{ $charge->invoice_number ? 'Invoice #'.$charge->invoice_number : __('Add invoice no.') }}</span>
+                                                </button>
                                             @endif
                                         </td>
                                         <td class="px-5 py-3.5 font-mono text-sm text-zinc-950 dark:text-white">

@@ -51,6 +51,9 @@
                     @if ($periodFormatted)
                         · {{ $periodFormatted }}
                     @endif
+                    @if ($invoiceNumber)
+                        · {{ __('Invoice #:number', ['number' => $invoiceNumber]) }}
+                    @endif
                 </div>
             </td>
         </tr>

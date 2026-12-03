@@ -37,6 +37,7 @@ class ClientPaymentReminderMail extends Mailable
         public readonly bool $isSecondOverdue = false,
         public readonly ?string $periodFormatted = null,
         public readonly ?string $emailLogId = null,
+        public readonly ?string $invoiceNumber = null,
     ) {
         $localizedDue = $dueDate->toMutable();
         $localizedDue->locale(app()->getLocale());
@@ -55,8 +56,10 @@ class ClientPaymentReminderMail extends Mailable
     public function envelope(): Envelope
     {
         $fromAddress = (string) config('mail.from.address', 'hello@example.com');
-        $replyTo = $this->workspace->contact_email
-            ? [new Address($this->workspace->contact_email, $this->workspace->name)]
+        $replyAddress = $this->workspace->contact_email
+            ?: $this->workspace->users()->wherePivot('role', 'owner')->value('email');
+        $replyTo = is_string($replyAddress) && $replyAddress !== ''
+            ? [new Address($replyAddress, $this->workspace->name)]
             : [];
 
         $subject = match (true) {

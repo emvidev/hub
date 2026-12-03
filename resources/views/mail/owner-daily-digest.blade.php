@@ -39,7 +39,7 @@
                 @endphp
                 <li style="margin-bottom: 6px;">
                     <a href="{{ route('purchases.show', $charge->purchase) }}" style="color: #18181b; font-weight: 600;">{{ $charge->purchase->title }}</a>
-                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ trans_choice(':count day overdue|:count days overdue', $daysOverdue, ['count' => $daysOverdue]) }}
+                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ trans_choice(':count day overdue|:count days overdue', $daysOverdue, ['count' => $daysOverdue]) }}@if ($charge->invoice_number) · {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}@endif
                 </li>
             @endforeach
         </ul>
@@ -58,7 +58,7 @@
             @foreach ($sections['due_today']->take(10) as $charge)
                 <li style="margin-bottom: 6px;">
                     <a href="{{ route('purchases.show', $charge->purchase) }}" style="color: #18181b; font-weight: 600;">{{ $charge->purchase->title }}</a>
-                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }}
+                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }}@if ($charge->invoice_number) · {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}@endif
                 </li>
             @endforeach
         </ul>
@@ -71,13 +71,32 @@
         @endif
     @endif
 
+    @if (isset($sections['invoice_to_send']) && $sections['invoice_to_send']->isNotEmpty())
+        <h3 style="font-size: 15px; margin: 20px 0 8px 0;">{{ __('Invoice these soon') }}</h3>
+        <ul style="padding-left: 18px; margin: 0 0 8px 0;">
+            @foreach ($sections['invoice_to_send']->take(10) as $charge)
+                <li style="margin-bottom: 6px;">
+                    <a href="{{ route('purchases.show', $charge->purchase) }}" style="color: #18181b; font-weight: 600;">{{ $charge->purchase->title }}</a>
+                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
+                </li>
+            @endforeach
+        </ul>
+        @if ($sections['invoice_to_send']->count() > 10)
+            <p style="margin: 0 0 12px 0; font-size: 13px;">
+                <a href="{{ route('purchases.index', ['filter' => 'due_soon']) }}" style="color: #4f46e5;">
+                    {{ __('and :count more →', ['count' => $sections['invoice_to_send']->count() - 10]) }}
+                </a>
+            </p>
+        @endif
+    @endif
+
     @if ($sections['due_soon']->isNotEmpty())
         <h3 style="font-size: 15px; margin: 20px 0 8px 0;">{{ __('Due in next 7 days') }}</h3>
         <ul style="padding-left: 18px; margin: 0 0 8px 0;">
             @foreach ($sections['due_soon']->take(10) as $charge)
                 <li style="margin-bottom: 6px;">
                     <a href="{{ route('purchases.show', $charge->purchase) }}" style="color: #18181b; font-weight: 600;">{{ $charge->purchase->title }}</a>
-                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
+                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}@if ($charge->invoice_number) · {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}@endif
                 </li>
             @endforeach
         </ul>

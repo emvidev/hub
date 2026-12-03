@@ -116,6 +116,7 @@ class SendClientReminderJob implements ShouldQueue
                 isSecondOverdue: $log->type === 'client_overdue' && $sentOverdueCount > 0,
                 periodFormatted: $period,
                 emailLogId: $log->id,
+                invoiceNumber: $charge->invoice_number,
             ));
 
             $log->update([

@@ -68,6 +68,17 @@ class SendOwnerDigestJob implements ShouldQueue
                 ->orderBy('id')
                 ->get();
 
+            $invoiceToSend = $workspace->invoice_reminders_enabled
+                ? Charge::query()
+                    ->with(['purchase.client'])
+                    ->dueBetween($today->addDay(), $today->addDays(7))
+                    ->where(function ($query): void {
+                        $query->whereNull('invoice_number')->orWhere('invoice_number', '');
+                    })
+                    ->orderBy('due_date')
+                    ->get()
+                : collect();
+
             $dueSoon = Charge::query()
                 ->with(['purchase.client'])
                 ->dueBetween($today->addDay(), $today->addDays(7))
@@ -110,6 +121,7 @@ class SendOwnerDigestJob implements ShouldQueue
             $sections = [
                 'overdue' => $overdue,
                 'due_today' => $dueToday,
+                'invoice_to_send' => $invoiceToSend,
                 'due_soon' => $dueSoon,
                 'deadlines' => $deadlines,
                 'generated_yesterday' => $generatedYesterday,

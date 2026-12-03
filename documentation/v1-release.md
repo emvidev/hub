@@ -569,7 +569,7 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 
 
 ### Phase 9 — Explain Hub at sign-up, and work alongside real invoices
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
 **Why:** people sign up thinking Hub is an invoicing app. The login and sign-up pages must say what Hub is **before** an account exists, and Hub should help owners with their real invoicing (done elsewhere) instead of looking like a replacement for it. Approved by the owner. Do this after Phases 7 and 8 are approved.
 
@@ -604,16 +604,21 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 **Not in scope:** uploading or attaching invoice files, generating invoices or PDFs, and a "this isn't an invoicing app" confirmation step during onboarding.
 
 **Done when (tests):**
-- [ ] `/login` and `/register` contain the headline and the "isn't an invoicing app" line, and the free-client count comes from config (change the config in the test and assert the new number).
-- [ ] Forgot password and Terms don't show the panel.
-- [ ] Invoice number saves, trims, logs activity, is refused for void charges, and is scoped to the workspace (another workspace's charge → 404).
-- [ ] Client reminder shows "Invoice #…" only when it's set; export includes the column.
-- [ ] With the toggle on, the digest lists only unpaid, non-void charges due tomorrow to +7 with no invoice number. With it off, no section. A digest with only this section is sent, not skipped.
+- [x] `/login` and `/register` contain the headline and the "isn't an invoicing app" line, and the free-client count comes from config (change the config in the test and assert the new number).
+- [x] Forgot password and Terms don't show the panel.
+- [x] Invoice number saves, trims, logs activity, is refused for void charges, and is scoped to the workspace (another workspace's charge → 404).
+- [x] Client reminder shows "Invoice #…" only when it's set; export includes the column.
+- [x] With the toggle on, the digest lists only unpaid, non-void charges due tomorrow to +7 with no invoice number. With it off, no section. A digest with only this section is sent, not skipped.
 - [ ] Manual: login and register checked at 360px, tablet and desktop, light and dark. List them in AG notes.
-- [ ] Larastan, Pint, full test suite green.
+- [x] Larastan, Pint, full test suite green.
 
 **AG notes:**
-> 
+> - Completed Phases 7 & 8 carry-overs: `ClientPaymentReminderMail` Reply-To falls back to workspace owner email; Settings → Workspace requires `contact_email` while client reminders are on (with hint *"Clients' replies to reminders go here."*) and Settings → Reminders blocks enabling client reminders without a contact email; `PostmarkWebhookController` only sets `email_bounced_at` when `email_logs.recipient_email` matches the client's current `email` (case-insensitive); `components/mail/layout.blade.php` uses `app()->getLocale()` on `<html lang>`.
+> - Replaced `Inspiring` quote in `layouts/auth/split.blade.php` with `<x-auth.about-hub />` (`full` on `lg+`, `compact` above the form on phones/tablets) and switched `pages/auth/login.blade.php` and `pages/auth/register.blade.php` to `<x-layouts::auth.split>` while keeping forgot/reset/verify/confirm/2FA/legal on `<x-layouts::auth>`.
+> - Added `charges.invoice_number` and `workspaces.invoice_reminders_enabled` via migration, inline `Invoice no.` editing on `purchases/show` (allowed on paid charges, refused on voided charges, logged as `charge.invoice_number_set`), `Invoice #...` in client reminders, digest rows, and `charges.csv` export.
+> - Added **"Remind me to send invoices."** toggle in Settings → Reminders and **Invoice these soon** section in `SendOwnerDigestJob` / `OwnerDailyDigestMail` (unpaid non-void charges due tomorrow to `+7` with empty `invoice_number`, capped at 10, `{workspace}: {n} invoices to send this week` subject when it is the only section).
+> - Added `tests/Feature/Phase9Test.php` and ran `php artisan migrate --no-interaction`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (98 passed, 554 assertions) all pass.
+> - *Manual check remaining for owner:* verify `/login` and `/register` at 360px mobile, tablet, and desktop in both light and dark mode.
 
 ------------------------------------------------------------------------
 

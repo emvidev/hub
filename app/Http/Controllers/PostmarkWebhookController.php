@@ -76,7 +76,10 @@ class PostmarkWebhookController
                     ->lockForUpdate()
                     ->first();
 
-                if ($client !== null && $client->email_bounced_at === null) {
+                if ($client !== null
+                    && $client->email_bounced_at === null
+                    && strtolower((string) $log->recipient_email) === strtolower((string) $client->email)
+                ) {
                     $client->update(['email_bounced_at' => now()]);
 
                     $activities->log(

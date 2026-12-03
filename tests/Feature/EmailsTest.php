@@ -210,6 +210,7 @@ it('manages reminder toggles, stamps client_reminders_enabled_at, renders previe
     $user = User::factory()->create(['email' => 'owner@example.test']);
     $workspace = Workspace::factory()->create([
         'name' => 'Pixel Forge',
+        'contact_email' => 'billing@pixelforge.test',
         'digest_enabled' => true,
         'client_reminders_enabled' => false,
     ]);

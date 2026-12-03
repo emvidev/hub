@@ -14,7 +14,7 @@
 @else
 {{ trans_choice(':count day overdue|:count days overdue', max(1, $daysOverdue), ['count' => max(1, $daysOverdue)]) }}
 @endif
-{{ $purchaseTitle }}@if ($periodFormatted) ({{ $periodFormatted }})@endif
+{{ $purchaseTitle }}@if ($periodFormatted) ({{ $periodFormatted }})@endif @if ($invoiceNumber)· {{ __('Invoice #:number', ['number' => $invoiceNumber]) }}@endif
 
 @if ($workspace->payment_link || $workspace->payment_instructions)
 @if ($workspace->payment_link)

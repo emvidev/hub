@@ -16,6 +16,8 @@ new #[Title('Reminder settings')] class extends Component
 {
     public bool $digestEnabled = true;
 
+    public bool $invoiceRemindersEnabled = false;
+
     public bool $clientRemindersEnabled = false;
 
     public string $paymentInstructions = '';
@@ -28,6 +30,7 @@ new #[Title('Reminder settings')] class extends Component
     {
         $workspace = $this->workspace();
         $this->digestEnabled = $workspace->digest_enabled;
+        $this->invoiceRemindersEnabled = $workspace->invoice_reminders_enabled;
         $this->clientRemindersEnabled = $workspace->client_reminders_enabled;
         $this->paymentInstructions = $workspace->payment_instructions ?? '';
         $this->paymentLink = $workspace->payment_link ?? '';
@@ -39,13 +42,21 @@ new #[Title('Reminder settings')] class extends Component
 
         $validated = $this->validate([
             'digestEnabled' => ['boolean'],
+            'invoiceRemindersEnabled' => ['boolean'],
             'clientRemindersEnabled' => ['boolean'],
             'paymentInstructions' => ['nullable', 'string', 'max:1000'],
             'paymentLink' => ['nullable', 'url:https', 'max:500'],
         ]);
 
+        if ((bool) $validated['clientRemindersEnabled'] && blank($workspace->contact_email)) {
+            $this->addError('clientRemindersEnabled', __('Please set a contact email in Workspace settings before turning on client reminders.'));
+
+            return;
+        }
+
         $updates = [
             'digest_enabled' => (bool) $validated['digestEnabled'],
+            'invoice_reminders_enabled' => (bool) $validated['invoiceRemindersEnabled'],
             'client_reminders_enabled' => (bool) $validated['clientRemindersEnabled'],
             'payment_instructions' => trim((string) ($validated['paymentInstructions'] ?? '')) ?: null,
             'payment_link' => trim((string) ($validated['paymentLink'] ?? '')) ?: null,
@@ -142,6 +153,16 @@ new #[Title('Reminder settings')] class extends Component
                 </label>
 
                 <label class="flex items-start gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+                    <input type="checkbox" wire:model="invoiceRemindersEnabled" class="mt-1 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900" />
+                    <div>
+                        <div class="text-sm font-medium text-zinc-950 dark:text-white">{{ __('Remind me to send invoices.') }}</div>
+                        <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                            {{ __("Each morning, list payments due in the next 7 days that don't have an invoice number yet.") }}
+                        </p>
+                    </div>
+                </label>
+
+                <label class="flex items-start gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
                     <input type="checkbox" wire:model="clientRemindersEnabled" class="mt-1 rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900" />
                     <div>
                         <div class="text-sm font-medium text-zinc-950 dark:text-white">{{ __('Automatic client payment reminders') }}</div>
@@ -150,6 +171,12 @@ new #[Title('Reminder settings')] class extends Component
                         </p>
                     </div>
                 </label>
+
+                @error('clientRemindersEnabled')
+                    <x-ui.callout color="amber" :heading="__('Contact email required')">
+                        {{ $message }}
+                    </x-ui.callout>
+                @enderror
 
                 <div class="space-y-4 border-t border-zinc-200 pt-5 dark:border-zinc-800">
                     <div>

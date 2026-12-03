@@ -30,6 +30,7 @@ class Charge extends Model
         'paid_by',
         'voided_at',
         'notes',
+        'invoice_number',
     ];
 
     protected $attributes = [

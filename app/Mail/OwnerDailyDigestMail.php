@@ -31,6 +31,7 @@ class OwnerDailyDigestMail extends Mailable
      * @param  array{
      *   overdue: Collection<int, Charge>,
      *   due_today: Collection<int, Charge>,
+     *   invoice_to_send?: Collection<int, Charge>,
      *   due_soon: Collection<int, Charge>,
      *   deadlines: Collection<int, Purchase>,
      *   generated_yesterday: Collection<int, Charge>,
@@ -56,6 +57,15 @@ class OwnerDailyDigestMail extends Mailable
         $overdueCount = $this->sections['overdue']->count();
         $dueTodayCount = $this->sections['due_today']->count();
         $dueSoonCount = $this->sections['due_soon']->count();
+        $invoiceCount = isset($this->sections['invoice_to_send']) ? $this->sections['invoice_to_send']->count() : 0;
+        $onlyInvoiceItems = $invoiceCount > 0
+            && $overdueCount === 0
+            && $dueTodayCount === 0
+            && $dueSoonCount === 0
+            && $this->sections['deadlines']->isEmpty()
+            && $this->sections['generated_yesterday']->isEmpty()
+            && $this->sections['bounced_clients']->isEmpty()
+            && $this->sections['failed_emails']->isEmpty();
 
         if ($overdueCount > 0 || $dueTodayCount > 0) {
             $parts = [];
@@ -72,6 +82,12 @@ class OwnerDailyDigestMail extends Mailable
                 ]);
             }
             $subject = "{$this->workspace->name}: ".implode(', ', $parts);
+        } elseif ($onlyInvoiceItems) {
+            $subject = "{$this->workspace->name}: ".trans_choice(
+                ':count invoice to send this week|:count invoices to send this week',
+                $invoiceCount,
+                ['count' => $invoiceCount],
+            );
         } elseif ($dueSoonCount > 0) {
             $subject = "{$this->workspace->name}: ".trans_choice(
                 ':count payment due this week|:count payments due this week',

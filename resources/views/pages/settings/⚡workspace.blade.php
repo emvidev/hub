@@ -43,7 +43,7 @@ new #[Title('Workspace settings')] class extends Component
                 ? ['sometimes']
                 : ['required', 'string', 'size:3', 'uppercase', Rule::in([...array_keys(Currency::FRACTION_DIGITS), $workspace->currency])],
             'timezone' => ['required', 'timezone'],
-            'contactEmail' => ['nullable', 'email', 'max:255'],
+            'contactEmail' => [$workspace->client_reminders_enabled ? 'required' : 'nullable', 'email', 'max:255'],
             'countryCode' => ['nullable', 'string', 'size:2', 'uppercase'],
         ]);
 
@@ -105,7 +105,10 @@ new #[Title('Workspace settings')] class extends Component
             <x-ui.input name="name" wire:model="name" :label="__('Business name')" autocomplete="organization" required />
 
             <div class="grid gap-4 sm:grid-cols-2">
-                <x-ui.input name="contactEmail" wire:model="contactEmail" type="email" :label="__('Contact email')" placeholder="billing@yourstudio.com" />
+                <div class="grid gap-1.5">
+                    <x-ui.input name="contactEmail" wire:model="contactEmail" type="email" :label="__('Contact email')" placeholder="billing@yourstudio.com" :required="$this->workspace()->client_reminders_enabled" />
+                    <x-ui.text size="xs">{{ __("Clients' replies to reminders go here.") }}</x-ui.text>
+                </div>
                 <x-ui.input name="countryCode" wire:model="countryCode" maxlength="2" :label="__('Country code (optional)')" placeholder="US" />
             </div>
 

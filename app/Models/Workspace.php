@@ -27,6 +27,7 @@ class Workspace extends Model
         'client_reminders_enabled',
         'client_reminders_enabled_at',
         'digest_enabled',
+        'invoice_reminders_enabled',
     ];
 
     protected $attributes = [
@@ -35,6 +36,7 @@ class Workspace extends Model
         'plan' => 'free',
         'client_reminders_enabled' => false,
         'digest_enabled' => true,
+        'invoice_reminders_enabled' => false,
     ];
 
     protected function casts(): array
@@ -43,6 +45,7 @@ class Workspace extends Model
             'client_reminders_enabled' => 'boolean',
             'client_reminders_enabled_at' => 'datetime',
             'digest_enabled' => 'boolean',
+            'invoice_reminders_enabled' => 'boolean',
         ];
     }
 

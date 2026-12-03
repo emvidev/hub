@@ -154,12 +154,13 @@ class ExportWorkspaceData
                 $charge->paid_by !== null ? (string) $charge->paid_by : null,
                 $this->formatDateTime($charge->voided_at),
                 $charge->notes,
+                $charge->invoice_number,
                 $this->formatDateTime($charge->created_at),
             ];
         }
 
         return $this->buildCsv(
-            ['id', 'purchase_id', 'sequence', 'amount_minor', 'currency', 'due_date', 'period_start', 'period_end', 'paid_at', 'paid_by', 'voided_at', 'notes', 'created_at'],
+            ['id', 'purchase_id', 'sequence', 'amount_minor', 'currency', 'due_date', 'period_start', 'period_end', 'paid_at', 'paid_by', 'voided_at', 'notes', 'invoice_number', 'created_at'],
             $rows,
         );
     }
