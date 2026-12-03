@@ -1244,7 +1244,25 @@ Do this after Phase 17. Use the Phase 12 design system.
 
 **No new packages.**
 
-#### A. Data model (one migration, existing data converted)
+#### A0. First: consolidate all migrations (owner decision: Hub isn't live; prod will be rebuilt from scratch)
+Do this **before anything else in this phase**, and only after Phases 16 and 17 are committed.
+- [ ] **One migration per table, in its final shape.** Fold every follow-up migration into its table's `create_*` migration, and delete the follow-ups:
+  - `users`: two-factor columns, and `password` nullable from the start (no `->change()`).
+  - `workspaces`: final columns only. Fold in reminders enabled-at, payment details, invoice reminders, logo, brand colour, and **no `country_code`**.
+  - `charges`: `invoice_number` and `invoice_number_set_at`.
+  - `email_logs`: `provider_message_id`, indexed.
+  - `clients`: created directly in the **Phase 18 shape** (section A), with no conversion code.
+  - Keep as they are, one file each: `cache`, `jobs`, `passkeys`, `workspace_user`, `catalog_items`, `purchases`, `activities`, `feedback` with `feedback_attachments` (one file is fine), and `social_accounts`.
+- [ ] **Order:** file timestamps must create every table before any foreign key points to it. Keep Laravel's `0001_01_01_*` files for users, cache and jobs.
+- [ ] Every `down()` simply drops what its `up()` created.
+- [ ] **Prove nothing else changed.**
+  - On a local MySQL database, run `migrate:fresh` on the **old** set and save `SHOW CREATE TABLE` for every table. Then do the same with the new set and compare.
+  - The only expected differences are in `clients`, plus `users.password` being nullable (as already intended), and possibly column order.
+  - Record the result in section 10 (Deviations) with a one-line summary.
+- [ ] Run `migrate:fresh --seed` locally and check that the seeded app still works.
+- [ ] Add to section 10 (Deviations): **"Migrations consolidated before launch (owner decision). From launch on, schema changes are new migrations only; never edit a migration that has run in production."**
+
+#### A. Data model (`clients`, created directly in this shape; no data conversion)
 - [ ] `clients` columns after the change:
   - `type`: `business` or `individual`, default `business`.
   - `name`: the **business (trading) name**, or the person's full name for an individual. Required. Always the client's display name.
@@ -1254,10 +1272,7 @@ Do this after Phase 17. Use the Phase 12 design system.
   - `billing_address`: nullable; **null means "same as business address"**. Business only.
   - `contact_name` and `contact_role` (e.g. "Finance manager"): the PIC, both nullable. Business only.
   - `email` and `phone`: **the PIC's**, or the individual's. **Reminders keep going to `email`**, so bounce handling (`email_bounced_at`, the late-bounce rule) and `EmailLog.recipient_email` stay unchanged.
-  - drop `company_name` (converted below).
-- [ ] **Converting existing clients** (in the migration, tested):
-  - With a `company_name` → `type=business`, `name` = old `company_name`, `contact_name` = old `name` (unless it equals the company name), and `email`, `phone` and `address` unchanged.
-  - Without a `company_name` → `type=individual`, everything else unchanged.
+  - no `company_name` column.
 - [ ] `Client::displayName()` returns `name`.
 - [ ] Add `Client::greetingName()`: `contact_name` for a business when set, otherwise `name`.
 - [ ] `Client::billingAddress()` returns `billing_address ?? address`.
@@ -1289,19 +1304,24 @@ Do this after Phase 17. Use the Phase 12 design system.
 
 #### D. Import, export, template
 - [ ] CSV columns: `type` (`business`/`individual`, default `business` when `legal_name` or `contact_name` is present, otherwise `individual`), `name` (required), `legal_name`, `tax_id`, `address`, `billing_address`, `contact_name`, `contact_role`, `email`, `phone`, `notes`.
-- [ ] **Keep accepting the old template's `company_name` column:** convert it the same way as the migration, so old CSV files still work.
 - [ ] Update the downloadable template, with one business row and one individual row as examples.
 - [ ] The data export (`clients.csv`) gets the new columns.
 
 #### E. Tests
-- [ ] The migration converts a client with a company, and one without.
+- [ ] The consolidated migrations run from empty (`RefreshDatabase` already covers this), and the comparison in A0 is recorded.
 - [ ] Creating and editing a business and an individual; business-only fields are cleared when switching to Individual; billing address falls back to the business address.
 - [ ] A reminder greets the PIC by name, falling back to the business name, and is sent to the PIC email. Bounce flagging still works (existing tests stay green).
-- [ ] Import with the new columns, and with the old `company_name` column; the template download contains the new header.
+- [ ] Import with the new columns works; the template download contains the new header.
 - [ ] Search finds a client by legal name and by PIC name.
 - [ ] Update `ClientFactory` with `business()` and `individual()` states.
 - [ ] Playwright screenshots of the create modal (Business, with Legal expanded, and Individual) at 390 px and desktop, light and dark.
 - [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
+
+#### F. Owner steps after this phase is approved (production rebuild)
+`migrate:fresh` is **blocked in production** (`DB::prohibitDestructiveCommands`), and the old migration names in prod's `migrations` table would make a normal deploy fail. So the owner rebuilds the empty database once, by hand:
+1. On the droplet: `sudo mysql -e "DROP DATABASE hub; CREATE DATABASE hub CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON hub.* TO 'hub'@'localhost'; FLUSH PRIVILEGES;"`
+2. `~/deploy-hub.sh`: its `migrate --force` creates every table from the consolidated migrations.
+3. Sign up again on the live site; any test accounts made before are gone.
 
 ## 10. Deviations (AG writes here)
 
