@@ -139,58 +139,118 @@ new #[Title('Catalog item')] class extends Component
 };
 ?>
 
-<div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6 lg:p-10">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div class="flex flex-col gap-2">
-            <a href="{{ route('catalog.index') }}" wire:navigate class="inline-flex w-fit items-center gap-2 text-sm font-medium text-zinc-600 transition-colors duration-150 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white">
-                <x-ui.icon name="arrow-left" />
-                <span>{{ __('Back to catalog') }}</span>
-            </a>
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:p-8" x-data="{ actionsOpen: false }">
+    <div class="hidden lg:block">
+        <a href="{{ route('catalog.index') }}" wire:navigate class="inline-flex w-fit items-center gap-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-ink">
+            <x-ui.icon name="arrow-left" />
+            <span>{{ __('Back to catalog') }}</span>
+        </a>
+    </div>
 
-            <div class="flex flex-wrap items-center gap-3">
-                <x-ui.heading size="xl" level="1">{{ $catalogItem->name }}</x-ui.heading>
-                <x-ui.badge :color="$catalogItem->archived_at === null ? 'green' : 'zinc'">
-                    {{ $catalogItem->archived_at === null ? __('Active') : __('Archived') }}
-                </x-ui.badge>
+    <x-ui.card>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <x-ui.heading size="xl" level="1">{{ $catalogItem->name }}</x-ui.heading>
+                    <x-ui.status-pill :status="$catalogItem->archived_at === null ? 'received' : 'neutral'" :label="$catalogItem->archived_at === null ? __('Active') : __('Archived')" />
+                </div>
+
+                <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                    <span class="text-2xl font-semibold tracking-tight tabular-nums text-ink">
+                        <x-ui.money :amount-minor="$catalogItem->default_price_minor" :currency="$this->currency" />
+                    </span>
+                    <span class="text-sm text-ink-muted">
+                        {{ $catalogItem->default_type === 'recurring' ? __('Recurring (:frequency)', ['frequency' => ucfirst((string) $catalogItem->default_frequency)]) : __('One-time') }}
+                    </span>
+                </div>
+
+                @if ($catalogItem->description)
+                    <x-ui.text class="max-w-2xl">{{ $catalogItem->description }}</x-ui.text>
+                @endif
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
-                <span>
-                    {{ $catalogItem->default_type === 'recurring' ? __('Recurring (:frequency)', ['frequency' => ucfirst((string) $catalogItem->default_frequency)]) : __('One-time') }}
-                </span>
-                <span class="font-mono font-medium text-zinc-950 dark:text-white">
-                    {{ Currency::format($catalogItem->default_price_minor, $this->currency) }}
-                </span>
-            </div>
+            <div class="flex shrink-0 items-center gap-2">
+                <x-ui.button
+                    variant="primary"
+                    icon="plus"
+                    x-on:click="$dispatch('open-create-purchase', { catalogItemId: @js($catalogItem->id) })"
+                >{{ __('New purchase with this item') }}</x-ui.button>
 
-            @if ($catalogItem->description)
-                <x-ui.text class="max-w-2xl">{{ $catalogItem->description }}</x-ui.text>
-            @endif
+                <button
+                    type="button"
+                    x-ref="actionsTrigger"
+                    x-on:click="actionsOpen = true"
+                    aria-label="{{ __('More actions') }}"
+                    class="flex size-11 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink hover:bg-surface-subtle md:hidden"
+                >
+                    <x-ui.icon name="ellipsis" />
+                </button>
+
+                <div class="hidden items-center gap-2 md:flex">
+                    <x-ui.button variant="outline" icon="pencil" wire:click="openEditModal">{{ __('Edit') }}</x-ui.button>
+                    <x-ui.button
+                        variant="outline"
+                        icon="archive"
+                        :data-confirm="\Illuminate\Support\Js::from([
+                            'title' => $catalogItem->archived_at === null ? __('Archive catalog item') : __('Restore catalog item'),
+                            'message' => $catalogItem->archived_at === null
+                                ? __('Archive :name? Existing purchases keep their saved snapshot.', ['name' => $catalogItem->name])
+                                : __('Restore :name to your active catalog?', ['name' => $catalogItem->name]),
+                            'confirmLabel' => $catalogItem->archived_at === null ? __('Archive') : __('Restore'),
+                            'variant' => $catalogItem->archived_at === null ? 'danger' : 'primary',
+                            'componentId' => $this->getId(),
+                            'method' => 'toggleArchive',
+                        ])"
+                        x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                    >{{ $catalogItem->archived_at === null ? __('Archive') : __('Restore') }}</x-ui.button>
+                </div>
+            </div>
         </div>
+    </x-ui.card>
 
-        <div class="flex flex-wrap items-center gap-2">
-            <x-ui.button variant="outline" icon="pencil" wire:click="openEditModal">{{ __('Edit') }}</x-ui.button>
-            <x-ui.button
-                variant="outline"
-                icon="archive"
-                :data-confirm="\Illuminate\Support\Js::from([
-                    'title' => $catalogItem->archived_at === null ? __('Archive catalog item') : __('Restore catalog item'),
-                    'message' => $catalogItem->archived_at === null
-                        ? __('Archive :name? Existing purchases keep their saved snapshot.', ['name' => $catalogItem->name])
-                        : __('Restore :name to your active catalog?', ['name' => $catalogItem->name]),
-                    'confirmLabel' => $catalogItem->archived_at === null ? __('Archive') : __('Restore'),
-                    'variant' => $catalogItem->archived_at === null ? 'danger' : 'primary',
-                    'componentId' => $this->getId(),
-                    'method' => 'toggleArchive',
-                ])"
-                x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
-            >{{ $catalogItem->archived_at === null ? __('Archive') : __('Restore') }}</x-ui.button>
-
-            <x-ui.button
-                variant="primary"
-                icon="plus"
-                x-on:click="$dispatch('open-create-purchase', { catalogItemId: @js($catalogItem->id) })"
-            >{{ __('New purchase with this item') }}</x-ui.button>
+    {{-- Mobile secondary actions bottom sheet --}}
+    <div
+        x-cloak
+        x-show="actionsOpen"
+        x-trap.noscroll.inert="actionsOpen"
+        x-on:keydown.escape.window="if (actionsOpen) { actionsOpen = false; $nextTick(() => $refs.actionsTrigger?.focus()) }"
+        class="fixed inset-0 z-50 flex items-end justify-center md:hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="{{ __('Catalog item actions') }}"
+    >
+        <button type="button" class="absolute inset-0 bg-black/60" aria-label="{{ __('Close menu') }}" x-on:click="actionsOpen = false; $nextTick(() => $refs.actionsTrigger?.focus())"></button>
+        <div class="relative z-10 w-full rounded-t-sheet border-t border-border-subtle bg-surface px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet">
+            <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" aria-hidden="true"></div>
+            <div class="space-y-1">
+                <button
+                    type="button"
+                    wire:click="openEditModal"
+                    x-on:click="actionsOpen = false"
+                    class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
+                >
+                    <x-ui.icon name="pencil" class="w-4 text-center text-ink-muted" />
+                    <span>{{ __('Edit') }}</span>
+                </button>
+                <button
+                    type="button"
+                    :data-confirm="\Illuminate\Support\Js::from([
+                        'title' => $catalogItem->archived_at === null ? __('Archive catalog item') : __('Restore catalog item'),
+                        'message' => $catalogItem->archived_at === null
+                            ? __('Archive :name? Existing purchases keep their saved snapshot.', ['name' => $catalogItem->name])
+                            : __('Restore :name to your active catalog?', ['name' => $catalogItem->name]),
+                        'confirmLabel' => $catalogItem->archived_at === null ? __('Archive') : __('Restore'),
+                        'variant' => $catalogItem->archived_at === null ? 'danger' : 'primary',
+                        'componentId' => $this->getId(),
+                        'method' => 'toggleArchive',
+                    ])"
+                    x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                    class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
+                >
+                    <x-ui.icon name="archive" class="w-4 text-center text-ink-muted" />
+                    <span>{{ $catalogItem->archived_at === null ? __('Archive') : __('Restore') }}</span>
+                </button>
+            </div>
         </div>
     </div>
 
@@ -200,52 +260,65 @@ new #[Title('Catalog item')] class extends Component
         </x-ui.callout>
     @enderror
 
-    <section class="grid divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div class="p-5">
-            <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">{{ __('Active purchases') }}</p>
-            <p class="mt-2 text-2xl font-semibold tabular-nums text-zinc-950 dark:text-white">{{ $this->stats['active_count'] }}</p>
-        </div>
-        <div class="p-5">
-            <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">{{ __('Recurring purchases') }}</p>
-            <p class="mt-2 text-2xl font-semibold tabular-nums text-zinc-950 dark:text-white">{{ $this->stats['recurring_count'] }}</p>
-        </div>
-        <div class="p-5">
-            <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">{{ __('Total received') }}</p>
-            <p class="mt-2 text-2xl font-semibold text-zinc-950 dark:text-white">
-                <x-ui.money :amount-minor="$this->stats['total_received_minor']" :currency="$this->currency" />
-            </p>
-        </div>
+    <section class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <x-ui.card>
+            <p class="text-xs font-medium text-ink-muted sm:text-sm">{{ __('Active purchases') }}</p>
+            <p class="mt-2 text-2xl font-semibold tabular-nums text-ink">{{ $this->stats['active_count'] }}</p>
+        </x-ui.card>
+        <x-ui.card>
+            <p class="text-xs font-medium text-ink-muted sm:text-sm">{{ __('Recurring purchases') }}</p>
+            <p class="mt-2 text-2xl font-semibold tabular-nums text-ink">{{ $this->stats['recurring_count'] }}</p>
+        </x-ui.card>
+        <x-ui.kpi
+            :label="__('Total received')"
+            :amount-minor="$this->stats['total_received_minor']"
+            :currency="$this->currency"
+            class="col-span-2 sm:col-span-1"
+        />
     </section>
 
-    <section class="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-        <x-ui.heading size="lg">{{ __('Purchases using this item') }}</x-ui.heading>
+    <x-ui.card :flush="true">
+        <div class="border-b border-border-subtle px-4 py-3.5 sm:px-5">
+            <x-ui.heading size="lg">{{ __('Purchases using this item') }}</x-ui.heading>
+        </div>
 
         @if ($this->purchases->isEmpty())
-            <p class="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{{ __('No purchases have used this catalog item yet.') }}</p>
+            <div class="p-4 sm:p-5">
+                <x-ui.empty-state
+                    icon="file-lines"
+                    :title="__('No purchases yet')"
+                    :description="__('No purchases have used this catalog item yet.')"
+                />
+            </div>
         @else
-            <div class="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+            <div class="divide-y divide-border-subtle">
                 @foreach ($this->purchases as $purchase)
-                    <div wire:key="catalog-purchase-{{ $purchase->id }}" class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                        <div class="min-w-0">
-                            <a href="{{ route('purchases.show', $purchase) }}" wire:navigate class="font-medium text-zinc-950 hover:underline dark:text-white">
-                                {{ $purchase->title }}
-                            </a>
-                            <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                                {{ $purchase->client->displayName() }} · <span class="font-mono">{{ Currency::format($purchase->amount_minor, $purchase->currency) }}</span>
-                            </div>
-                        </div>
-                        <x-ui.badge :color="$purchase->status === 'active' ? 'green' : ($purchase->status === 'paused' ? 'amber' : 'zinc')">
-                            {{ ucfirst($purchase->status) }}
-                        </x-ui.badge>
-                    </div>
+                    @php
+                        $purchaseStatus = match ($purchase->status) {
+                            'active' => 'received',
+                            'paused' => 'due_today',
+                            'cancelled' => 'overdue',
+                            default => 'neutral',
+                        };
+                    @endphp
+                    <x-ui.list-row
+                        wire:key="catalog-purchase-{{ $purchase->id }}"
+                        :title="$purchase->title"
+                        :subtitle="$purchase->client->displayName()"
+                        :href="route('purchases.show', $purchase)"
+                        :amount-minor="$purchase->amount_minor"
+                        :currency="$purchase->currency"
+                        :status="$purchaseStatus"
+                        :status-label="ucfirst($purchase->status)"
+                    />
                 @endforeach
             </div>
         @endif
-    </section>
+    </x-ui.card>
 
     <x-ui.modal wire:model="showEditModal" :flush="true" class="max-w-lg">
         <form wire:submit="saveItem" class="flex min-h-0 flex-1 flex-col">
-            <div class="shrink-0 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
+            <div class="shrink-0 border-b border-border-subtle px-6 py-4">
                 <x-ui.heading size="lg">{{ __('Edit catalog item') }}</x-ui.heading>
                 <x-ui.text class="mt-0.5">{{ __('Existing purchases keep their saved snapshot.') }}</x-ui.text>
             </div>
@@ -253,7 +326,7 @@ new #[Title('Catalog item')] class extends Component
             <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
                 <x-ui.input name="name" wire:model="name" :label="__('Name')" required />
                 <x-ui.textarea name="description" wire:model="description" :label="__('Description (optional)')" rows="2" />
-                <x-ui.input name="defaultPrice" wire:model="defaultPrice" :label="__('Default price (:currency)', ['currency' => $this->currency])" type="number" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
+                <x-ui.input name="defaultPrice" wire:model="defaultPrice" :label="__('Default price (:currency)', ['currency' => $this->currency])" type="number" inputmode="decimal" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-ui.select name="defaultType" wire:model.live="defaultType" :label="__('Default type')">
@@ -270,7 +343,7 @@ new #[Title('Catalog item')] class extends Component
                 </div>
             </div>
 
-            <div class="flex shrink-0 justify-end gap-3 border-t border-zinc-200 bg-zinc-50/80 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="flex shrink-0 justify-end gap-3 border-t border-border-subtle bg-surface-subtle/60 px-6 py-4">
                 <x-ui.button type="button" variant="ghost" wire:click="$set('showEditModal', false)">{{ __('Cancel') }}</x-ui.button>
                 <x-ui.button type="submit" variant="primary" icon="floppy-disk">{{ __('Save changes') }}</x-ui.button>
             </div>

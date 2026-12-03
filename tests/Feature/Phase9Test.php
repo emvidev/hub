@@ -167,12 +167,14 @@ it('saves trimmed invoice numbers, logs activity, allows paid charges, refuses v
         ->where('event', 'charge.invoice_number_set')
         ->exists())->toBeTrue();
 
-    // Client reminder shows Invoice # only when set
+    // Client reminder shows Invoice no. row only when set
     $withInvoice = new ClientPaymentReminderMail($workspace, 'client_due_today', 'Acme', 'Audit', '$500.00', CarbonImmutable::parse('2025-05-10', 'UTC'), 'd0', invoiceNumber: '2026-014');
-    expect($withInvoice->render())->toContain('Invoice #2026-014');
+    $withInvoiceHtml = $withInvoice->render();
+    expect($withInvoiceHtml)->toContain('Invoice no.')
+        ->toContain('2026-014');
 
     $withoutInvoice = new ClientPaymentReminderMail($workspace, 'client_due_today', 'Acme', 'Audit', '$500.00', CarbonImmutable::parse('2025-05-10', 'UTC'), 'd0', invoiceNumber: null);
-    expect($withoutInvoice->render())->not->toContain('Invoice #');
+    expect($withoutInvoice->render())->not->toContain('Invoice no.');
 
     // Export includes invoice_number
     $zipPath = app(ExportWorkspaceData::class)->handle($workspace);
@@ -297,8 +299,8 @@ it('lists uninvoiced upcoming charges in digest when invoice_reminders_enabled i
         $html = $mail->render();
 
         return $mail->sections['invoice_to_send']->count() === 1
-            && str_contains($html, 'Invoice these soon')
-            && str_contains($html, 'Invoice #INV-99');
+            && str_contains($html, 'Due in next 7 days (1 needs an invoice)')
+            && str_contains($html, 'No invoice no. yet');
     });
 
     // When invoice items are the only content on OwnerDailyDigestMail, subject uses invoices to send count

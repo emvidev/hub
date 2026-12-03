@@ -22,4 +22,6 @@ yarn-error.log
 /.vscode
 /.zed
 /.agents/
+/.playwright-mcp/
 /public/fonts-manifest.dev.json
+/storage/app/screenshots/

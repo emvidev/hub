@@ -1,10 +1,8 @@
-{{ __('Your data export is ready') }}
+{{ __('Your export for :workspace is ready. It contains your clients, catalog, purchases and payments as CSV files.', ['workspace' => $workspace->name]) }}
 
-{{ __('The CSV export for :workspace (clients, catalog items, purchases, and charges) is ready to download.', ['workspace' => $workspace->name]) }}
+{{ __('Download export') }}: {{ $downloadUrl }}
 
-{{ __('Download ZIP archive') }}: {{ $downloadUrl }}
+{{ __("This link expires in 24 hours, and you'll need to be logged in to use it.") }}
 
-{{ __('This signed link expires in 24 hours.') }}
-
---
+---
 {{ __('Terms') }}: {{ route('terms') }} | {{ __('Privacy') }}: {{ route('privacy') }}

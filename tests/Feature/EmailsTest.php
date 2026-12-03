@@ -89,8 +89,8 @@ it('dispatches client reminders and owner digest once per dedupe_key and skips e
 
         return $mail->hasReplyTo('billing@studio.test')
             && str_contains($html, 'Brand Identity')
-            && str_contains($html, 'Already paid? Thank you, just reply and let us know')
-            && str_contains($html, 'Sent by Hub on behalf of North Studio.')
+            && str_contains($html, "If you've already paid, thank you. You can ignore this email.")
+            && str_contains($html, 'Sent on behalf of North Studio using Hub.')
             && ! str_contains($html, 'SECRET INTERNAL NOTE DO NOT LEAK')
             && ! str_contains($html, route('terms'))
             && ! str_contains($html, route('privacy'));

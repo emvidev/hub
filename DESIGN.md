@@ -9,8 +9,8 @@ colors:
   text-primary: "#0d0e12"
   text-secondary: "#52555d"
   text-muted: "#6b6e75"
-  accent: "#4f46e5"
-  accent-hover: "#4338ca"
+  accent: "#18181b"
+  accent-hover: "#27272a"
   status-upcoming-bg: "#eef2ff"
   status-upcoming-text: "#3730a3"
   status-due-today-bg: "#fef3c7"
@@ -63,14 +63,14 @@ components:
 
 ## Overview
 
-Hub is an **Operate**-mode financial tool designed mobile-first (375px+) and scaled cleanly to desktop (1280px). Money numbers and due dates are the hero of every screen, framed by warm zinc neutrals, one confident indigo accent, and a strict five-status color system shared across the web app and transactional emails.
+Hub is an **Operate**-mode financial tool designed mobile-first (375px+) and scaled cleanly to desktop (1280px). Money numbers and due dates are the hero of every screen, framed by warm zinc neutrals, a near-black ink accent, and a strict five-status color system shared across the web app and transactional emails. **Color is reserved for status** — primary actions and navigation use ink so status pills and due-date indicators carry unmistakable meaning.
 
 ## Colors
 
 - **Warm neutrals:** Light mode uses `#f8f8f6` page canvas, `#ffffff` elevated cards, and `#e4e4df` 1px hairline borders. Dark mode uses `#0d0e12` canvas, `#16181d` cards, and `#22252c` borders.
-- **Accent:** Indigo (`#4f46e5` light / `#6366f1` dark) reserved for primary actions, active navigation, focus rings, and the "Upcoming" status.
+- **Accent (near-black ink; color is reserved for status):** Light mode uses `#18181b` (hover `#27272a`, text `#ffffff`). Dark mode inverts to `#f8f8f6` (hover `#e4e4df`, text `#0d0e12`). Used for primary buttons, the mobile "+" button, active tab/nav items, focus rings, and selected chips. Body text links use ink with an underline rather than color.
 - **Five-status system (always text + color, never color alone):**
-  - `upcoming`: unpaid, due later — indigo tint (`#eef2ff` / `#3730a3` light; `indigo-950/60` / `indigo-300` dark)
+  - `upcoming`: unpaid, due later — indigo (`#eef2ff` / `#3730a3` light; `indigo-950/55` / `#c7d2fe` dark) — indigo is used exclusively for Upcoming status
   - `due_today`: unpaid, due today — amber (`#fef3c7` / `#92400e` light; `amber-950/60` / `amber-300` dark)
   - `overdue`: unpaid, past due — red (`#fee2e2` / `#b91c1c` light; `red-950/60` / `red-300` dark)
   - `received`: paid — green (`#dcfce7` / `#166534` light; `emerald-950/60` / `emerald-300` dark)

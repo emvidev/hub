@@ -15,12 +15,15 @@ class Workspace extends Model
     /** @use HasFactory<WorkspaceFactory> */
     use HasFactory, HasUlids;
 
+    public const string INK_ACCENT = '#18181b';
+
     protected $fillable = [
         'name',
         'currency',
         'timezone',
         'contact_email',
         'logo_path',
+        'brand_color',
         'payment_instructions',
         'payment_link',
         'plan',
@@ -61,6 +64,42 @@ class Workspace extends Model
         }
 
         return rtrim((string) config('app.url'), '/').'/storage/'.ltrim($this->logo_path, '/');
+    }
+
+    public function emailAccentColor(): string
+    {
+        $color = (string) ($this->brand_color ?? '');
+
+        return preg_match('/^#[0-9a-fA-F]{6}$/', $color) === 1
+            ? strtolower($color)
+            : self::INK_ACCENT;
+    }
+
+    public function emailAccentTextColor(): string
+    {
+        return self::contrastTextForHex($this->emailAccentColor());
+    }
+
+    public static function contrastTextForHex(string $hex): string
+    {
+        if (preg_match('/^#([0-9a-fA-F]{6})$/', $hex, $matches) !== 1) {
+            return '#ffffff';
+        }
+
+        $channels = array_map(
+            static function (string $pair): float {
+                $value = hexdec($pair) / 255;
+
+                return $value <= 0.03928
+                    ? $value / 12.92
+                    : (($value + 0.055) / 1.055) ** 2.4;
+            },
+            str_split($matches[1], 2),
+        );
+
+        $luminance = (0.2126 * $channels[0]) + (0.7152 * $channels[1]) + (0.0722 * $channels[2]);
+
+        return $luminance > 0.179 ? self::INK_ACCENT : '#ffffff';
     }
 
     /**

@@ -7,9 +7,18 @@
 
 <div
     x-cloak
+    x-data="{ lastFocused: null }"
     @if ($model)
         x-show="$wire.{{ $model }}"
-        x-on:keydown.escape.window="$wire.set('{{ $model }}', false)"
+        x-trap.noscroll.inert="$wire.{{ $model }}"
+        x-init="$watch('$wire.{{ $model }}', value => {
+            if (value) {
+                lastFocused = document.activeElement;
+            } else if (lastFocused && typeof lastFocused.focus === 'function') {
+                $nextTick(() => lastFocused.focus());
+            }
+        })"
+        x-on:keydown.escape.window="if ($wire.{{ $model }}) { $wire.set('{{ $model }}', false) }"
     @else
         x-show="false"
     @endif
@@ -25,15 +34,15 @@
     ></button>
 
     <div {{ $attributes->except(['wire:model', 'flush'])->class([
-        'relative z-10 flex w-full max-w-lg flex-col overflow-hidden border border-[var(--color-border-subtle)] bg-[var(--color-surface)] shadow-[var(--shadow-sheet)]',
-        'max-h-[90dvh] rounded-t-[var(--radius-sheet)] pb-[env(safe-area-inset-bottom)] md:max-h-[85vh] md:rounded-2xl md:pb-0',
+        'relative z-10 flex w-full max-w-lg flex-col overflow-hidden border border-border-subtle bg-surface shadow-sheet',
+        'max-h-[90dvh] rounded-t-sheet pb-[env(safe-area-inset-bottom)] md:max-h-[85vh] md:rounded-2xl md:pb-0',
         'p-0' => $flush,
         'p-5 sm:p-6' => ! $flush,
     ]) }}>
         <div class="mx-auto mt-2.5 mb-1 h-1 w-10 shrink-0 rounded-full bg-zinc-300 md:hidden dark:bg-zinc-700" aria-hidden="true"></div>
 
         @if ($title)
-            <h2 class="mb-4 text-lg font-semibold text-[var(--color-ink)]">{{ $title }}</h2>
+            <h2 class="mb-4 text-lg font-semibold text-ink">{{ $title }}</h2>
         @endif
 
         {{ $slot }}

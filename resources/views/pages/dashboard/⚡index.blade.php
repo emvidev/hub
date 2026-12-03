@@ -274,44 +274,44 @@ new #[Title('Dashboard')] class extends Component
             <x-ui.text class="mt-1">{{ __('Complete these three quick steps to start tracking payments.') }}</x-ui.text>
 
             <div class="mt-5 grid gap-4 md:grid-cols-3">
-                <div class="flex flex-col justify-between gap-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-4">
+                <div class="flex flex-col justify-between gap-4 rounded-xl border border-border-subtle bg-surface-subtle p-4">
                     <div>
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-muted)]">{{ __('Step 1') }}</span>
+                            <span class="text-xs font-semibold uppercase tracking-wide text-ink-muted">{{ __('Step 1') }}</span>
                             @if ($this->hasClients)
                                 <x-ui.status-pill status="received" :label="__('Done')" />
                             @endif
                         </div>
-                        <p class="mt-2 font-medium text-[var(--color-ink)]">{{ __('Add a client') }}</p>
-                        <p class="mt-1 text-sm text-[var(--color-ink-muted)]">{{ __('Save who you work with and their billing email.') }}</p>
+                        <p class="mt-2 font-medium text-ink">{{ __('Add a client') }}</p>
+                        <p class="mt-1 text-sm text-ink-muted">{{ __('Save who you work with and their billing email.') }}</p>
                     </div>
                     <x-ui.button size="sm" variant="outline" :href="route('clients.index')" wire:navigate>{{ __('Go to clients') }}</x-ui.button>
                 </div>
 
-                <div class="flex flex-col justify-between gap-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-4">
+                <div class="flex flex-col justify-between gap-4 rounded-xl border border-border-subtle bg-surface-subtle p-4">
                     <div>
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-muted)]">{{ __('Step 2') }}</span>
+                            <span class="text-xs font-semibold uppercase tracking-wide text-ink-muted">{{ __('Step 2') }}</span>
                             @if ($this->hasPurchases)
                                 <x-ui.status-pill status="received" :label="__('Done')" />
                             @endif
                         </div>
-                        <p class="mt-2 font-medium text-[var(--color-ink)]">{{ __('Record a purchase') }}</p>
-                        <p class="mt-1 text-sm text-[var(--color-ink-muted)]">{{ __('Add a one-time project or recurring retainer.') }}</p>
+                        <p class="mt-2 font-medium text-ink">{{ __('Record a purchase') }}</p>
+                        <p class="mt-1 text-sm text-ink-muted">{{ __('Add a one-time project or recurring retainer.') }}</p>
                     </div>
                     <x-ui.button size="sm" variant="outline" :href="route('purchases.index')" wire:navigate>{{ __('Go to purchases') }}</x-ui.button>
                 </div>
 
-                <div class="flex flex-col justify-between gap-4 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)] p-4">
+                <div class="flex flex-col justify-between gap-4 rounded-xl border border-border-subtle bg-surface-subtle p-4">
                     <div>
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-muted)]">{{ __('Step 3') }}</span>
+                            <span class="text-xs font-semibold uppercase tracking-wide text-ink-muted">{{ __('Step 3') }}</span>
                             @if ($this->workspace->client_reminders_enabled)
                                 <x-ui.status-pill status="received" :label="__('On')" />
                             @endif
                         </div>
-                        <p class="mt-2 font-medium text-[var(--color-ink)]">{{ __('Turn on client reminders (optional)') }}</p>
-                        <p class="mt-1 text-sm text-[var(--color-ink-muted)]">{{ __('Send gentle due-date reminders automatically.') }}</p>
+                        <p class="mt-2 font-medium text-ink">{{ __('Turn on client reminders (optional)') }}</p>
+                        <p class="mt-1 text-sm text-ink-muted">{{ __('Send gentle due-date reminders automatically.') }}</p>
                     </div>
                     <x-ui.button size="sm" variant="outline" :href="route('settings.reminders')" wire:navigate>{{ __('Reminder settings') }}</x-ui.button>
                 </div>
@@ -361,14 +361,14 @@ new #[Title('Dashboard')] class extends Component
     <div class="grid gap-6 lg:grid-cols-12">
         {{-- Needs action (Overdue + Due today, oldest first) --}}
         <x-ui.card :flush="true" class="lg:col-span-7">
-            <div class="flex items-center justify-between gap-4 border-b border-[var(--color-border-subtle)] px-4 py-3.5 sm:px-5">
+            <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
                 <div class="flex items-center gap-2">
                     <x-ui.heading size="lg">{{ __('Needs action') }}</x-ui.heading>
                     @if ($this->needsActionCharges->isNotEmpty())
                         <x-ui.status-pill :status="$hasOverdue ? 'overdue' : 'due_today'" :label="(string) $this->needsActionCharges->count()" />
                     @endif
                 </div>
-                <a href="{{ route('purchases.index', ['filter' => 'overdue']) }}" wire:navigate class="text-xs font-medium text-[var(--color-accent)] hover:underline">
+                <a href="{{ route('purchases.index', ['filter' => 'overdue']) }}" wire:navigate class="text-xs font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
                     {{ __('View all') }}
                 </a>
             </div>
@@ -382,7 +382,7 @@ new #[Title('Dashboard')] class extends Component
                     />
                 </div>
             @else
-                <div class="divide-y divide-[var(--color-border-subtle)]">
+                <div class="divide-y divide-border-subtle">
                     @foreach ($this->needsActionCharges as $charge)
                         @php
                             $isOverdue = $charge->due_date->toDateString() < $todayString;
@@ -410,9 +410,9 @@ new #[Title('Dashboard')] class extends Component
 
         {{-- Coming up (next 14 days) --}}
         <x-ui.card :flush="true" class="lg:col-span-5">
-            <div class="flex items-center justify-between gap-4 border-b border-[var(--color-border-subtle)] px-4 py-3.5 sm:px-5">
+            <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
                 <x-ui.heading size="lg">{{ __('Coming up (14 days)') }}</x-ui.heading>
-                <a href="{{ route('purchases.index', ['filter' => 'unpaid']) }}" wire:navigate class="text-xs font-medium text-[var(--color-accent)] hover:underline">
+                <a href="{{ route('purchases.index', ['filter' => 'unpaid']) }}" wire:navigate class="text-xs font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
                     {{ __('View all') }}
                 </a>
             </div>
@@ -426,7 +426,7 @@ new #[Title('Dashboard')] class extends Component
                     />
                 </div>
             @else
-                <div class="divide-y divide-[var(--color-border-subtle)]">
+                <div class="divide-y divide-border-subtle">
                     @foreach ($this->comingUpCharges as $charge)
                         <x-ui.list-row
                             wire:key="coming-up-{{ $charge->id }}"
@@ -451,7 +451,7 @@ new #[Title('Dashboard')] class extends Component
 
         {{-- Project deadlines (14 days) --}}
         <x-ui.card :flush="true" class="lg:col-span-6">
-            <div class="flex items-center justify-between gap-4 border-b border-[var(--color-border-subtle)] px-4 py-3.5 sm:px-5">
+            <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
                 <x-ui.heading size="lg">{{ __('Project deadlines (14 days)') }}</x-ui.heading>
             </div>
 
@@ -464,7 +464,7 @@ new #[Title('Dashboard')] class extends Component
                     />
                 </div>
             @else
-                <div class="divide-y divide-[var(--color-border-subtle)]">
+                <div class="divide-y divide-border-subtle">
                     @foreach ($this->upcomingDeadlines as $purchase)
                         <x-ui.list-row
                             wire:key="deadline-{{ $purchase->id }}"
@@ -481,37 +481,37 @@ new #[Title('Dashboard')] class extends Component
 
         {{-- Recent activity (collapsed behind "Show activity" on mobile) --}}
         <x-ui.card :flush="true" x-data="{ open: false }" class="lg:col-span-6">
-            <div class="flex items-center justify-between gap-4 border-b border-[var(--color-border-subtle)] px-4 py-3.5 sm:px-5">
+            <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
                 <x-ui.heading size="lg">{{ __('Recent activity') }}</x-ui.heading>
                 <button
                     type="button"
                     x-on:click="open = ! open"
-                    class="inline-flex min-h-9 items-center rounded-lg px-2.5 text-xs font-medium text-[var(--color-accent)] hover:bg-[var(--color-surface-subtle)] lg:hidden"
+                    class="inline-flex min-h-9 items-center rounded-lg px-2.5 text-xs font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:bg-surface-subtle hover:decoration-ink lg:hidden"
                     x-text="open ? '{{ __('Hide activity') }}' : '{{ __('Show activity') }}'"
                 >{{ __('Show activity') }}</button>
             </div>
 
             <div x-bind:class="open ? 'block' : 'hidden lg:block'">
                 @if ($this->recentActivities->isEmpty())
-                    <p class="p-4 text-sm text-[var(--color-ink-muted)] sm:p-5">{{ __('No activity recorded yet.') }}</p>
+                    <p class="p-4 text-sm text-ink-muted sm:p-5">{{ __('No activity recorded yet.') }}</p>
                 @else
-                    <ul class="divide-y divide-[var(--color-border-subtle)]">
+                    <ul class="divide-y divide-border-subtle">
                         @foreach ($this->recentActivities as $activity)
                             <li wire:key="recent-activity-{{ $activity->id }}" class="flex items-start justify-between gap-4 px-4 py-3 text-sm sm:px-5">
                                 <div class="min-w-0">
-                                    <span class="font-medium text-[var(--color-ink)]">
+                                    <span class="font-medium text-ink">
                                         {{ str_replace(['.', '_'], ' ', ucfirst($activity->event)) }}
                                     </span>
                                     @if ($activity->subject instanceof Purchase)
-                                        <a href="{{ route('purchases.show', $activity->subject) }}" wire:navigate class="text-[var(--color-ink-muted)] hover:text-[var(--color-accent)] hover:underline">
+                                        <a href="{{ route('purchases.show', $activity->subject) }}" wire:navigate class="text-ink-muted hover:text-accent hover:underline">
                                             · {{ $activity->subject->title }}
                                         </a>
                                     @endif
-                                    <div class="mt-0.5 text-xs text-[var(--color-ink-muted)]">
+                                    <div class="mt-0.5 text-xs text-ink-muted">
                                         {{ $activity->actor?->name ?? __('System') }}
                                     </div>
                                 </div>
-                                <span class="shrink-0 text-xs text-[var(--color-ink-muted)] tabular-nums">
+                                <span class="shrink-0 text-xs text-ink-muted tabular-nums">
                                     {{ $activity->created_at?->diffForHumans() }}
                                 </span>
                             </li>

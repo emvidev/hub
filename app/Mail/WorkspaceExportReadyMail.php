@@ -21,7 +21,7 @@ class WorkspaceExportReadyMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: __(':workspace data export is ready', ['workspace' => $this->workspace->name]),
+            subject: __('Your Hub data export is ready'),
         );
     }
 

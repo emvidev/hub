@@ -13,11 +13,11 @@
     };
 
     $pillClasses = match ($normalized) {
-        'upcoming' => 'bg-[var(--color-status-upcoming-bg)] text-[var(--color-status-upcoming-text)]',
-        'due_today' => 'bg-[var(--color-status-due-today-bg)] text-[var(--color-status-due-today-text)]',
-        'overdue' => 'bg-[var(--color-status-overdue-bg)] text-[var(--color-status-overdue-text)]',
-        'received' => 'bg-[var(--color-status-received-bg)] text-[var(--color-status-received-text)]',
-        default => 'bg-[var(--color-status-neutral-bg)] text-[var(--color-status-neutral-text)]',
+        'upcoming' => 'bg-status-upcoming-bg text-status-upcoming-text',
+        'due_today' => 'bg-status-due-today-bg text-status-due-today-text',
+        'overdue' => 'bg-status-overdue-bg text-status-overdue-text',
+        'received' => 'bg-status-received-bg text-status-received-text',
+        default => 'bg-status-neutral-bg text-status-neutral-text',
     };
 
     $defaultLabel = match ($normalized) {

@@ -1,98 +1,150 @@
-<x-mail.layout :workspace-name="$workspace->name" :preheader="$preheader" :logo-url="$workspace->logoUrl()" :logo-alt="$workspace->name" :logo-height="48">
-    @if ($stage === 'd-3')
-        <p style="margin: 0 0 18px 0;">
-            {!! __('Hi :client, just a heads-up that your payment for <strong>:title</strong> is due on <strong>:date</strong>.', [
-                'client' => e($clientName),
-                'title' => e($purchaseTitle),
-                'date' => e($dueLongSentence),
-            ]) !!}
-        </p>
-    @elseif ($stage === 'd0')
-        <p style="margin: 0 0 18px 0;">
-            {!! __('Hi :client, your payment for <strong>:title</strong> is due today.', [
-                'client' => e($clientName),
-                'title' => e($purchaseTitle),
-            ]) !!}
-        </p>
-    @elseif ($isSecondOverdue)
-        <p style="margin: 0 0 18px 0;">
-            {!! __('Hi :client, following up on our earlier reminder: the payment for <strong>:title</strong> was due on <strong>:date</strong> (:days days ago). If something is holding it up, just reply and let us know.', [
-                'client' => e($clientName),
-                'title' => e($purchaseTitle),
-                'date' => e($overdueShortSubject),
-                'days' => max(1, $daysOverdue),
-            ]) !!}
-        </p>
-    @else
-        <p style="margin: 0 0 18px 0;">
-            {!! __("Hi :client, we haven't received your payment for <strong>:title</strong>, which was due on <strong>:date</strong>. If it's already on its way, thank you, and you can ignore this email.", [
-                'client' => e($clientName),
-                'title' => e($purchaseTitle),
-                'date' => e($overdueShortSubject),
-            ]) !!}
-        </p>
-    @endif
+@php
+    $accentColor = $workspace->emailAccentColor();
+    $accentTextColor = $workspace->emailAccentTextColor();
 
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin: 0 0 20px 0; background-color: #fafafa; border: 1px solid #e4e4e7; border-radius: 8px;">
-        <tr>
-            <td style="padding: 18px 20px;">
-                <div style="font-size: 28px; font-weight: 700; line-height: 1.2; color: #18181b;">{{ $formattedAmount }}</div>
-                @if (in_array($stage, ['d-3', 'd0'], true))
-                    <div style="margin-top: 6px; font-size: 14px; font-weight: 600; color: #3f3f46;">
-                        {{ __('Due :date', ['date' => $dueSummaryBox]) }}
-                    </div>
-                @else
-                    <div style="margin-top: 6px; font-size: 14px; font-weight: 600; color: #dc2626;">
-                        {{ trans_choice(':count day overdue|:count days overdue', max(1, $daysOverdue), ['count' => max(1, $daysOverdue)]) }}
-                    </div>
-                @endif
-                <div style="margin-top: 10px; font-size: 14px; color: #52525b;">
-                    {{ $purchaseTitle }}
-                    @if ($periodFormatted)
-                        · {{ $periodFormatted }}
-                    @endif
-                    @if ($invoiceNumber)
-                        · {{ __('Invoice #:number', ['number' => $invoiceNumber]) }}
-                    @endif
-                </div>
-            </td>
-        </tr>
-    </table>
+    $paymentLink = is_string($workspace->payment_link) && str_starts_with(strtolower($workspace->payment_link), 'https://')
+        ? $workspace->payment_link
+        : null;
+    $paymentInstructions = is_string($workspace->payment_instructions) && trim($workspace->payment_instructions) !== ''
+        ? trim($workspace->payment_instructions)
+        : null;
 
-    @if ($workspace->payment_link || $workspace->payment_instructions)
-        @if ($workspace->payment_link)
-            <p style="margin: 0 0 16px 0;">
-                <a href="{{ $workspace->payment_link }}" style="display: inline-block; background-color: #4f46e5; color: #ffffff; text-decoration: none; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 15px;">
-                    {{ __('Pay :amount', ['amount' => $formattedAmount]) }}
-                </a>
-            </p>
+    $statusKey = match ($stage) {
+        'd-3' => 'upcoming',
+        'd0' => 'due_today',
+        default => 'overdue',
+    };
+    $stripeColor = match ($statusKey) {
+        'upcoming' => '#4f46e5',
+        'due_today' => '#d97706',
+        default => '#dc2626',
+    };
+    $overdueDays = max(1, $daysOverdue);
+    $pillLabel = match ($stage) {
+        'd-3' => __('DUE IN 3 DAYS'),
+        'd0' => __('DUE TODAY'),
+        default => $overdueDays === 1
+            ? __('1 DAY OVERDUE')
+            : __(':count DAYS OVERDUE', ['count' => $overdueDays]),
+    };
+
+    $instructionLines = $paymentInstructions !== null
+        ? preg_split('/\r\n|\r|\n/', $paymentInstructions) ?: []
+        : [];
+@endphp
+<x-mail.layout
+    :workspace-name="$workspace->name"
+    :preheader="$preheader"
+    :logo-url="$workspace->logoUrl()"
+    :logo-alt="$workspace->name"
+    :accent-color="$accentColor"
+>
+    <p style="margin: 0 0 14px;">{{ __('Hi :name,', ['name' => $clientName]) }}</p>
+
+    <p style="margin: 0 0 22px;">
+        @if ($stage === 'd-3')
+            {!! __('Just a reminder that your payment for :title is due on :date.', [
+                'title' => '<strong>'.e($purchaseTitle).'</strong>',
+                'date' => '<strong>'.e($dueLongSentence).'</strong>',
+            ]) !!}
+        @elseif ($stage === 'd0')
+            {!! __('Your payment for :title is due today.', [
+                'title' => '<strong>'.e($purchaseTitle).'</strong>',
+            ]) !!}
+        @elseif ($isSecondOverdue)
+            {!! __('Following up on our earlier reminder: your payment for :title was due on :date, :days ago.', [
+                'title' => '<strong>'.e($purchaseTitle).'</strong>',
+                'date' => '<strong>'.e($dueLongSentence).'</strong>',
+                'days' => trans_choice(':count day|:count days', $overdueDays, ['count' => $overdueDays]),
+            ]) !!}
+        @else
+            {!! __("Our records show that your payment for :title, due on :date, hasn't been received yet.", [
+                'title' => '<strong>'.e($purchaseTitle).'</strong>',
+                'date' => '<strong>'.e($dueLongSentence).'</strong>',
+            ]) !!}
         @endif
-
-        @if ($workspace->payment_instructions)
-            <div style="margin: 0 0 18px 0;">
-                <div style="font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #52525b; margin-bottom: 6px;">
-                    {{ __('How to pay') }}
-                </div>
-                <div style="font-size: 14px; color: #27272a; line-height: 1.6;">
-                    {!! nl2br(e($workspace->payment_instructions)) !!}
-                </div>
-            </div>
-        @endif
-    @else
-        <p style="margin: 0 0 18px 0; font-size: 14px; color: #3f3f46;">
-            {{ __('Reply to this email for payment details.') }}
-        </p>
-    @endif
-
-    <p style="margin: 0 0 18px 0; font-size: 14px; color: #52525b;">
-        {{ __('Already paid? Thank you, just reply and let us know so we can update our records.') }}
     </p>
 
-    <p style="margin: 0; font-size: 15px; color: #18181b;">
-        {{ __('Thanks, :workspace', ['workspace' => $workspace->name]) }}
+    <x-mail.card :stripe-color="$stripeColor">
+        <div style="margin-bottom: 10px;">
+            <x-mail.status-pill :status="$statusKey" :label="$pillLabel" />
+        </div>
+        <div class="mail-ink" style="margin: 0 0 16px; font-size: 32px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: #18181b; font-variant-numeric: tabular-nums;">
+            {{ $formattedAmount }}
+        </div>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+            <x-mail.detail-row :label="__('Item')" :value="$purchaseTitle" />
+            @if ($periodFormatted)
+                <x-mail.detail-row :label="__('Period')" :value="$periodFormatted" />
+            @endif
+            <x-mail.detail-row :label="__('Due date')" :value="$dueSummaryBox" />
+            @if ($invoiceNumber)
+                <x-mail.detail-row :label="__('Invoice no.')" :value="$invoiceNumber" />
+            @endif
+        </table>
+    </x-mail.card>
+
+    @if ($paymentLink || $paymentInstructions)
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top: 22px;">
+            @if ($paymentLink)
+                <tr>
+                    <td style="padding-bottom: {{ $paymentInstructions ? '16px' : '0' }};">
+                        <x-mail.button
+                            :href="$paymentLink"
+                            :label="__('Pay :amount', ['amount' => $formattedAmount])"
+                            :accent-color="$accentColor"
+                            :text-color="$accentTextColor"
+                        />
+                    </td>
+                </tr>
+            @endif
+            @if ($paymentInstructions)
+                <tr>
+                    <td class="mail-tinted-panel" style="background-color: #f8fafc; border: 1px solid #e4e4e7; border-radius: 8px; padding: 14px 16px;">
+                        <div class="mail-muted" style="margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #71717a;">
+                            {{ __('How to pay') }}
+                        </div>
+                        <div class="mail-ink" style="font-size: 14px; line-height: 22px; color: #18181b;">
+                            @foreach ($instructionLines as $line)
+                                @php
+                                    $trimmed = trim($line);
+                                    $looksLikeAccount = $trimmed !== '' && (
+                                        preg_match('/\b(iban|swift|bic|routing|account|acct|bsb|sort)\b/i', $trimmed) === 1
+                                        || preg_match('/\b[A-Z]{2}\d{2}[A-Z0-9]{8,}\b/', $trimmed) === 1
+                                        || preg_match('/\d{6,}/', str_replace([' ', '-'], '', $trimmed)) === 1
+                                    );
+                                @endphp
+                                @if ($trimmed === '')
+                                    <div style="height: 8px;">&nbsp;</div>
+                                @elseif ($looksLikeAccount)
+                                    <div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; letter-spacing: 0.01em;">{{ $line }}</div>
+                                @else
+                                    <div>{{ $line }}</div>
+                                @endif
+                            @endforeach
+                        </div>
+                    </td>
+                </tr>
+            @endif
+        </table>
+    @endif
+
+    <p style="margin: 22px 0 18px;">
+        @if ($stage === 'd-3' || $stage === 'd0')
+            {{ __("If you've already paid, thank you. You can ignore this email.") }}
+        @elseif ($isSecondOverdue)
+            {{ __('If something is holding up the payment, just reply and let us know.') }}
+        @else
+            {{ __("If you've already paid, thank you, and please ignore this email. If you have any questions, just reply.") }}
+        @endif
+    </p>
+
+    <p style="margin: 0;">
+        {{ __('Thank you,') }}<br>
+        <strong>{{ $workspace->name }}</strong>
     </p>
 
     <x-slot:footer>
-        {{ __("Sent by Hub on behalf of :workspace. Don't want these reminders? Reply and let :workspace know.", ['workspace' => $workspace->name]) }}
+        {{ __('Sent on behalf of :workspace using Hub.', ['workspace' => $workspace->name]) }}
     </x-slot:footer>
 </x-mail.layout>

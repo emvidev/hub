@@ -324,7 +324,7 @@ new class extends Component
                 @else
                     <div class="flex items-center justify-between">
                         <span class="text-sm font-medium text-zinc-800 dark:text-zinc-200">{{ __('Client') }}</span>
-                        <button type="button" wire:click="$toggle('creatingInlineClient')" class="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                        <button type="button" wire:click="$toggle('creatingInlineClient')" class="text-xs font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
                             {{ $creatingInlineClient ? __('Choose existing client') : __('+ New client') }}
                         </button>
                     </div>
@@ -356,7 +356,7 @@ new class extends Component
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-ui.input name="title" wire:model="title" :label="__('Title')" placeholder="Website Redesign" required />
-                <x-ui.input name="amount" wire:model="amount" :label="__('Amount (:currency)', ['currency' => $this->currency])" type="number" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
+                <x-ui.input name="amount" wire:model="amount" :label="__('Amount (:currency)', ['currency' => $this->currency])" type="number" inputmode="decimal" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
             </div>
 
             <div class="grid gap-2">
@@ -417,7 +417,7 @@ new class extends Component
             </div>
         </div>
 
-        <div class="flex shrink-0 justify-end gap-3 border-t border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/70 px-6 py-4">
+        <div class="flex shrink-0 justify-end gap-3 border-t border-border-subtle bg-surface-subtle/70 px-6 py-4">
             <x-ui.button type="button" variant="ghost" icon="xmark" wire:click="$set('showCreateModal', false)">{{ __('Cancel') }}</x-ui.button>
             <x-ui.button type="submit" variant="primary" icon="floppy-disk">{{ __('Save purchase') }}</x-ui.button>
         </div>

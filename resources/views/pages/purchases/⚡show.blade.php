@@ -510,136 +510,267 @@ new #[Title('Purchase details')] class extends Component
 };
 ?>
 
-<div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6 lg:p-10">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div class="flex flex-col gap-2">
-            <a href="{{ route('purchases.index') }}" wire:navigate class="inline-flex w-fit items-center gap-2 text-sm font-medium text-zinc-600 transition-colors duration-150 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white">
-                <x-ui.icon name="arrow-left" />
-                <span>{{ __('Back to purchases') }}</span>
-            </a>
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:p-8" x-data="{ actionsOpen: false }">
+    {{-- Summary header card --}}
+    @php
+        $today = $this->workspace()->today()->toDateString();
+        $nextUnpaidCharge = $this->charges->first(fn ($c) => $c->paid_at === null && $c->voided_at === null);
+        $lifecycleStatus = match ($purchase->status) {
+            'active' => 'received',
+            'paused' => 'due_today',
+            'cancelled' => 'overdue',
+            default => 'neutral',
+        };
+        $workStatusKey = match ($purchase->work_status) {
+            'completed' => 'received',
+            'in_progress' => 'upcoming',
+            default => 'neutral',
+        };
+        $workLabel = match ($purchase->work_status) {
+            'completed' => __('Work done'),
+            'in_progress' => __('In progress'),
+            default => __('Not started'),
+        };
+        $paymentPillStatus = match ($this->paymentState['color'] ?? 'zinc') {
+            'green' => 'received',
+            'red' => 'overdue',
+            'amber' => 'due_today',
+            'blue' => 'upcoming',
+            default => 'neutral',
+        };
+    @endphp
 
-            <div class="flex flex-wrap items-center gap-2.5">
-                <x-ui.heading size="xl" level="1">{{ $purchase->title }}</x-ui.heading>
-                <x-ui.badge :color="$purchase->type === 'recurring' ? 'blue' : 'zinc'">
-                    {{ $purchase->type === 'recurring' ? ucfirst($purchase->frequency ?? 'recurring') : __('One-time') }}
-                </x-ui.badge>
-                @php
-                    $lifecycleColor = match ($purchase->status) {
-                        'active' => 'green',
-                        'paused' => 'amber',
-                        'cancelled' => 'red',
-                        default => 'zinc',
-                    };
-                    $workColor = match ($purchase->work_status) {
-                        'completed' => 'green',
-                        'in_progress' => 'blue',
-                        default => 'zinc',
-                    };
-                    $workLabel = match ($purchase->work_status) {
-                        'completed' => __('Work done'),
-                        'in_progress' => __('In progress'),
-                        default => __('Not started'),
-                    };
-                @endphp
-                <x-ui.badge :color="$lifecycleColor">{{ ucfirst($purchase->status) }}</x-ui.badge>
-                <x-ui.badge :color="$workColor">{{ $workLabel }}</x-ui.badge>
-                <x-ui.badge :color="$this->paymentState['color']">{{ $this->paymentState['label'] }}</x-ui.badge>
+    <div class="hidden items-center justify-between lg:flex">
+        <a href="{{ route('purchases.index') }}" wire:navigate class="inline-flex w-fit items-center gap-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-ink">
+            <x-ui.icon name="arrow-left" />
+            <span>{{ __('Back to purchases') }}</span>
+        </a>
+    </div>
+
+    <x-ui.card>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div class="min-w-0 space-y-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-ui.heading size="xl" level="1">{{ $purchase->title }}</x-ui.heading>
+                    <x-ui.status-pill :status="$purchase->type === 'recurring' ? 'upcoming' : 'neutral'" :label="$purchase->type === 'recurring' ? ucfirst($purchase->frequency ?? 'recurring') : __('One-time')" />
+                    <x-ui.status-pill :status="$lifecycleStatus" :label="ucfirst($purchase->status)" />
+                    @if ($purchase->type === 'one_time' && $purchase->work_status)
+                        <x-ui.status-pill :status="$workStatusKey" :label="$workLabel" />
+                    @endif
+                    <x-ui.status-pill :status="$paymentPillStatus" :label="$this->paymentState['label']" />
+                </div>
+
+                <div class="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
+                    <span class="text-2xl font-semibold tracking-tight tabular-nums text-ink">
+                        <x-ui.money :amount-minor="$purchase->amount_minor" :currency="$purchase->currency" />
+                    </span>
+                    <span class="text-sm text-ink-muted">
+                        {{ __('Client:') }}
+                        <a href="{{ route('clients.show', $purchase->client) }}" wire:navigate class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
+                            {{ $purchase->client->displayName() }}
+                        </a>
+                    </span>
+                    @if ($nextUnpaidCharge !== null)
+                        <span class="text-sm tabular-nums text-ink-muted">
+                            {{ __('Next due:') }} <strong class="font-medium text-ink">{{ $nextUnpaidCharge->due_date->format('M j, Y') }}</strong>
+                        </span>
+                    @endif
+                    @if ($purchase->deadline)
+                        <span class="text-sm tabular-nums text-ink-muted">{{ __('Deadline:') }} {{ $purchase->deadline->format('M j, Y') }}</span>
+                    @endif
+                </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400">
-                <span>
-                    {{ __('Client:') }}
-                    <a href="{{ route('clients.show', $purchase->client) }}" wire:navigate class="font-medium text-zinc-950 hover:underline dark:text-white">
-                        {{ $purchase->client->name }}
-                    </a>
-                </span>
-                <span class="font-mono font-medium text-zinc-950 dark:text-white">
-                    {{ Currency::format($purchase->amount_minor, $purchase->currency) }}
-                </span>
-                @if ($purchase->deadline)
-                    <span>{{ __('Deadline:') }} {{ $purchase->deadline->format('M j, Y') }}</span>
+            {{-- Primary action + mobile "⋯" sheet trigger --}}
+            <div class="flex shrink-0 items-center gap-2">
+                @if ($purchase->type === 'recurring' && $purchase->status === 'paused')
+                    <x-ui.button
+                        variant="primary"
+                        icon="play"
+                        :data-confirm="\Illuminate\Support\Js::from([
+                            'title' => __('Resume purchase'),
+                            'message' => __('Resume :title? Future payments will start generating again from today.', ['title' => $purchase->title]),
+                            'confirmLabel' => __('Resume'),
+                            'variant' => 'primary',
+                            'componentId' => $this->getId(),
+                            'method' => 'resume',
+                        ])"
+                        x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                    >{{ __('Resume') }}</x-ui.button>
                 @endif
+
+                <x-ui.button variant="outline" icon="pencil" wire:click="openEditModal">{{ __('Edit') }}</x-ui.button>
+
+                {{-- Mobile overflow menu button --}}
+                @if (($purchase->type === 'recurring' && $purchase->status === 'active') || in_array($purchase->status, ['active', 'paused'], true) || ! $this->hasPaidCharges)
+                    <button
+                        type="button"
+                        x-ref="actionsTrigger"
+                        x-on:click="actionsOpen = true"
+                        aria-label="{{ __('More actions') }}"
+                        class="flex size-11 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink hover:bg-surface-subtle md:hidden"
+                    >
+                        <x-ui.icon name="ellipsis" />
+                    </button>
+                @endif
+
+                {{-- Desktop secondary actions (md+) --}}
+                <div class="hidden flex-wrap items-center gap-2 md:flex">
+                    @if ($purchase->type === 'recurring' && $purchase->status === 'active')
+                        <x-ui.button
+                            variant="outline"
+                            icon="pause"
+                            :data-confirm="\Illuminate\Support\Js::from([
+                                'title' => __('Pause purchase'),
+                                'message' => __('Pause :title? Upcoming unpaid payments will be removed, and no new ones are created until you resume.', ['title' => $purchase->title]),
+                                'confirmLabel' => __('Pause'),
+                                'variant' => 'primary',
+                                'componentId' => $this->getId(),
+                                'method' => 'pause',
+                            ])"
+                            x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                        >{{ __('Pause') }}</x-ui.button>
+                    @endif
+
+                    @if (in_array($purchase->status, ['active', 'paused'], true))
+                        <x-ui.button
+                            variant="outline"
+                            icon="circle-check"
+                            :data-confirm="\Illuminate\Support\Js::from([
+                                'title' => __('End purchase'),
+                                'message' => __('Mark :title as ended? Existing unpaid charges remain due, and no future charges will be generated.', ['title' => $purchase->title]),
+                                'confirmLabel' => __('End purchase'),
+                                'variant' => 'primary',
+                                'componentId' => $this->getId(),
+                                'method' => 'end',
+                            ])"
+                            x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                        >{{ __('End') }}</x-ui.button>
+
+                        <x-ui.button
+                            variant="outline"
+                            icon="x-mark"
+                            :data-confirm="\Illuminate\Support\Js::from([
+                                'title' => __('Cancel purchase'),
+                                'message' => __('Cancel :title? Any future unpaid charges will be voided.', ['title' => $purchase->title]),
+                                'confirmLabel' => __('Cancel purchase'),
+                                'variant' => 'danger',
+                                'componentId' => $this->getId(),
+                                'method' => 'cancel',
+                            ])"
+                            x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                        >{{ __('Cancel') }}</x-ui.button>
+                    @endif
+
+                    @if (! $this->hasPaidCharges)
+                        <x-ui.button
+                            variant="ghost"
+                            icon="trash"
+                            :data-confirm="\Illuminate\Support\Js::from([
+                                'title' => __('Delete purchase'),
+                                'message' => __('Permanently delete :title and its unpaid charges? This cannot be undone.', ['title' => $purchase->title]),
+                                'confirmLabel' => __('Delete'),
+                                'variant' => 'danger',
+                                'componentId' => $this->getId(),
+                                'method' => 'deletePurchase',
+                            ])"
+                            x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                        >{{ __('Delete') }}</x-ui.button>
+                    @endif
+                </div>
             </div>
         </div>
+    </x-ui.card>
 
-        <div class="flex flex-wrap items-center gap-2">
-            <x-ui.button variant="outline" icon="pencil" wire:click="openEditModal">{{ __('Edit') }}</x-ui.button>
+    {{-- Mobile secondary actions bottom sheet --}}
+    <div
+        x-cloak
+        x-show="actionsOpen"
+        x-trap.noscroll.inert="actionsOpen"
+        x-on:keydown.escape.window="if (actionsOpen) { actionsOpen = false; $nextTick(() => $refs.actionsTrigger?.focus()) }"
+        class="fixed inset-0 z-50 flex items-end justify-center md:hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="{{ __('Purchase actions') }}"
+    >
+        <button type="button" class="absolute inset-0 bg-black/60" aria-label="{{ __('Close menu') }}" x-on:click="actionsOpen = false; $nextTick(() => $refs.actionsTrigger?.focus())"></button>
+        <div class="relative z-10 w-full rounded-t-sheet border-t border-border-subtle bg-surface px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet">
+            <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" aria-hidden="true"></div>
+            <div class="space-y-1">
+                @if ($purchase->type === 'recurring' && $purchase->status === 'active')
+                    <button
+                        type="button"
+                        :data-confirm="\Illuminate\Support\Js::from([
+                            'title' => __('Pause purchase'),
+                            'message' => __('Pause :title? Upcoming unpaid payments will be removed, and no new ones are created until you resume.', ['title' => $purchase->title]),
+                            'confirmLabel' => __('Pause'),
+                            'variant' => 'primary',
+                            'componentId' => $this->getId(),
+                            'method' => 'pause',
+                        ])"
+                        x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                        class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
+                    >
+                        <x-ui.icon name="pause" class="w-4 text-center text-ink-muted" />
+                        <span>{{ __('Pause') }}</span>
+                    </button>
+                @endif
 
-            @if ($purchase->type === 'recurring' && $purchase->status === 'active')
-                <x-ui.button
-                    variant="outline"
-                    icon="pause"
-                    :data-confirm="\Illuminate\Support\Js::from([
-                        'title' => __('Pause purchase'),
-                        'message' => __('Pause :title? Upcoming unpaid payments will be removed, and no new ones are created until you resume.', ['title' => $purchase->title]),
-                        'confirmLabel' => __('Pause'),
-                        'variant' => 'primary',
-                        'componentId' => $this->getId(),
-                        'method' => 'pause',
-                    ])"
-                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
-                >{{ __('Pause') }}</x-ui.button>
-            @elseif ($purchase->type === 'recurring' && $purchase->status === 'paused')
-                <x-ui.button
-                    variant="primary"
-                    icon="play"
-                    :data-confirm="\Illuminate\Support\Js::from([
-                        'title' => __('Resume purchase'),
-                        'message' => __('Resume :title? Future payments will start generating again from today.', ['title' => $purchase->title]),
-                        'confirmLabel' => __('Resume'),
-                        'variant' => 'primary',
-                        'componentId' => $this->getId(),
-                        'method' => 'resume',
-                    ])"
-                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
-                >{{ __('Resume') }}</x-ui.button>
-            @endif
+                @if (in_array($purchase->status, ['active', 'paused'], true))
+                    <button
+                        type="button"
+                        :data-confirm="\Illuminate\Support\Js::from([
+                            'title' => __('End purchase'),
+                            'message' => __('Mark :title as ended? Existing unpaid charges remain due, and no future charges will be generated.', ['title' => $purchase->title]),
+                            'confirmLabel' => __('End purchase'),
+                            'variant' => 'primary',
+                            'componentId' => $this->getId(),
+                            'method' => 'end',
+                        ])"
+                        x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                        class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
+                    >
+                        <x-ui.icon name="circle-check" class="w-4 text-center text-ink-muted" />
+                        <span>{{ __('End') }}</span>
+                    </button>
 
-            @if (in_array($purchase->status, ['active', 'paused'], true))
-                <x-ui.button
-                    variant="outline"
-                    icon="circle-check"
-                    :data-confirm="\Illuminate\Support\Js::from([
-                        'title' => __('End purchase'),
-                        'message' => __('Mark :title as ended? Existing unpaid charges remain due, and no future charges will be generated.', ['title' => $purchase->title]),
-                        'confirmLabel' => __('End purchase'),
-                        'variant' => 'primary',
-                        'componentId' => $this->getId(),
-                        'method' => 'end',
-                    ])"
-                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
-                >{{ __('End') }}</x-ui.button>
+                    <button
+                        type="button"
+                        :data-confirm="\Illuminate\Support\Js::from([
+                            'title' => __('Cancel purchase'),
+                            'message' => __('Cancel :title? Any future unpaid charges will be voided.', ['title' => $purchase->title]),
+                            'confirmLabel' => __('Cancel purchase'),
+                            'variant' => 'danger',
+                            'componentId' => $this->getId(),
+                            'method' => 'cancel',
+                        ])"
+                        x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                        class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-status-overdue-text hover:bg-status-overdue-bg/40"
+                    >
+                        <x-ui.icon name="x-mark" class="w-4 text-center" />
+                        <span>{{ __('Cancel') }}</span>
+                    </button>
+                @endif
 
-                <x-ui.button
-                    variant="outline"
-                    icon="x-mark"
-                    :data-confirm="\Illuminate\Support\Js::from([
-                        'title' => __('Cancel purchase'),
-                        'message' => __('Cancel :title? Any future unpaid charges will be voided.', ['title' => $purchase->title]),
-                        'confirmLabel' => __('Cancel purchase'),
-                        'variant' => 'danger',
-                        'componentId' => $this->getId(),
-                        'method' => 'cancel',
-                    ])"
-                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
-                >{{ __('Cancel') }}</x-ui.button>
-            @endif
-
-            @if (! $this->hasPaidCharges)
-                <x-ui.button
-                    variant="ghost"
-                    icon="trash"
-                    :data-confirm="\Illuminate\Support\Js::from([
-                        'title' => __('Delete purchase'),
-                        'message' => __('Permanently delete :title and its unpaid charges? This cannot be undone.', ['title' => $purchase->title]),
-                        'confirmLabel' => __('Delete'),
-                        'variant' => 'danger',
-                        'componentId' => $this->getId(),
-                        'method' => 'deletePurchase',
-                    ])"
-                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
-                >{{ __('Delete') }}</x-ui.button>
-            @endif
+                @if (! $this->hasPaidCharges)
+                    <button
+                        type="button"
+                        :data-confirm="\Illuminate\Support\Js::from([
+                            'title' => __('Delete purchase'),
+                            'message' => __('Permanently delete :title and its unpaid charges? This cannot be undone.', ['title' => $purchase->title]),
+                            'confirmLabel' => __('Delete'),
+                            'variant' => 'danger',
+                            'componentId' => $this->getId(),
+                            'method' => 'deletePurchase',
+                        ])"
+                        x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                        class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-status-overdue-text hover:bg-status-overdue-bg/40"
+                    >
+                        <x-ui.icon name="trash" class="w-4 text-center" />
+                        <span>{{ __('Delete') }}</span>
+                    </button>
+                @endif
+            </div>
         </div>
     </div>
 
@@ -651,29 +782,114 @@ new #[Title('Purchase details')] class extends Component
 
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="flex flex-col gap-6 lg:col-span-2">
-            {{-- Charges table --}}
-            <section class="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-                <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+            {{-- Charges / Payments --}}
+            <x-ui.card :flush="true">
+                <div class="flex items-center justify-between border-b border-border-subtle px-4 py-4 sm:px-5">
                     <div>
                         <x-ui.heading size="lg">{{ __('Charges') }}</x-ui.heading>
-                        <x-ui.text class="text-xs text-zinc-500 dark:text-zinc-400">
+                        <x-ui.text class="text-xs text-ink-muted">
                             {{ __('Mark payments as received when the client pays.') }}
                         </x-ui.text>
                     </div>
                 </div>
 
                 @if ($this->charges->isEmpty())
-                    <div class="p-6">
-                        <x-ui.text class="text-sm text-zinc-500 dark:text-zinc-400">
-                            {{ __('No charges have been generated for this purchase yet.') }}
-                        </x-ui.text>
+                    <div class="p-4 sm:p-5">
+                        <x-ui.empty-state
+                            icon="calendar"
+                            :title="__('No payments yet')"
+                            :description="__('No charges have been generated for this purchase yet.')"
+                        />
                     </div>
                 @else
-                    @php $today = $this->workspace()->today()->toDateString(); @endphp
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-zinc-200 dark:divide-zinc-800">
+                    {{-- Mobile charge list (< md) --}}
+                    <div class="divide-y divide-border-subtle md:hidden">
+                        @foreach ($this->charges as $charge)
+                            @php
+                                $isPaid = $charge->paid_at !== null;
+                                $isVoided = $charge->voided_at !== null;
+                                $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() < $today;
+                                $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() === $today;
+                                $chargeStatus = match (true) {
+                                    $isPaid => 'received',
+                                    $isVoided => 'neutral',
+                                    $isOverdue => 'overdue',
+                                    $isDueToday => 'due_today',
+                                    default => 'upcoming',
+                                };
+                                $chargeLabel = match (true) {
+                                    $isPaid => __('Paid'),
+                                    $isVoided => __('Voided'),
+                                    $isOverdue => __('Overdue'),
+                                    $isDueToday => __('Due today'),
+                                    default => __('Unpaid'),
+                                };
+                                $subtitleParts = array_filter([
+                                    $charge->period_start && $charge->period_end
+                                        ? $charge->period_start->format('M j').' – '.$charge->period_end->format('M j, Y')
+                                        : null,
+                                    $charge->invoice_number ? __('Invoice #:number', ['number' => $charge->invoice_number]) : null,
+                                ]);
+                            @endphp
+                            <x-ui.list-row
+                                wire:key="charge-mobile-{{ $charge->id }}"
+                                :title="$charge->due_date->format('M j, Y')"
+                                :subtitle="implode(' · ', $subtitleParts) ?: null"
+                                :amount-minor="$charge->amount_minor"
+                                :currency="$charge->currency"
+                                :status="$chargeStatus"
+                                :status-label="$chargeLabel"
+                            >
+                                <x-slot:actions>
+                                    @if (! $isVoided && $editingInvoiceChargeId !== $charge->id)
+                                        <x-ui.button size="sm" variant="outline" wire:click="startEditingInvoiceNumber('{{ $charge->id }}')">
+                                            {{ $charge->invoice_number ? __('Edit invoice no.') : __('Add invoice no.') }}
+                                        </x-ui.button>
+                                    @endif
+
+                                    @if ($isPaid)
+                                        <x-ui.button
+                                            size="sm"
+                                            variant="ghost"
+                                            :data-confirm="\Illuminate\Support\Js::from([
+                                                'title' => __('Mark payment unpaid'),
+                                                'message' => __('Mark this payment as unpaid? It will become open again and may trigger overdue reminders if past due.'),
+                                                'confirmLabel' => __('Mark unpaid'),
+                                                'variant' => 'danger',
+                                                'componentId' => $this->getId(),
+                                                'method' => 'markUnpaid',
+                                                'params' => [$charge->id],
+                                            ])"
+                                            x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                                        >{{ __('Undo') }}</x-ui.button>
+                                    @elseif (! $isVoided)
+                                        <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
+                                            {{ __('Mark received') }}
+                                        </x-ui.button>
+                                    @endif
+                                </x-slot:actions>
+                            </x-ui.list-row>
+
+                            @if ($editingInvoiceChargeId === $charge->id)
+                                <div class="bg-surface-subtle/60 px-4 py-3">
+                                    <form wire:submit="saveInvoiceNumber" class="flex items-center gap-2">
+                                        <x-ui.input wire:model="invoiceNumberInput" maxlength="50" placeholder="2026-014" aria-label="{{ __('Invoice number') }}" class="flex-1" />
+                                        <x-ui.button size="sm" type="submit" variant="primary">{{ __('Save') }}</x-ui.button>
+                                        <x-ui.button size="sm" type="button" variant="ghost" wire:click="cancelEditingInvoiceNumber">{{ __('Cancel') }}</x-ui.button>
+                                    </form>
+                                    @error('invoiceNumberInput')
+                                        <p class="mt-1 text-xs text-status-overdue-text">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            @endif
+                        @endforeach
+                    </div>
+
+                    {{-- Desktop table (md+) --}}
+                    <div class="hidden overflow-x-auto md:block">
+                        <table class="min-w-full divide-y divide-border-subtle">
                             <thead>
-                                <tr class="text-left text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                                <tr class="text-left text-xs font-medium uppercase tracking-wide text-ink-muted">
                                     <th class="px-5 py-3">{{ __('Due date') }}</th>
                                     <th class="px-5 py-3">{{ __('Period') }}</th>
                                     <th class="px-5 py-3">{{ __('Invoice no.') }}</th>
@@ -682,18 +898,19 @@ new #[Title('Purchase details')] class extends Component
                                     <th class="px-5 py-3 text-right">{{ __('Action') }}</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+                            <tbody class="divide-y divide-border-subtle">
                                 @foreach ($this->charges as $charge)
                                     @php
                                         $isPaid = $charge->paid_at !== null;
                                         $isVoided = $charge->voided_at !== null;
                                         $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() < $today;
+                                        $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() === $today;
                                     @endphp
                                     <tr wire:key="charge-{{ $charge->id }}">
-                                        <td class="px-5 py-3.5 text-sm font-medium text-zinc-950 dark:text-white">
+                                        <td class="px-5 py-3.5 text-sm font-medium text-ink">
                                             {{ $charge->due_date->format('M j, Y') }}
                                         </td>
-                                        <td class="px-5 py-3.5 text-xs text-zinc-500 dark:text-zinc-400">
+                                        <td class="px-5 py-3.5 text-xs text-ink-muted">
                                             @if ($charge->period_start && $charge->period_end)
                                                 {{ $charge->period_start->format('M j') }} – {{ $charge->period_end->format('M j, Y') }}
                                             @else
@@ -709,44 +926,46 @@ new #[Title('Purchase details')] class extends Component
                                                         maxlength="50"
                                                         placeholder="2026-014"
                                                         aria-label="{{ __('Invoice number') }}"
-                                                        class="w-28 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+                                                        class="w-28 rounded-md border border-border-subtle bg-surface px-2 py-1 text-xs text-ink"
                                                     />
                                                     <x-ui.button size="sm" type="submit" variant="primary">{{ __('Save') }}</x-ui.button>
                                                     <x-ui.button size="sm" type="button" variant="ghost" wire:click="cancelEditingInvoiceNumber">{{ __('Cancel') }}</x-ui.button>
                                                 </form>
                                                 @error('invoiceNumberInput')
-                                                    <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                                                    <p class="mt-1 text-xs text-status-overdue-text">{{ $message }}</p>
                                                 @enderror
                                             @elseif ($isVoided)
-                                                <span class="text-zinc-400">{{ $charge->invoice_number ? __('Invoice #:number', ['number' => $charge->invoice_number]) : '—' }}</span>
+                                                <span class="text-ink-muted">{{ $charge->invoice_number ? __('Invoice #:number', ['number' => $charge->invoice_number]) : '—' }}</span>
                                             @else
                                                 <button
                                                     type="button"
                                                     wire:click="startEditingInvoiceNumber('{{ $charge->id }}')"
-                                                    class="inline-flex items-center gap-1.5 text-zinc-700 hover:text-indigo-600 dark:text-zinc-300 dark:hover:text-indigo-400"
+                                                    class="inline-flex items-center gap-1.5 text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink"
                                                 >
                                                     <span>{{ $charge->invoice_number ? __('Invoice #:number', ['number' => $charge->invoice_number]) : __('Add invoice no.') }}</span>
                                                 </button>
                                             @endif
                                         </td>
-                                        <td class="px-5 py-3.5 font-mono text-sm text-zinc-950 dark:text-white">
-                                            {{ Currency::format($charge->amount_minor, $charge->currency) }}
+                                        <td class="px-5 py-3.5 text-sm font-medium tabular-nums text-ink">
+                                            <x-ui.money :amount-minor="$charge->amount_minor" :currency="$charge->currency" />
                                         </td>
                                         <td class="px-5 py-3.5">
                                             @if ($isPaid)
-                                                <x-ui.badge color="green">{{ __('Paid') }}</x-ui.badge>
-                                                <div class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                                                <x-ui.status-pill status="received" :label="__('Paid')" />
+                                                <div class="mt-1 text-xs text-ink-muted">
                                                     {{ $charge->paid_at->format('M j, Y') }}
                                                     @if ($charge->paidBy)
                                                         · {{ $charge->paidBy->name }}
                                                     @endif
                                                 </div>
                                             @elseif ($isVoided)
-                                                <x-ui.badge color="zinc">{{ __('Voided') }}</x-ui.badge>
+                                                <x-ui.status-pill status="neutral" :label="__('Voided')" />
                                             @elseif ($isOverdue)
-                                                <x-ui.badge color="red">{{ __('Overdue') }}</x-ui.badge>
+                                                <x-ui.status-pill status="overdue" :label="__('Overdue')" />
+                                            @elseif ($isDueToday)
+                                                <x-ui.status-pill status="due_today" :label="__('Due today')" />
                                             @else
-                                                <x-ui.badge color="amber">{{ __('Unpaid') }}</x-ui.badge>
+                                                <x-ui.status-pill status="upcoming" :label="__('Unpaid')" />
                                             @endif
                                         </td>
                                         <td class="px-5 py-3.5 text-right">
@@ -772,7 +991,7 @@ new #[Title('Purchase details')] class extends Component
                                                     {{ __('Mark received') }}
                                                 </x-ui.button>
                                             @else
-                                                <span class="text-xs text-zinc-400">—</span>
+                                                <span class="text-xs text-ink-muted">—</span>
                                             @endif
                                         </td>
                                     </tr>
@@ -781,7 +1000,7 @@ new #[Title('Purchase details')] class extends Component
                         </table>
                     </div>
                 @endif
-            </section>
+            </x-ui.card>
 
             {{-- Activity log --}}
             <section class="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">

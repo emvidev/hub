@@ -1,36 +1,53 @@
+@php
+    $paymentLink = is_string($workspace->payment_link) && str_starts_with(strtolower($workspace->payment_link), 'https://')
+        ? $workspace->payment_link
+        : null;
+    $paymentInstructions = is_string($workspace->payment_instructions) && trim($workspace->payment_instructions) !== ''
+        ? trim($workspace->payment_instructions)
+        : null;
+    $overdueDays = max(1, $daysOverdue);
+@endphp
+{{ __('Hi :name,', ['name' => $clientName]) }}
+
 @if ($stage === 'd-3')
-{{ __('Hi :client, just a heads-up that your payment for :title is due on :date.', ['client' => $clientName, 'title' => $purchaseTitle, 'date' => $dueLongSentence]) }}
+{{ __('Just a reminder that your payment for :title is due on :date.', ['title' => $purchaseTitle, 'date' => $dueLongSentence]) }}
 @elseif ($stage === 'd0')
-{{ __('Hi :client, your payment for :title is due today.', ['client' => $clientName, 'title' => $purchaseTitle]) }}
+{{ __('Your payment for :title is due today.', ['title' => $purchaseTitle]) }}
 @elseif ($isSecondOverdue)
-{{ __('Hi :client, following up on our earlier reminder: the payment for :title was due on :date (:days days ago). If something is holding it up, just reply and let us know.', ['client' => $clientName, 'title' => $purchaseTitle, 'date' => $overdueShortSubject, 'days' => max(1, $daysOverdue)]) }}
+{{ __('Following up on our earlier reminder: your payment for :title was due on :date, :days ago.', ['title' => $purchaseTitle, 'date' => $dueLongSentence, 'days' => trans_choice(':count day|:count days', $overdueDays, ['count' => $overdueDays])]) }}
 @else
-{{ __("Hi :client, we haven't received your payment for :title, which was due on :date. If it's already on its way, thank you, and you can ignore this email.", ['client' => $clientName, 'title' => $purchaseTitle, 'date' => $overdueShortSubject]) }}
+{{ __("Our records show that your payment for :title, due on :date, hasn't been received yet.", ['title' => $purchaseTitle, 'date' => $dueLongSentence]) }}
 @endif
 
-{{ $formattedAmount }}
-@if (in_array($stage, ['d-3', 'd0'], true))
-{{ __('Due :date', ['date' => $dueSummaryBox]) }}
-@else
-{{ trans_choice(':count day overdue|:count days overdue', max(1, $daysOverdue), ['count' => max(1, $daysOverdue)]) }}
+{{ __('Item') }}: {{ $purchaseTitle }}
+@if ($periodFormatted)
+{{ __('Period') }}: {{ $periodFormatted }}
 @endif
-{{ $purchaseTitle }}@if ($periodFormatted) ({{ $periodFormatted }})@endif @if ($invoiceNumber)· {{ __('Invoice #:number', ['number' => $invoiceNumber]) }}@endif
+{{ __('Amount') }}: {{ $formattedAmount }}
+{{ __('Due date') }}: {{ $dueSummaryBox }}
+@if ($invoiceNumber)
+{{ __('Invoice no.') }}: {{ $invoiceNumber }}
+@endif
 
-@if ($workspace->payment_link || $workspace->payment_instructions)
-@if ($workspace->payment_link)
-{{ __('Pay :amount', ['amount' => $formattedAmount]) }}: {{ $workspace->payment_link }}
+@if ($paymentLink)
+{{ __('Pay :amount', ['amount' => $formattedAmount]) }}: {{ $paymentLink }}
+
 @endif
-@if ($workspace->payment_instructions)
+@if ($paymentInstructions)
 {{ __('How to pay') }}:
-{{ $workspace->payment_instructions }}
+{{ $paymentInstructions }}
+
 @endif
+@if ($stage === 'd-3' || $stage === 'd0')
+{{ __("If you've already paid, thank you. You can ignore this email.") }}
+@elseif ($isSecondOverdue)
+{{ __('If something is holding up the payment, just reply and let us know.') }}
 @else
-{{ __('Reply to this email for payment details.') }}
+{{ __("If you've already paid, thank you, and please ignore this email. If you have any questions, just reply.") }}
 @endif
 
-{{ __('Already paid? Thank you, just reply and let us know so we can update our records.') }}
+{{ __('Thank you,') }}
+{{ $workspace->name }}
 
-{{ __('Thanks, :workspace', ['workspace' => $workspace->name]) }}
-
---
-{{ __("Sent by Hub on behalf of :workspace. Don't want these reminders? Reply and let :workspace know.", ['workspace' => $workspace->name]) }}
+---
+{{ __('Sent on behalf of :workspace using Hub.', ['workspace' => $workspace->name]) }}

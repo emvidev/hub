@@ -9,10 +9,10 @@
 @php
     $variantClasses = match ($variant) {
         'danger' => 'bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500',
-        'ghost' => 'bg-transparent text-[var(--color-ink-muted)] hover:bg-[var(--color-surface-subtle)] hover:text-[var(--color-ink)]',
-        'outline' => 'border border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-subtle)]',
-        'filled' => 'bg-[var(--color-surface-subtle)] text-[var(--color-ink)] hover:bg-zinc-200 dark:hover:bg-zinc-700',
-        default => 'bg-[var(--color-accent)] text-[var(--color-accent-foreground)] shadow-xs hover:bg-[var(--color-accent-content)] focus-visible:ring-[var(--color-accent)]',
+        'ghost' => 'bg-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink',
+        'outline' => 'border border-border-subtle bg-surface text-ink hover:bg-surface-subtle',
+        'filled' => 'bg-surface-subtle text-ink hover:bg-zinc-200 dark:hover:bg-zinc-700',
+        default => 'bg-accent text-accent-foreground shadow-xs hover:bg-accent-hover focus-visible:ring-accent',
     };
 
     $sizeClasses = match ($size) {
@@ -23,11 +23,11 @@
 @endphp
 
 @if ($href)
-    <a href="{{ $href }}" {{ $attributes->class(['inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-canvas)]', $variantClasses, $sizeClasses]) }}>
+    <a href="{{ $href }}" {{ $attributes->class(['inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas', $variantClasses, $sizeClasses]) }}>
         @if ($icon)<x-ui.icon :name="$icon" />@endif{{ $slot }}
     </a>
 @else
-    <button type="{{ $type }}" {{ $attributes->class(['inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-canvas)] disabled:pointer-events-none disabled:opacity-50', $variantClasses, $sizeClasses]) }}>
+    <button type="{{ $type }}" {{ $attributes->class(['inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:opacity-50', $variantClasses, $sizeClasses]) }}>
         @if ($icon)<x-ui.icon :name="$icon" />@endif{{ $slot }}
     </button>
 @endif

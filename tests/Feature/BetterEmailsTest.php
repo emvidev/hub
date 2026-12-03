@@ -46,7 +46,7 @@ it('renders distinct stage subjects, opening lines, preheader, plain text, and s
     $d3 = new ClientPaymentReminderMail($workspace, 'client_due_soon', 'Avery', 'Retainer', '$250.00', $due, 'd-3');
     expect($d3->envelope()->subject)->toContain('Upcoming payment: $250.00 due');
     $d3Html = html_entity_decode($d3->render(), ENT_QUOTES);
-    expect($d3Html)->toContain('just a heads-up')
+    expect($d3Html)->toContain('Just a reminder that your payment for')
         ->toContain('North Studio · Retainer')
         ->not->toContain('DO NOT LEAK THIS')
         ->not->toContain(route('terms'));
@@ -83,7 +83,7 @@ it('renders distinct stage subjects, opening lines, preheader, plain text, and s
 
     Mail::assertSent(ClientPaymentReminderMail::class, function (ClientPaymentReminderMail $mail): bool {
         return str_starts_with((string) $mail->envelope()->subject, 'Payment reminder: $250.00 was due')
-            && str_contains(html_entity_decode($mail->render(), ENT_QUOTES), "we haven't received your payment");
+            && str_contains(html_entity_decode($mail->render(), ENT_QUOTES), "hasn't been received yet.");
     });
 
     // Now simulate a second overdue email when 1 earlier overdue email was already sent
@@ -101,7 +101,7 @@ it('renders distinct stage subjects, opening lines, preheader, plain text, and s
 
     Mail::assertSent(ClientPaymentReminderMail::class, function (ClientPaymentReminderMail $mail): bool {
         return str_starts_with((string) $mail->envelope()->subject, 'Second reminder: $250.00 was due')
-            && str_contains(html_entity_decode($mail->render(), ENT_QUOTES), 'following up on our earlier reminder');
+            && str_contains(html_entity_decode($mail->render(), ENT_QUOTES), 'Following up on our earlier reminder:');
     });
 });
 
@@ -112,7 +112,7 @@ it('validates https payment_link, escapes payment_instructions, shows fallback, 
     $workspace = Workspace::factory()->create(['currency' => 'USD']);
     $workspace->users()->attach($user->id, ['role' => 'owner']);
 
-    // Fallback when neither payment_link nor payment_instructions is set
+    // No How to pay block or reply-for-details line when neither payment_link nor payment_instructions is set
     $fallbackMail = new ClientPaymentReminderMail(
         $workspace,
         'client_due_today',
@@ -122,7 +122,9 @@ it('validates https payment_link, escapes payment_instructions, shows fallback, 
         CarbonImmutable::parse('2025-05-10', 'UTC'),
         'd0',
     );
-    expect(html_entity_decode($fallbackMail->render(), ENT_QUOTES))->toContain('Reply to this email for payment details.');
+    $fallbackHtml = html_entity_decode($fallbackMail->render(), ENT_QUOTES);
+    expect($fallbackHtml)->not->toContain('How to pay')
+        ->not->toContain('Reply to this email for payment details.');
 
     // Reject http:// payment_link
     Livewire::actingAs($user)
@@ -217,6 +219,6 @@ it('builds digest subject with counts and caps sections at 10 with and N more li
     expect($digest->content()->text)->toBe('mail.owner-daily-digest-text');
 
     $html = html_entity_decode($digest->render(), ENT_QUOTES);
-    expect($html)->toContain('and 2 more →');
+    expect($html)->toContain('and 2 more');
     expect($html)->toContain('9 days overdue');
 });

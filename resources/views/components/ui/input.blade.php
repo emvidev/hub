@@ -15,7 +15,7 @@
     @endif
     <div class="relative">
         @if ($icon)<x-ui.icon :name="$icon" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />@endif
-        <input id="{{ $fieldId }}" @if ($name) name="{{ $name }}" @endif type="{{ $type }}" {{ $attributes->except(['name', 'class'])->class(['min-h-11 w-full rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] py-2 text-base sm:text-sm text-[var(--color-ink)] shadow-xs outline-none transition-colors duration-150 placeholder:text-zinc-400 focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent)]/20 dark:placeholder:text-zinc-500', 'pl-9' => $icon, 'px-3' => ! $icon]) }}>
+        <input id="{{ $fieldId }}" @if ($name) name="{{ $name }}" @endif type="{{ $type }}" {{ $attributes->except(['name', 'class'])->class(['min-h-11 w-full rounded-xl border border-border-subtle bg-surface py-2 text-base sm:text-sm text-ink shadow-xs outline-none transition-colors duration-150 placeholder:text-zinc-400 focus:border-accent focus:ring-2 focus:ring-accent/20 dark:placeholder:text-zinc-500', 'pl-9' => $icon, 'px-3' => ! $icon]) }}>
     </div>
     @if ($name)
         @error($name)

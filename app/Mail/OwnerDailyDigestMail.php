@@ -9,6 +9,7 @@ use App\Models\Purchase;
 use App\Models\Workspace;
 use App\Support\Currency;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -26,6 +27,8 @@ class OwnerDailyDigestMail extends Mailable
     public readonly string $dueTodayTotalFormatted;
 
     public readonly CarbonImmutable $localToday;
+
+    public readonly string $preheader;
 
     /**
      * @param  array{
@@ -50,6 +53,43 @@ class OwnerDailyDigestMail extends Mailable
 
         $this->overdueTotalFormatted = Currency::format($overdueSum, $workspace->currency);
         $this->dueTodayTotalFormatted = Currency::format($dueTodaySum, $workspace->currency);
+        $this->preheader = $this->buildPreheader();
+    }
+
+    public function formatShortDate(CarbonInterface $date): string
+    {
+        $localized = CarbonImmutable::instance($date)->toMutable();
+        $localized->locale(app()->getLocale());
+
+        return $localized->isoFormat('ddd, MMM D');
+    }
+
+    private function buildPreheader(): string
+    {
+        $overdueCount = $this->sections['overdue']->count();
+        $dueTodayCount = $this->sections['due_today']->count();
+
+        if ($overdueCount > 0 || $dueTodayCount > 0) {
+            $parts = [];
+            if ($overdueCount > 0) {
+                $parts[] = __(':count overdue (:total)', [
+                    'count' => $overdueCount,
+                    'total' => $this->overdueTotalFormatted,
+                ]);
+            }
+            if ($dueTodayCount > 0) {
+                $parts[] = __(':count due today (:total)', [
+                    'count' => $dueTodayCount,
+                    'total' => $this->dueTodayTotalFormatted,
+                ]);
+            }
+
+            return implode(', ', $parts);
+        }
+
+        return __('Your daily summary for :date', [
+            'date' => $this->formatShortDate($this->localToday),
+        ]);
     }
 
     public function envelope(): Envelope

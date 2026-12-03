@@ -24,6 +24,8 @@ new #[Title('Workspace settings')] class extends Component
 
     public string $contactEmail = '';
 
+    public string $brandColor = '';
+
     public mixed $logo = null;
 
     public function mount(): void
@@ -34,12 +36,14 @@ new #[Title('Workspace settings')] class extends Component
         $this->currency = $workspace->currency;
         $this->timezone = $workspace->timezone;
         $this->contactEmail = $workspace->contact_email ?? '';
+        $this->brandColor = $workspace->brand_color ?? '';
     }
 
     public function updateWorkspaceSettings(): void
     {
         $workspace = $this->workspace();
         $currencyLocked = $this->currencyLocked;
+        $this->brandColor = trim($this->brandColor);
 
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -48,6 +52,7 @@ new #[Title('Workspace settings')] class extends Component
                 : ['required', 'string', 'size:3', 'uppercase', Rule::in([...array_keys(Currency::FRACTION_DIGITS), $workspace->currency])],
             'timezone' => ['required', 'timezone'],
             'contactEmail' => [$workspace->client_reminders_enabled ? 'required' : 'nullable', 'email', 'max:255'],
+            'brandColor' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:1024', 'dimensions:max_width=1000,max_height=1000'],
         ]);
 
@@ -63,13 +68,18 @@ new #[Title('Workspace settings')] class extends Component
             $this->logo = null;
         }
 
+        $brandColor = ($validated['brandColor'] ?? '') !== '' ? strtolower($validated['brandColor']) : null;
+
         $workspace->update([
             'name' => $validated['name'],
             'currency' => $currencyLocked ? $workspace->currency : $validated['currency'],
             'timezone' => $validated['timezone'],
             'contact_email' => $validated['contactEmail'] ?: null,
+            'brand_color' => $brandColor,
             'logo_path' => $logoPath,
         ]);
+
+        $this->brandColor = $brandColor ?? '';
 
         if ($currencyLocked) {
             $this->currency = $workspace->currency;
@@ -138,25 +148,50 @@ new #[Title('Workspace settings')] class extends Component
                 <x-ui.text size="xs">{{ __("Clients' replies to reminders go here.") }}</x-ui.text>
             </div>
 
-            <div class="grid gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <p class="text-sm font-medium text-zinc-950 dark:text-white">{{ __('Workspace logo (optional)') }}</p>
-                        <x-ui.text size="xs">{{ __('PNG or JPG, max 1 MB, up to 1000×1000 px. Shown in the sidebar and client emails.') }}</x-ui.text>
+            <div class="grid gap-4 md:grid-cols-2">
+                <div class="grid gap-3 rounded-xl border border-border-subtle p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-medium text-ink">{{ __('Workspace logo (optional)') }}</p>
+                            <x-ui.text size="xs">{{ __('PNG or JPG, max 1 MB, up to 1000×1000 px. Shown in the sidebar and client emails.') }}</x-ui.text>
+                        </div>
+
+                        @if ($this->workspace()->logoUrl())
+                            <div class="flex items-center gap-3">
+                                <img src="{{ $this->workspace()->logoUrl() }}" alt="{{ $this->workspace()->name }}" class="h-10 max-w-32 rounded object-contain" />
+                                <x-ui.button type="button" size="sm" variant="ghost" wire:click="removeLogo">{{ __('Remove') }}</x-ui.button>
+                            </div>
+                        @endif
                     </div>
 
-                    @if ($this->workspace()->logoUrl())
-                        <div class="flex items-center gap-3">
-                            <img src="{{ $this->workspace()->logoUrl() }}" alt="{{ $this->workspace()->name }}" class="h-10 max-w-32 rounded object-contain" />
-                            <x-ui.button type="button" size="sm" variant="ghost" wire:click="removeLogo">{{ __('Remove') }}</x-ui.button>
-                        </div>
-                    @endif
+                    <input type="file" wire:model="logo" accept="image/png,image/jpeg" aria-label="{{ __('Workspace logo') }}" class="text-sm text-ink-muted file:mr-3 file:rounded-lg file:border-0 file:bg-surface-subtle file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-ink hover:file:bg-zinc-200 dark:hover:file:bg-zinc-700" />
+                    @error('logo')
+                        <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                    @enderror
                 </div>
 
-                <input type="file" wire:model="logo" accept="image/png,image/jpeg" aria-label="{{ __('Workspace logo') }}" class="text-sm text-zinc-700 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-zinc-800 hover:file:bg-zinc-200 dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-200" />
-                @error('logo')
-                    <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
-                @enderror
+                <div class="flex flex-col justify-between gap-3 rounded-xl border border-border-subtle p-4">
+                    <div>
+                        <p class="text-sm font-medium text-ink">{{ __('Client email accent color (optional)') }}</p>
+                        <x-ui.text size="xs">{{ __('Used for the top bar, button, and links in client emails. Leave blank for near-black ink.') }}</x-ui.text>
+                    </div>
+
+                    <div class="flex items-center gap-2.5">
+                        <input
+                            type="color"
+                            aria-label="{{ __('Pick brand color') }}"
+                            value="{{ preg_match('/^#[0-9a-fA-F]{6}$/', $brandColor) ? $brandColor : '#18181b' }}"
+                            x-on:input="$wire.set('brandColor', $event.target.value)"
+                            class="h-11 w-12 shrink-0 cursor-pointer rounded-xl border border-border-subtle bg-surface p-1"
+                        />
+                        <div class="flex-1">
+                            <x-ui.input name="brandColor" wire:model="brandColor" placeholder="#18181b" maxlength="7" />
+                        </div>
+                        @if ($brandColor !== '')
+                            <x-ui.button type="button" size="sm" variant="ghost" wire:click="$set('brandColor', '')">{{ __('Reset') }}</x-ui.button>
+                        @endif
+                    </div>
+                </div>
             </div>
 
             <div class="grid gap-2">

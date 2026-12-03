@@ -124,36 +124,88 @@ new #[Title('Client details')] class extends Component
 };
 ?>
 
-<div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6 lg:p-10">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div class="flex flex-col gap-2">
-            <a href="{{ route('clients.index') }}" wire:navigate class="inline-flex w-fit items-center gap-2 text-sm font-medium text-zinc-600 transition-colors duration-150 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white">
-                <x-ui.icon name="arrow-left" />
-                <span>{{ __('Back to clients') }}</span>
-            </a>
-            <div class="flex flex-wrap items-center gap-3">
-                <x-ui.heading size="xl" level="1">{{ $client->name }}</x-ui.heading>
-                <x-ui.badge :color="$client->archived_at === null ? 'green' : 'zinc'">{{ $client->archived_at === null ? __('Active') : __('Archived') }}</x-ui.badge>
-            </div>
-            @if ($client->company_name)
-                <x-ui.text>{{ $client->company_name }}</x-ui.text>
-            @endif
-        </div>
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:p-8" x-data="{ actionsOpen: false }">
+    <div class="hidden lg:block">
+        <a href="{{ route('clients.index') }}" wire:navigate class="inline-flex w-fit items-center gap-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-ink">
+            <x-ui.icon name="arrow-left" />
+            <span>{{ __('Back to clients') }}</span>
+        </a>
+    </div>
 
-        <div class="flex items-center gap-2">
-            <x-ui.button
-                variant="outline"
-                icon="archive"
-                x-on:click="$dispatch('confirm-action', {
-                    title: @js($client->archived_at === null ? __('Archive client') : __('Restore client')),
-                    message: @js($client->archived_at === null ? __('Archive :name? They will be hidden from pickers and will not receive reminders.', ['name' => $client->name]) : __('Restore :name to active clients?', ['name' => $client->name])),
-                    confirmLabel: @js($client->archived_at === null ? __('Archive') : __('Restore')),
-                    variant: @js($client->archived_at === null ? 'danger' : 'primary'),
-                    componentId: $wire.__instance.id,
-                    method: 'toggleArchive'
-                })"
-            >{{ $client->archived_at === null ? __('Archive') : __('Restore') }}</x-ui.button>
-            <x-ui.button variant="primary" icon="plus" x-on:click="$dispatch('open-create-purchase')">{{ __('New purchase for this client') }}</x-ui.button>
+    <x-ui.card>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <x-ui.heading size="xl" level="1">{{ $client->name }}</x-ui.heading>
+                    <x-ui.status-pill :status="$client->archived_at === null ? 'received' : 'neutral'" :label="$client->archived_at === null ? __('Active') : __('Archived')" />
+                </div>
+                @if ($client->company_name)
+                    <x-ui.text>{{ $client->company_name }}</x-ui.text>
+                @endif
+            </div>
+
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <x-ui.button variant="primary" icon="plus" x-on:click="$dispatch('open-create-purchase')">{{ __('New purchase for this client') }}</x-ui.button>
+
+                <button
+                    type="button"
+                    x-ref="actionsTrigger"
+                    x-on:click="actionsOpen = true"
+                    aria-label="{{ __('More actions') }}"
+                    class="flex size-11 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink hover:bg-surface-subtle md:hidden"
+                >
+                    <x-ui.icon name="ellipsis" />
+                </button>
+
+                <div class="hidden md:block">
+                    <x-ui.button
+                        variant="outline"
+                        icon="archive"
+                        :data-confirm="\Illuminate\Support\Js::from([
+                            'title' => $client->archived_at === null ? __('Archive client') : __('Restore client'),
+                            'message' => $client->archived_at === null ? __('Archive :name? They will be hidden from pickers and will not receive reminders.', ['name' => $client->name]) : __('Restore :name to active clients?', ['name' => $client->name]),
+                            'confirmLabel' => $client->archived_at === null ? __('Archive') : __('Restore'),
+                            'variant' => $client->archived_at === null ? 'danger' : 'primary',
+                            'componentId' => $this->getId(),
+                            'method' => 'toggleArchive',
+                        ])"
+                        x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                    >{{ $client->archived_at === null ? __('Archive') : __('Restore') }}</x-ui.button>
+                </div>
+            </div>
+        </div>
+    </x-ui.card>
+
+    {{-- Mobile secondary actions bottom sheet --}}
+    <div
+        x-cloak
+        x-show="actionsOpen"
+        x-trap.noscroll.inert="actionsOpen"
+        x-on:keydown.escape.window="if (actionsOpen) { actionsOpen = false; $nextTick(() => $refs.actionsTrigger?.focus()) }"
+        class="fixed inset-0 z-50 flex items-end justify-center md:hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="{{ __('Client actions') }}"
+    >
+        <button type="button" class="absolute inset-0 bg-black/60" aria-label="{{ __('Close menu') }}" x-on:click="actionsOpen = false; $nextTick(() => $refs.actionsTrigger?.focus())"></button>
+        <div class="relative z-10 w-full rounded-t-sheet border-t border-border-subtle bg-surface px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet">
+            <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" aria-hidden="true"></div>
+            <button
+                type="button"
+                :data-confirm="\Illuminate\Support\Js::from([
+                    'title' => $client->archived_at === null ? __('Archive client') : __('Restore client'),
+                    'message' => $client->archived_at === null ? __('Archive :name? They will be hidden from pickers and will not receive reminders.', ['name' => $client->name]) : __('Restore :name to active clients?', ['name' => $client->name]),
+                    'confirmLabel' => $client->archived_at === null ? __('Archive') : __('Restore'),
+                    'variant' => $client->archived_at === null ? 'danger' : 'primary',
+                    'componentId' => $this->getId(),
+                    'method' => 'toggleArchive',
+                ])"
+                x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
+            >
+                <x-ui.icon name="archive" class="w-4 text-center text-ink-muted" />
+                <span>{{ $client->archived_at === null ? __('Archive') : __('Restore') }}</span>
+            </button>
         </div>
     </div>
 
@@ -169,132 +221,143 @@ new #[Title('Client details')] class extends Component
         </x-ui.callout>
     @endif
 
-    <section class="grid divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-        <div class="p-5">
-            <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">{{ __('Outstanding (not yet received)') }}</p>
-            <p class="mt-2 text-2xl font-semibold text-zinc-950 dark:text-white"><x-ui.money :amount-minor="$this->totals['outstanding_minor']" :currency="$this->totals['currency']" /></p>
-        </div>
-        <div class="p-5">
-            <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">{{ __('Overdue') }}</p>
-            <p class="mt-2 text-2xl font-semibold {{ $this->totals['overdue_minor'] > 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-950 dark:text-white' }}">
-                <x-ui.money :amount-minor="$this->totals['overdue_minor']" :currency="$this->totals['currency']" />
-            </p>
-        </div>
+    <section class="grid grid-cols-2 gap-3 sm:gap-4">
+        <x-ui.kpi
+            :label="__('Outstanding (not yet received)')"
+            :amount-minor="$this->totals['outstanding_minor']"
+            :currency="$this->totals['currency']"
+        />
+        <x-ui.kpi
+            :label="__('Overdue')"
+            :amount-minor="$this->totals['overdue_minor']"
+            :currency="$this->totals['currency']"
+            :tone="$this->totals['overdue_minor'] > 0 ? 'overdue' : 'default'"
+        />
     </section>
 
-    <div class="grid gap-6 lg:grid-cols-12">
-        <section class="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900 lg:col-span-4">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <x-ui.card class="min-w-0 lg:col-span-4">
             <x-ui.heading size="lg">{{ __('Contact details') }}</x-ui.heading>
             <dl class="mt-4 space-y-4 text-sm">
                 <div>
-                    <dt class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Email') }}</dt>
-                    <dd class="mt-1 flex flex-wrap items-center gap-2 text-zinc-950 dark:text-white">
+                    <dt class="text-xs font-medium text-ink-muted">{{ __('Email') }}</dt>
+                    <dd class="mt-1 flex flex-wrap items-center gap-2 text-ink">
                         <span>{{ $client->email ?: '—' }}</span>
                         @if ($client->email_bounced_at !== null)
-                            <x-ui.badge color="red">{{ __('Email bounced') }}</x-ui.badge>
+                            <x-ui.status-pill status="overdue" :label="__('Email bounced')" />
                         @endif
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Phone') }}</dt>
-                    <dd class="mt-1 tabular-nums text-zinc-950 dark:text-white">{{ $client->phone ?: '—' }}</dd>
+                    <dt class="text-xs font-medium text-ink-muted">{{ __('Phone') }}</dt>
+                    <dd class="mt-1 tabular-nums text-ink">{{ $client->phone ?: '—' }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Address') }}</dt>
-                    <dd class="mt-1 whitespace-pre-line text-zinc-950 dark:text-white">{{ $client->address ?: '—' }}</dd>
+                    <dt class="text-xs font-medium text-ink-muted">{{ __('Address') }}</dt>
+                    <dd class="mt-1 whitespace-pre-line text-ink">{{ $client->address ?: '—' }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Reminders') }}</dt>
-                    <dd class="mt-1 text-zinc-950 dark:text-white">{{ $client->reminders_enabled ? __('Enabled') : __('Disabled') }}</dd>
+                    <dt class="text-xs font-medium text-ink-muted">{{ __('Reminders') }}</dt>
+                    <dd class="mt-1 text-ink">{{ $client->reminders_enabled ? __('Enabled') : __('Disabled') }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Internal notes') }}</dt>
-                    <dd class="mt-1 whitespace-pre-line text-zinc-700 dark:text-zinc-300">{{ $client->notes ?: '—' }}</dd>
+                    <dt class="text-xs font-medium text-ink-muted">{{ __('Internal notes') }}</dt>
+                    <dd class="mt-1 whitespace-pre-line text-ink-muted">{{ $client->notes ?: '—' }}</dd>
                 </div>
             </dl>
-        </section>
+        </x-ui.card>
 
-        <div class="flex flex-col gap-6 lg:col-span-8">
-            <section class="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-                <div class="flex items-center justify-between gap-4">
+        <div class="flex min-w-0 flex-col gap-6 lg:col-span-8">
+            <x-ui.card :flush="true">
+                <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
                     <x-ui.heading size="lg">{{ __('Purchases') }}</x-ui.heading>
-                    <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ $this->purchases->count() }} {{ __('total') }}</span>
+                    <span class="text-xs tabular-nums text-ink-muted">{{ $this->purchases->count() }} {{ __('total') }}</span>
                 </div>
 
                 @if ($this->purchases->isEmpty())
-                    <p class="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{{ __('No purchases yet for this client.') }}</p>
+                    <div class="p-4 sm:p-5">
+                        <x-ui.empty-state
+                            icon="file-lines"
+                            :title="__('No purchases yet')"
+                            :description="__('No purchases yet for this client.')"
+                        />
+                    </div>
                 @else
-                    <div class="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+                    <div class="divide-y divide-border-subtle">
                         @foreach ($this->purchases as $purchase)
                             @php
-                                $statusColor = match ($purchase->status) {
-                                    'active' => 'green',
-                                    'paused' => 'amber',
-                                    'cancelled' => 'red',
-                                    default => 'zinc',
+                                $purchaseStatus = match ($purchase->status) {
+                                    'active' => 'received',
+                                    'paused' => 'due_today',
+                                    'cancelled' => 'overdue',
+                                    default => 'neutral',
                                 };
                             @endphp
-                            <div wire:key="client-purchase-{{ $purchase->id }}" class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                                <div class="min-w-0">
-                                    <a href="{{ route('purchases.show', $purchase) }}" wire:navigate class="font-medium text-zinc-950 hover:underline dark:text-white">
-                                        {{ $purchase->title }}
-                                    </a>
-                                    <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                                        <span>{{ $purchase->type === 'recurring' ? ucfirst($purchase->frequency ?? 'recurring') : __('One-time') }}</span>
-                                        <span>·</span>
-                                        <span class="font-mono">{{ Currency::format($purchase->amount_minor, $purchase->currency) }}</span>
-                                    </div>
-                                </div>
-                                <x-ui.badge :color="$statusColor">{{ ucfirst($purchase->status) }}</x-ui.badge>
-                            </div>
+                            <x-ui.list-row
+                                wire:key="client-purchase-{{ $purchase->id }}"
+                                :title="$purchase->title"
+                                :subtitle="$purchase->type === 'recurring' ? ucfirst($purchase->frequency ?? 'recurring') : __('One-time')"
+                                :href="route('purchases.show', $purchase)"
+                                :amount-minor="$purchase->amount_minor"
+                                :currency="$purchase->currency"
+                                :status="$purchaseStatus"
+                                :status-label="ucfirst($purchase->status)"
+                            />
                         @endforeach
                     </div>
                 @endif
-            </section>
+            </x-ui.card>
 
-            <section class="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-                <x-ui.heading size="lg">{{ __('Payments history') }}</x-ui.heading>
+            <x-ui.card :flush="true">
+                <div class="border-b border-border-subtle px-4 py-3.5 sm:px-5">
+                    <x-ui.heading size="lg">{{ __('Payments history') }}</x-ui.heading>
+                </div>
 
                 @if ($this->charges->isEmpty())
-                    <p class="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{{ __('No charges recorded for this client yet.') }}</p>
+                    <div class="p-4 sm:p-5">
+                        <x-ui.empty-state
+                            icon="calendar"
+                            :title="__('No payments recorded')"
+                            :description="__('No charges recorded for this client yet.')"
+                        />
+                    </div>
                 @else
                     @php $today = $this->workspace()->today()->toDateString(); @endphp
-                    <div class="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+                    <div class="divide-y divide-border-subtle">
                         @foreach ($this->charges as $charge)
                             @php
                                 $isPaid = $charge->paid_at !== null;
                                 $isVoided = $charge->voided_at !== null;
                                 $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() < $today;
+                                $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() === $today;
+                                $chargeStatus = match (true) {
+                                    $isPaid => 'received',
+                                    $isVoided => 'neutral',
+                                    $isOverdue => 'overdue',
+                                    $isDueToday => 'due_today',
+                                    default => 'upcoming',
+                                };
+                                $chargeLabel = match (true) {
+                                    $isPaid => __('Paid'),
+                                    $isVoided => __('Voided'),
+                                    $isOverdue => __('Overdue'),
+                                    $isDueToday => __('Due today'),
+                                    default => __('Unpaid'),
+                                };
+                                $subtitle = __('Due').' '.$charge->due_date->format('M j, Y')
+                                    .($isPaid && $charge->paid_at ? ' · '.__('Paid').' '.$charge->paid_at->format('M j, Y') : '');
                             @endphp
-                            <div wire:key="client-charge-{{ $charge->id }}" class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <a href="{{ route('purchases.show', $charge->purchase) }}" wire:navigate class="text-sm font-medium text-zinc-950 hover:underline dark:text-white">
-                                            {{ $charge->purchase->title }}
-                                        </a>
-                                        @if ($isPaid)
-                                            <x-ui.badge color="green">{{ __('Paid') }}</x-ui.badge>
-                                        @elseif ($isVoided)
-                                            <x-ui.badge color="zinc">{{ __('Voided') }}</x-ui.badge>
-                                        @elseif ($isOverdue)
-                                            <x-ui.badge color="red">{{ __('Overdue') }}</x-ui.badge>
-                                        @else
-                                            <x-ui.badge color="amber">{{ __('Unpaid') }}</x-ui.badge>
-                                        @endif
-                                    </div>
-                                    <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                                        {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
-                                        @if ($isPaid && $charge->paid_at)
-                                            · {{ __('Paid') }} {{ $charge->paid_at->format('M j, Y') }}
-                                        @endif
-                                    </div>
-                                </div>
-
-                                <div class="flex items-center gap-3">
-                                    <span class="font-mono text-sm font-medium text-zinc-950 dark:text-white">
-                                        {{ Currency::format($charge->amount_minor, $charge->currency) }}
-                                    </span>
-
+                            <x-ui.list-row
+                                wire:key="client-charge-{{ $charge->id }}"
+                                :title="$charge->purchase->title"
+                                :subtitle="$subtitle"
+                                :href="route('purchases.show', $charge->purchase)"
+                                :amount-minor="$charge->amount_minor"
+                                :currency="$charge->currency"
+                                :status="$chargeStatus"
+                                :status-label="$chargeLabel"
+                            >
+                                <x-slot:actions>
                                     @if ($isPaid)
                                         <x-ui.button
                                             size="sm"
@@ -309,20 +372,18 @@ new #[Title('Client details')] class extends Component
                                                 'params' => [$charge->id],
                                             ])"
                                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
-                                        >
-                                            {{ __('Undo') }}
-                                        </x-ui.button>
+                                        >{{ __('Undo') }}</x-ui.button>
                                     @elseif (! $isVoided)
                                         <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
                                             {{ __('Mark received') }}
                                         </x-ui.button>
                                     @endif
-                                </div>
-                            </div>
+                                </x-slot:actions>
+                            </x-ui.list-row>
                         @endforeach
                     </div>
                 @endif
-            </section>
+            </x-ui.card>
         </div>
     </div>
 
