@@ -438,7 +438,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Added `tests/Feature/EmailsTest.php` covering R1–R6, timezone send hour, and Reminders settings; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (82 passed, 388 assertions) all pass.
 
 ### Phase 6 — Release readiness
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 - [x] F10 Data tab: export (queued ZIP + signed link), delete account.
 - [x] Rate limits (section 7).
@@ -490,6 +490,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 | 4 | 2026-12-03 | APPROVED | Commit `4db230c`. Clean dashboard: all figures go through the `Charge` scopes, lists are eager-loaded, one-click Mark received authorizes and has an 8s Undo, the empty-state checklist works, and there are midnight tests for UTC+13 and UTC-10. The Phase 3 carry-over is done and tested. 75 tests, Larastan, Pint green. Two small carry-overs below (one is a spec refinement from me). Phase 5 may start. |
 | 5 | 2026-12-03 | APPROVED | Commit `964ed64`. The most sensitive phase and it's solid. The planner is pure and fully re-checked at send time (R5). The `email_logs` row with a unique `dedupe_key` is written before dispatch (R6). The R4 no-surprise rule covers both backdated charges and the enable date (`client_reminders_enabled_at`, a sensible addition). Overdue emails are capped at 2. Sending happens at local 08:00. Mark-paid skips queued emails. From name is the workspace, Reply-To is the contact email, and a test proves internal notes never leak. Phase 4 carry-overs done. 82 tests, Larastan, Pint green. Two small carry-overs below. Phase 6 may start. |
 | 6 | 2026-12-03 | CHANGES REQUESTED | Commit `bd87914`. Both Phase 5 carry-overs done (`ActionRateLimiter`, 3600s; footer line). Export is clean: queued, workspace-scoped, signed 24h link, and the download route re-checks membership (tested against another user). `DeleteAccount` removes every table in the right order inside a transaction. Rate limits, legal pages, `/` redirect, a11y notes and the ops checklist are all in. 86 tests, Larastan, Pint green. Two fixes before release, see below. |
+| 6 | 2026-12-03 | APPROVED | Re-review of commit `57e2bb7`. The starter-kit delete button and its components are gone from Profile (tested). `hub:prune-exports` runs daily and deletes exports older than 24h (tested). Emails are turned off synchronously when deletion is requested (tested), CSVs start with a BOM (tested), and wait times show in minutes. 86 tests, Larastan, Pint green. **V1 is code-complete.** What's left is the owner's ops checklist in the AG notes. |
 
 **Phase 1 — required fixes**
 
