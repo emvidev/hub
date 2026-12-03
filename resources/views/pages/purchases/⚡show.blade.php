@@ -308,7 +308,9 @@ new #[Title('Purchase details')] class extends Component
                 }
 
                 if ($updates['end_date'] !== null) {
-                    $afterEndDate = CarbonImmutable::parse($updates['end_date'], $workspace->timezone)->addDay();
+                    $afterEndDate = CarbonImmutable::parse($updates['end_date'], $workspace->timezone)
+                        ->addDay()
+                        ->max($workspace->today());
                     $generator->voidForecasts($this->purchase, $afterEndDate, $actorUser);
                 }
 

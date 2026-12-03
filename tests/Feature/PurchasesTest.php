@@ -539,3 +539,37 @@ it('updates unpaid and forecast charges on edit, locks paid one-time, refuses vo
 
     expect(Activity::withoutGlobalScope('workspace')->where('subject_id', $recurring->id)->count())->toBe(0);
 });
+
+it('preserves overdue history when end_date is edited into the past', function () {
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['timezone' => 'UTC', 'currency' => 'USD']);
+    $workspace->users()->attach($user->id, ['role' => 'owner']);
+    $client = Client::withoutGlobalScope('workspace')->create(['workspace_id' => $workspace->id, 'name' => 'Past End Client']);
+
+    $this->travelTo(CarbonImmutable::parse('2025-02-15 09:00:00', 'UTC'));
+
+    $purchase = app(CreatePurchase::class)->handle($workspace, $user, [
+        'client_id' => $client->id,
+        'title' => 'Past End Sub',
+        'amount_minor' => 10000,
+        'type' => 'recurring',
+        'frequency' => 'monthly',
+        'anchor_date' => '2025-01-01',
+    ]);
+
+    // Set end_date in the past (2025-01-15): Jan 1 & Feb 1 are overdue (< Feb 15) and must stay unvoided; Mar 1 (>= Feb 15) is voided
+    Livewire::actingAs($user)
+        ->test('pages::purchases.show', ['purchase' => $purchase])
+        ->call('openEditModal')
+        ->set('endDate', '2025-01-15')
+        ->call('saveEdit')
+        ->assertHasNoErrors();
+
+    $jan = Charge::withoutGlobalScope('workspace')->where('purchase_id', $purchase->id)->where('sequence', 0)->firstOrFail();
+    $feb = Charge::withoutGlobalScope('workspace')->where('purchase_id', $purchase->id)->where('sequence', 1)->firstOrFail();
+    $mar = Charge::withoutGlobalScope('workspace')->where('purchase_id', $purchase->id)->where('sequence', 2)->firstOrFail();
+
+    expect($jan->voided_at)->toBeNull();
+    expect($feb->voided_at)->toBeNull();
+    expect($mar->voided_at)->not->toBeNull();
+});

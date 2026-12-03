@@ -388,7 +388,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Verification: `npm run build` (passed), `vendor/bin/pint --dirty --format agent` (passed), `composer types:check` (passed, 0 errors), `php artisan test --compact` (`56 passed`, `191 assertions`).
 
 ### Phase 3 — Purchases, charges, mark paid
-**Status:** CHANGES REQUESTED (see Reviewer log, Phase 3 items 1–5; then set READY FOR REVIEW again)
+**Status:** APPROVED
 
 - [x] `ChargeScheduler` + unit tests (all date cases in section 8).
 - [x] `ChargeGenerator` (idempotent) + `hub:generate-charges` command + tests.
@@ -408,13 +408,16 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Added `tests/Unit/ChargeSchedulerTest.php` and `tests/Feature/PurchasesTest.php` covering all Phase 3 features and reviewer fixes; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (73 passed, 289 assertions) all pass.
 
 ### Phase 4 — Dashboard
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
-- [ ] F7 cards, lists, one-click mark received with undo toast, empty-state checklist.
-- [ ] Dashboard numbers + timezone tests.
+- [x] F7 cards, lists, one-click mark received with undo toast, empty-state checklist.
+- [x] Dashboard numbers + timezone tests.
 
 **AG notes:**
-> _(…)_
+> - Completed Phase 3 carry-over: `saveEdit` now uses `max(end_date + 1 day, today)` when calling `voidForecasts(...)` so setting an `end_date` in the past preserves overdue history; added test coverage in `tests/Feature/PurchasesTest.php`.
+> - Enhanced `resources/views/components/ui/toast.blade.php` to support an 8-second Undo action button (`undoComponentId`, `undoMethod`, `undoParams`).
+> - Implemented `resources/views/pages/dashboard/⚡index.blade.php` (F7): 4 linked summary cards (`Overdue`, `Due in next 7 days`, `Outstanding (not yet received)`, `Active recurring` with `≈ per month`), `Needs attention`, `Coming up (14 days)`, `Project deadlines (14 days)`, `Recent activity` (10 items), one-click `Mark received` + Undo toast, and the 3-step onboarding checklist for empty workspaces.
+> - Added `tests/Feature/DashboardTest.php` covering empty state, hand-computed card metrics (paid/voided/paused/foreign excluded), one-click mark paid + undo + 404 isolation, and `Pacific/Apia` (`UTC+13`) / `Pacific/Honolulu` (`UTC-10`) midnight boundary tests; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (75 passed, 318 assertions) all pass.
 
 ### Phase 5 — Emails
 **Status:** NOT STARTED
@@ -470,6 +473,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 | 2 | 2026-12-03 | CHANGES REQUESTED | Good phase: clean Livewire pages, eager-loaded list (no N+1), integer money handled correctly, foreign client 404s, all F2/F3/F9 "done when" tests present. 54 tests, Larastan, Pint green. Two fixes before Phase 3 — see below. |
 | 2 | 2026-12-03 | APPROVED | Re-review of commit `1bd2c38`: restoring is now blocked at the limit through the shared `ToggleArchive` action (tested), and CSV import handles the BOM and `;` separator (tested). 56 tests, Larastan, Pint green. One small UI carry-over below. Phase 3 may start. |
 | 3 | 2026-12-03 | CHANGES REQUESTED | Big phase, well structured: actions and services as specified, Charge scopes used consistently, generator locks + unique key, the command sets and clears the workspace per tenant, every handler authorizes, and all "done when" tests exist. 69 tests, Larastan, Pint green. Most fixes below come from a gap **in my spec** (D4), not from AG's code: because charges are generated 35 days ahead, the next charge already exists when the user pauses, ends or edits, and the spec didn't say what happens to it. |
+| 3 | 2026-12-03 | APPROVED | Re-review of commit `4eca12a`: all 5 fixes and 3 nits in, each with a test. Generation starts from max sequence + 1, pause deletes forecasts, end and earlier end date void them through the shared `voidForecasts`, auto-end happens only after `end_date`, and edits update unpaid forecasts. 73 tests, Larastan, Pint green. Two small carry-overs below. Phase 4 may start. |
 
 **Phase 1 — required fixes**
 
@@ -512,4 +516,9 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 - `markPaid` should refuse a **voided** charge (404 or a validation error), and the button shouldn't appear on void rows.
 - `deletePurchase` reads `errors()->first('purchase')`, but `DeletePurchase` throws on the key `delete`, so the real message is replaced by the generic fallback. Use the same key in both places.
 - Deleting a purchase leaves its `activities` rows behind, pointing at a subject that no longer exists. The Phase 4 "Recent activity" list will hit them. Delete them in `DeletePurchase` (inside the transaction), or make the activity list handle a missing subject.
+
+**Phase 3 carry-overs (do these first in Phase 4)**
+
+- **An end date in the past voids charges that are already due.** `saveEdit` calls `voidForecasts($purchase, end_date + 1 day)`. If the user sets an end date in the past, that also voids unpaid charges that are already overdue, which are history under the D4 clarification. Use `max(end_date + 1 day, today)` as the starting date. One test.
+- **Process:** set the phase **Status** to `READY FOR REVIEW` when you hand over. The Phase 3 fix round left it at `CHANGES REQUESTED`.
 
