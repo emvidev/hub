@@ -526,7 +526,7 @@ The `hub` user can't create other databases, which is why the restore test uses 
 
 - **DigitalOcean → Monitoring → Create alert policy:** CPU > 80% for 5 min, Memory > 80% for 5 min, Disk > 80%. Send them to `you@example.com`. Install the agent if prompted: `$ curl -sSL https://repos.insights.digitalocean.com/install.sh | sudo bash`.
 - **Uptime:** in DigitalOcean → Monitoring → **Uptime**, add a check on `https://hub.example.com/up` with an email alert.
-- **Error tracking:** not installed yet, see "Open item" below.
+- **Error tracking:** Nightwatch (token in the shared `.env`, agent in step 12).
 - **Logs:** `/var/www/hub/shared/storage/logs/laravel-YYYY-MM-DD.log` (14 days kept), plus `worker.log`; backups log to `/home/emvi/backup.log`.
 
 ---
