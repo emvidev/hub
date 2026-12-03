@@ -1244,6 +1244,21 @@ Do this after Phase 17. Use the Phase 12 design system.
 
 **No new packages.**
 
+**Phase 16 — correction (owner decision; do together with the Phase 17 fixes)**
+
+The owner wants Spatie backups **stored locally in Hub's own files**, not in DigitalOcean Spaces. The reviewer added Spaces without the owner asking. Off-server safety comes from **DigitalOcean droplet backups**, which the owner has enabled and which copy the whole disk, including these files.
+- [ ] **Disk:** `backups` becomes a **local** disk with root `storage_path('app/private/backups')`, private, `throw` true. On the droplet, `storage` is the shared folder, so backups survive deploys. They're never web-accessible, because they live under `private/` and nginx serves only `public/`.
+- [ ] Remove the `BACKUP_SPACES_*` env keys everywhere (`config/filesystems.php`, `.env.production.example`, docs). **Remove the `league/flysystem-aws-s3-v3` package** if nothing else uses it (check `HUB_*_DISK=s3` support: if the s3 disks for exports and logos still rely on it, keep it and say so in section 10).
+- [ ] **Keep `BACKUP_ARCHIVE_PASSWORD` encryption.** The droplet backup copies these zips to DigitalOcean, so they should stay encrypted. Keep it documented as "store in password manager; without it backups can't be opened".
+- [ ] Make sure `storage/app/private/backups` isn't inside the folders being backed up (it isn't today: only `logos` and `feedback`), so backups never include older backups.
+- [ ] Retention stays the same. Lower the size cap to **2000 MB**, since the files now share the droplet's disk; DigitalOcean's disk-above-80% alert is the second guard.
+- [ ] **Docs:**
+  - `documentation/droplet-setup.md` step 14: drop the Space and Spaces-key steps.
+  - The restore test copies the newest zip from `/var/www/hub/shared/storage/app/private/backups/hub/`, unzips it with the archive password, and imports `db-dumps/mysql-hub.sql` into a scratch database.
+  - Also add how to download a backup to the Mac: `scp emvi@<droplet-ip>:/var/www/hub/shared/storage/app/private/backups/hub/<file>.zip .`
+  - Update `documentation/launch-checklist.md` section 3 to match.
+- [ ] Update `Phase16Test` for the local disk.
+
 **Phase 17 — required fixes (do these first, before Phase 18)**
 
 1. **Apple sign-in will always fail in production.**
@@ -1347,7 +1362,7 @@ Do this **before anything else in this phase**, and only after Phases 16 and 17 
 
 | # | Phase | What differs from spec | Why |
 |---|---|---|---|
-| | | | |
+| 1 | 18 (A0) | Migrations consolidated before launch (owner decision). From launch on, schema changes are new migrations only; never edit a migration that has run in production. | `SHOW CREATE TABLE` diff across all 20 MySQL tables confirmed zero differences outside the planned Phase 18 `clients` table changes (`type`, `legal_name`, `tax_id`, `billing_address`, `contact_name`, `contact_role`, and removal of `company_name`). |
 
 ------------------------------------------------------------------------
 
