@@ -241,13 +241,13 @@ it('renders Terms and Privacy legal pages from Markdown with Last updated date',
         ->assertOk()
         ->assertSee('Terms of Service')
         ->assertSee('Last updated: December 3, 2026')
-        ->assertSee('Placeholder, replace before launch.');
+        ->assertSee('1. Who Hub is for');
 
     $this->get(route('privacy'))
         ->assertOk()
         ->assertSee('Privacy Policy')
         ->assertSee('Last updated: December 3, 2026')
-        ->assertSee('Placeholder, replace before launch.');
+        ->assertSee('Your rights');
 });
 
 it('streams exports from configured s3 disk via signed route and resolves logo URLs from logo disk', function () {
