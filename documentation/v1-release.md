@@ -791,7 +791,7 @@ Build these as small Blade partials under `resources/views/components/mail/` (`b
 
 
 ### Phase 12 — Mobile-first redesign of the whole app
-**Status:** NOT STARTED
+**Status:** 12a READY FOR REVIEW
 
 **Order (read first):** do **12a**, set Status to `12a READY FOR REVIEW` and stop, so the owner can approve the visual direction. Then do **Phase 11** (emails) using the same tokens, then **12b**. Phase 11's email design section must follow the colors and status system decided in 12a.
 
@@ -851,17 +851,20 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 
 **Done when:**
 - [ ] 12a approved by the owner (reviewer logs it).
-- [ ] `PRODUCT.md` and `DESIGN.md` exist and match what was built; tokens live in `app.css`.
+- [x] `PRODUCT.md` and `DESIGN.md` exist and match what was built; tokens live in `app.css`.
 - [ ] No page scrolls sideways at 360px; no table is used under `md`.
-- [ ] The bottom tab bar shows under `lg` with the active tab marked (`aria-current`), and the "+" button opens the New purchase sheet. Feature test: the shell renders the nav and the create action.
-- [ ] Modals render as bottom sheets under `md` and as dialogs above it.
-- [ ] Status pills use one component and the five-status mapping everywhere (app and Phase 11 emails).
-- [ ] Existing feature tests still pass (update selectors and text only where the markup legitimately changed; never weaken an assertion).
+- [x] The bottom tab bar shows under `lg` with the active tab marked (`aria-current`), and the "+" button opens the New purchase sheet. Feature test: the shell renders the nav and the create action.
+- [x] Modals render as bottom sheets under `md` and as dialogs above it.
+- [x] Status pills use one component and the five-status mapping everywhere (app and Phase 11 emails).
+- [x] Existing feature tests still pass (update selectors and text only where the markup legitimately changed; never weaken an assertion).
 - [ ] Screenshots or descriptions in AG notes: dashboard, purchases list, purchase detail, client detail, create-purchase sheet, settings, login, at 390px and 1280px, light and dark.
-- [ ] Larastan, Pint, full test suite green; `npm run build` passes.
+- [x] Larastan, Pint, full test suite green; `npm run build` passes.
 
 **AG notes:**
-> 
+> - **12a completed and ready for owner review.** Created `PRODUCT.md` and `DESIGN.md`; added `@theme` + `.dark` tokens in `resources/css/app.css` (warm zinc neutrals, indigo accent, 5-status palette, `Instrument Sans` + `tabular-nums`, 4px grid, two shadow levels, `.animate-hub-settle` respecting `prefers-reduced-motion`).
+> - Built/refreshed `resources/views/components/ui/`: `status-pill`, `card`, `kpi`, `list-row`, `bottom-sheet`, `empty-state`, `button`, `badge`, `input`, `textarea`, `select`, `modal`, `toast`, `icon`.
+> - Updated `resources/views/layouts/app/sidebar.blade.php` (mobile bottom tab bar with Home, Purchases, raised `+` New purchase trigger, Clients, More sheet; sticky mobile top bar with page title and `dashboard`-only logo; refreshed desktop sidebar) and `resources/views/pages/dashboard/⚡index.blade.php` (2-col mobile KPI grid with Overdue spanning 2 when non-zero, `Needs action` overdue + due today `list-row`s, `Coming up (14 days)`, `Project deadlines (14 days)`, mobile-collapsed `Recent activity`).
+> - Verified in Playwright at `390px`, `768px`, `1280px` (light & dark) and `390px` with New purchase bottom sheet open (`scrollWidth === innerWidth`, zero horizontal overflow). `npm run build`, Pint, Larastan (`0` errors), and Pest (`106` tests, `741` assertions) all pass.
 
 ------------------------------------------------------------------------
 

@@ -1,0 +1,28 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Freelancers and small service businesses (solo owners and small studios) who need to track what clients owe them and when payments are expected, often checking status or recording a payment on their phone right after a client call.
+
+## Product Purpose
+
+Hub answers **"who owes me what, and when?"**
+
+Users record clients and what those clients bought (one-time projects or monthly/yearly recurring retainers). Hub tracks each expected payment (charge), surfaces what is due today and overdue, emails the owner a daily morning summary, and optionally sends polite payment reminders to clients. Users mark payments as received manually.
+
+**Success test for every screen:** a non-technical owner can record their first purchase in under a minute, and the dashboard tells them what needs attention today without any explanation.
+
+## Positioning
+
+Hub isn't an invoicing app. Owners keep invoicing the way they do today. Hub tracks every payment, tells them when it's time to send an invoice, and reminds clients when one is due.
+
+## Core Capabilities & Boundaries
+
+- **In scope:** Auth (register, login, email verification, 2FA, passkeys), single-workspace onboarding (name, currency, timezone, contact email), Clients (CRUD, archive/restore, CSV import & template), Catalog (CRUD, archive/restore, detail stats), Purchases (one-time & recurring monthly/yearly, work status on one-time), Charges (mark received with undo, mark unpaid, optional invoice number), Dashboard, Owner daily digest (with optional "Invoice these soon"), Client payment reminders (with payment link/instructions, Postmark bounce/complaint handling), Free plan usage limits, Data export (ZIP + signed 24h link) and account deletion.
+- **Out of scope:** Invoicing/PDF generation, payment processing/checkout, paid subscriptions UI, multi-user team roles, quarterly/weekly billing, partial payments, per-purchase currency, SMS/WhatsApp, native mobile apps.

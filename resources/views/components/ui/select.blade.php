@@ -95,9 +95,9 @@
                 aria-haspopup="listbox"
                 :aria-expanded="open"
                 @class([
-                    'flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-left text-sm shadow-xs outline-none transition-colors duration-150 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:border-indigo-400 dark:focus:ring-indigo-500/25',
-                    'cursor-not-allowed bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-500' => $disabled,
-                    'text-zinc-900 dark:text-white' => ! $disabled,
+                    'flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-3 py-2 text-left text-base sm:text-sm shadow-xs outline-none transition-colors duration-150 focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent)]/20',
+                    'cursor-not-allowed bg-[var(--color-surface-subtle)] text-[var(--color-ink-muted)]' => $disabled,
+                    'text-[var(--color-ink)]' => ! $disabled,
                 ])
             >
                 <span class="truncate" x-text="selectedLabel" :class="(value === null || value === '') ? 'text-zinc-400 dark:text-zinc-500' : ''"></span>

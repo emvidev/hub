@@ -29,6 +29,9 @@ new class extends Component
     #[Locked]
     public string $initialClientId = '';
 
+    #[Locked]
+    public bool $listenToShell = false;
+
     public bool $showCreateModal = false;
 
     public bool $creatingInlineClient = false;
@@ -72,8 +75,27 @@ new class extends Component
         $this->resetForm();
     }
 
+    #[On('open-shell-create-purchase')]
+    public function openFromShell(): void
+    {
+        if (! $this->listenToShell) {
+            return;
+        }
+
+        $this->openCreateModal();
+    }
+
     #[On('open-create-purchase')]
     public function startCreating(?string $clientId = null, ?string $catalogItemId = null): void
+    {
+        if ($this->listenToShell) {
+            return;
+        }
+
+        $this->openCreateModal($clientId, $catalogItemId);
+    }
+
+    private function openCreateModal(?string $clientId = null, ?string $catalogItemId = null): void
     {
         $this->resetForm();
 
@@ -283,7 +305,7 @@ new class extends Component
 };
 ?>
 
-<x-ui.modal wire:model="showCreateModal" :flush="true" class="max-w-2xl">
+<x-ui.bottom-sheet wire:model="showCreateModal" :flush="true" class="max-w-2xl">
     <form wire:submit="savePurchase" class="flex min-h-0 flex-1 flex-col">
         <div class="shrink-0 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
             <x-ui.heading size="lg">{{ __('Add purchase') }}</x-ui.heading>
@@ -395,9 +417,9 @@ new class extends Component
             </div>
         </div>
 
-        <div class="flex shrink-0 justify-end gap-3 border-t border-zinc-200 bg-zinc-50/80 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <div class="flex shrink-0 justify-end gap-3 border-t border-[var(--color-border-subtle)] bg-[var(--color-surface-subtle)]/70 px-6 py-4">
             <x-ui.button type="button" variant="ghost" icon="xmark" wire:click="$set('showCreateModal', false)">{{ __('Cancel') }}</x-ui.button>
             <x-ui.button type="submit" variant="primary" icon="floppy-disk">{{ __('Save purchase') }}</x-ui.button>
         </div>
     </form>
-</x-ui.modal>
+</x-ui.bottom-sheet>

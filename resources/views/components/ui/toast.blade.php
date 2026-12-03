@@ -37,7 +37,7 @@
     x-show="shown"
     x-transition
     x-cloak
-    class="fixed bottom-5 right-5 z-[60] flex max-w-sm items-center gap-3 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white shadow-xl dark:bg-white dark:text-zinc-900"
+    class="fixed bottom-20 right-4 z-[60] flex max-w-sm items-center gap-3 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white shadow-xl lg:bottom-5 lg:right-5 dark:bg-white dark:text-zinc-900"
     role="status"
     aria-live="polite"
 >

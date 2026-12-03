@@ -285,3 +285,67 @@ it('uses workspace timezone around midnight for UTC+13 and UTC-10', function () 
     expect($honoluluDashboard->instance()->metrics['overdue_minor'])->toBe(0);
     expect($honoluluDashboard->instance()->metrics['due_soon_minor'])->toBe(30000);
 });
+
+it('renders mobile bottom navigation and groups overdue and due-today charges into needs action', function () {
+    $this->travelTo(CarbonImmutable::parse('2025-05-10 10:00:00', 'UTC'));
+
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['timezone' => 'UTC', 'currency' => 'USD']);
+    $workspace->users()->attach($user->id, ['role' => 'owner']);
+    $client = Client::withoutGlobalScope('workspace')->create(['workspace_id' => $workspace->id, 'name' => 'Alpha Co']);
+
+    $overduePurchase = Purchase::withoutGlobalScope('workspace')->create([
+        'workspace_id' => $workspace->id,
+        'client_id' => $client->id,
+        'title' => 'Overdue Retainer',
+        'type' => 'one_time',
+        'amount_minor' => 25000,
+        'currency' => 'USD',
+        'status' => 'active',
+        'work_status' => 'not_started',
+    ]);
+    Charge::withoutGlobalScope('workspace')->create([
+        'workspace_id' => $workspace->id,
+        'purchase_id' => $overduePurchase->id,
+        'sequence' => 0,
+        'amount_minor' => 25000,
+        'currency' => 'USD',
+        'due_date' => '2025-05-08',
+    ]);
+
+    $todayPurchase = Purchase::withoutGlobalScope('workspace')->create([
+        'workspace_id' => $workspace->id,
+        'client_id' => $client->id,
+        'title' => 'Today Milestone',
+        'type' => 'one_time',
+        'amount_minor' => 15000,
+        'currency' => 'USD',
+        'status' => 'active',
+        'work_status' => 'not_started',
+    ]);
+    Charge::withoutGlobalScope('workspace')->create([
+        'workspace_id' => $workspace->id,
+        'purchase_id' => $todayPurchase->id,
+        'sequence' => 0,
+        'amount_minor' => 15000,
+        'currency' => 'USD',
+        'due_date' => '2025-05-10',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('aria-label="Mobile navigation"', false)
+        ->assertSee('aria-current="page"', false)
+        ->assertSee('open-shell-create-purchase', false)
+        ->assertSee('Needs action')
+        ->assertSee('Due today')
+        ->assertSee('Overdue Retainer')
+        ->assertSee('Today Milestone');
+
+    $component = Livewire::actingAs($user)->test('pages::dashboard.index');
+    expect($component->instance()->metrics['due_today_minor'])->toBe(15000);
+    expect($component->instance()->metrics['due_today_count'])->toBe(1);
+    expect($component->instance()->needsActionCharges->pluck('purchase.title')->all())
+        ->toBe(['Overdue Retainer', 'Today Milestone']);
+});
