@@ -498,6 +498,66 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 **AG notes:**
 > 
 
+
+### Phase 8 — Better emails
+**Status:** NOT STARTED
+
+**Why:** the client reminder is the one part of Hub that the owner's **clients** see, and it's what gets owners paid. Today it has no way to pay, uses the same "friendly reminder" for every stage, has no inbox preview text and no plain-text version (both hurt deliverability), and shows Hub's Terms/Privacy links, which mean nothing to a client. The digest is a long list with no totals. Do this after Phase 7.
+
+**1. Shared layout** — `resources/views/mail/layout.blade.php` (Blade component, e.g. `<x-mail.layout>`), used by all three emails:
+- Table-based, 600px max, all styles inline, no external images or web fonts, system font stack. Works in Gmail, Apple Mail and Outlook.
+- `<meta name="color-scheme" content="light dark">`; colors that stay readable when a client inverts them.
+- A hidden **preheader** slot (the grey preview line in the inbox).
+- Header: the workspace name as text (no logo in V1). Footer slot.
+- Every mailable also gets a **plain-text version** (`Content(text: ...)`).
+
+**2. Payment details (new, small)** — two optional fields on `workspaces`, edited in Settings → Reminders under a "How clients pay you" heading:
+- `payment_instructions` (text, max 1000), e.g. bank name, IBAN, reference to use. Shown escaped with line breaks kept.
+- `payment_link` (url, max 500, `https` only), e.g. a Stripe, iyzico or PayPal payment page.
+- Include both in the data export.
+
+**3. Client reminder**
+
+Pass the planner `stage` into `ClientPaymentReminderMail`. Use the "second overdue" copy only when an earlier overdue email for this charge was actually sent; otherwise use the first overdue copy.
+
+| Stage | Subject | Preheader | Opening line |
+|---|---|---|---|
+| d-3 | `Upcoming payment: {amount} due {Fri, May 10}` | `{workspace} · {title}` | Hi {client}, just a heads-up that your payment for **{title}** is due on **{Friday, May 10}**. |
+| d0 | `Payment due today: {amount} for {title}` | `{workspace} · due today` | Hi {client}, your payment for **{title}** is due today. |
+| overdue (first) | `Payment reminder: {amount} was due {May 10}` | `{workspace} · {n} days overdue` | Hi {client}, we haven't received your payment for **{title}**, which was due on **{May 10}**. If it's already on its way, thank you, and you can ignore this email. |
+| overdue (second) | `Second reminder: {amount} was due {May 10}` | `{workspace} · {n} days overdue` | Hi {client}, following up on our earlier reminder: the payment for **{title}** was due on **{May 10}** ({n} days ago). If something is holding it up, just reply and let us know. |
+
+Body, top to bottom:
+1. The opening line above.
+2. **Summary box:** the amount, large (this is the most important thing in the email); under it "Due Fri, May 10, 2026" (or "{n} days overdue" in red text, not color alone); then the item and, for recurring, the period.
+3. **How to pay:** if `payment_link` is set, a button "Pay {amount}". If `payment_instructions` is set, show them under a "How to pay" heading. If neither is set: "Reply to this email for payment details."
+4. *"Already paid? Thank you, just reply and let us know so we can update our records."*
+5. Signature: "Thanks, {workspace}".
+6. Footer (small, grey): *"Sent by Hub on behalf of {workspace}. Don't want these reminders? Reply and let {workspace} know."* **No Hub Terms/Privacy links in client emails.** This amends section 7: legal links go in owner-facing emails only.
+
+Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D` in sentences) in the app locale, computed from the workspace's local day. Amounts use `Currency::format`.
+
+**4. Owner daily digest**
+- **Subject with the numbers:** `{workspace}: 2 overdue ({total}), 1 due today ({total})`. If nothing is overdue or due today: `{workspace}: {n} payments due this week`. Otherwise: `{workspace} daily summary`.
+- **Top summary row:** "Overdue {total}" and "Due today {total}", each linking to the matching purchases filter (`?filter=overdue`; due today can go to `due_soon`).
+- Overdue rows show "{n} days overdue" instead of the due date, oldest first.
+- Each section shows at most 10 rows, then "and {n} more →" linking to the filtered list.
+- Keep the section order: overdue, due today, due this week, deadlines, generated yesterday, bounced (Phase 7), failed emails. Keep the "Open dashboard" button and Terms/Privacy in the footer.
+
+**5. Export-ready email** — move it to the shared layout and add a plain-text version; no copy changes.
+
+**Done when (tests):**
+- [ ] Each stage renders its own subject and opening line; second-overdue copy only after an earlier overdue email was sent.
+- [ ] Payment link button and instructions appear when set and are escaped (a `<script>` in instructions renders as text); fallback line when neither is set; `payment_link` rejects non-https URLs.
+- [ ] Client email has a preheader and a plain-text part, shows no Hub Terms/Privacy links, and still never contains internal notes.
+- [ ] Digest subject reflects the counts; sections are capped at 10 with an "and N more" link.
+- [ ] Reminders settings previews show the new templates; existing email tests updated to the new copy.
+- [ ] Manual: send yourself each test email and check it in Gmail (web + phone) and in dark mode. List what you checked in AG notes.
+- [ ] Larastan, Pint, full test suite green.
+
+**AG notes:**
+> 
+
 ------------------------------------------------------------------------
 
 ## 10. Deviations (AG writes here)
