@@ -423,11 +423,16 @@ Check: `https://hub.example.com` shows the Hub login page with a valid padlock, 
 
 ---
 
-## 12. Queue worker (Supervisor)
+## 12. Background programs (Supervisor, one file per app)
+
+Each app gets **one** Supervisor file, `/etc/supervisor/conf.d/<app>.conf`, with a `[group:<app>]` holding its queue worker and its Nightwatch agent.
 
 ```bash
-$ sudo tee /etc/supervisor/conf.d/hub-worker.conf >/dev/null <<'EOF'
-[program:hub-worker]
+$ sudo tee /etc/supervisor/conf.d/hub.conf >/dev/null <<'EOF'
+[group:hub]
+programs=worker,nightwatch
+
+[program:worker]
 command=php /var/www/hub/current/artisan queue:work --sleep=3 --tries=3 --max-time=3600
 user=emvi
 numprocs=1
@@ -440,11 +445,23 @@ redirect_stderr=true
 stdout_logfile=/var/www/hub/shared/storage/logs/worker.log
 stdout_logfile_maxbytes=10MB
 stdout_logfile_backups=5
+
+[program:nightwatch]
+command=php /var/www/hub/current/artisan nightwatch:agent
+user=emvi
+autostart=true
+autorestart=true
+redirect_stderr=true
+stdout_logfile=/var/www/hub/shared/storage/logs/nightwatch.log
+stdout_logfile_maxbytes=10MB
+stdout_logfile_backups=3
 EOF
 $ sudo supervisorctl reread && sudo supervisorctl update && sudo supervisorctl status
 ```
 
-`hub-worker` must show `RUNNING`. The deploy script's `queue:restart` makes it pick up new code after each deploy.
+`hub:worker` and `hub:nightwatch` must both show `RUNNING`. The deploy script's `queue:restart` makes the worker pick up new code. Use `sudo supervisorctl restart hub:*` after changing `.env` (and `php artisan config:cache` first).
+
+Nightwatch needs `NIGHTWATCH_TOKEN` (and `NIGHTWATCH_REQUEST_SAMPLE_RATE=0.1` to stay within the free plan) in the shared `.env`.
 
 ---
 
@@ -540,25 +557,3 @@ This doesn't undo database migrations. If a deploy included a migration, check b
 ## 17. Finish
 
 Continue with [`launch-checklist.md`](launch-checklist.md): **section 5** (Resend: domain verification, sending-only API key, and the webhook to `https://hub.example.com/webhooks/resend` with `RESEND_WEBHOOK_SECRET`) and **section 6** (smoke test).
-
----
-
-## Error tracking (Nightwatch)
-
-`laravel/nightwatch` is installed in the app. After the first deploy, the Nightwatch **agent** must run alongside the worker:
-
-```bash
-$ sudo tee /etc/supervisor/conf.d/hub-nightwatch.conf >/dev/null <<'EOF'
-[program:hub-nightwatch]
-command=php /var/www/hub/current/artisan nightwatch:agent
-user=emvi
-autostart=true
-autorestart=true
-redirect_stderr=true
-stdout_logfile=/var/www/hub/shared/storage/logs/nightwatch.log
-stdout_logfile_maxbytes=10MB
-EOF
-$ sudo supervisorctl reread && sudo supervisorctl update
-```
-
-Then set `NIGHTWATCH_TOKEN` in the shared `.env`, run `php artisan config:cache` in `current`, and set up alerts in the Nightwatch dashboard.
