@@ -1042,7 +1042,7 @@ This replaces the Phase 13 `mailto:` "Send feedback" link. Keep the `mailto:` on
 ------------------------------------------------------------------------
 
 ### Phase 15 — Send email through Resend instead of Postmark
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** the owner uses **Resend** for email, not Postmark. Today Hub is wired to Postmark in three places: the mailer, the bounce/spam webhook (`PostmarkWebhookController`, Basic Auth, matched by `Metadata.email_log_id`), and the docs. Laravel's Resend transport does **not** pass `metadata` to Resend, so the current matching can't be reused. Also found: `config/services.php` reads `POSTMARK_API_KEY` but `.env.production.example` says `POSTMARK_TOKEN`, so Postmark would never have authenticated. This phase replaces it anyway. Hosting is a DigitalOcean droplet, which blocks SMTP, so use Resend's **HTTPS API** transport, never SMTP.
 
@@ -1357,4 +1357,6 @@ After these, set Phase 13 to READY FOR REVIEW and stop.
 **Pre-launch item — DONE in `f66444c` (Nightwatch installed)**
 
 - **Error tracking isn't installed.** `.env.production.example` and the launch checklist mention `NIGHTWATCH_TOKEN`, but `laravel/nightwatch` isn't in `composer.json`, so production errors only reach log files. Once the owner approves: `composer require laravel/nightwatch`, keep `NIGHTWATCH_TOKEN` in `.env.production.example`, and make sure tests run without a token. The Supervisor entry for `nightwatch:agent` is already in `documentation/droplet-setup.md`.
+
+| 15 | 2026-12-03 | APPROVED | Commit `03e100d`. Sends through Resend's API (`resend/resend-php` added, Postmark mailer removed). `StoreResendMessageId` listens to `MessageSent` and saves `X-Resend-Email-ID` into `email_logs.provider_message_id` (auto-discovered; `event:list` confirms). `ResendWebhookController` verifies the Svix signature on the raw body (several `v1,` signatures accepted, `hash_equals`, 5-minute window), returns 404 without a secret and 401 for a bad or stale signature, maps a permanent `email.bounced` to bounced and `email.complained` to complained, and keeps every earlier safety rule (row locks, no-op on repeat, late bounce for an old address ignored). Docs and env template updated. 133 tests, Larastan, Pint green. Reviewer fixed the last "Postmark" mention in `PRODUCT.md`. Owner to do: in Resend, verify the domain, create a sending-only API key, and add the webhook for `email.bounced` and `email.complained` once the site is live. |
 
