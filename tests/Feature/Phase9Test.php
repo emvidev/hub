@@ -57,8 +57,8 @@ it('falls back reply-to to owner email and requires contact_email when client re
 });
 
 it('ignores late bounce for an old email address and uses app locale on email html tag', function () {
-    config()->set('services.postmark.webhook_username', 'pm-user');
-    config()->set('services.postmark.webhook_password', 'pm-secret');
+    $rawSecret = 'test-resend-secret-key-bytes-1234';
+    config()->set('services.resend.webhook_secret', 'whsec_'.base64_encode($rawSecret));
 
     $workspace = Workspace::factory()->create(['timezone' => 'UTC']);
     $client = Client::withoutGlobalScope('workspace')->create([
@@ -72,17 +72,39 @@ it('ignores late bounce for an old email address and uses app locale on email ht
         'client_id' => $client->id,
         'recipient_email' => 'old@client.test',
         'dedupe_key' => 'late-bounce-test',
+        'provider_message_id' => 're_late_bounce_1',
         'status' => 'sent',
     ]);
 
-    $this->withBasicAuth('pm-user', 'pm-secret')
-        ->postJson(route('webhooks.postmark'), [
-            'RecordType' => 'Bounce',
-            'Type' => 'HardBounce',
-            'Metadata' => ['email_log_id' => $log->id],
-            'Description' => 'Old address bounced',
-        ])
-        ->assertOk();
+    $body = json_encode([
+        'type' => 'email.bounced',
+        'data' => [
+            'email_id' => 're_late_bounce_1',
+            'to' => ['old@client.test'],
+            'bounce' => [
+                'type' => 'Permanent',
+                'message' => 'Old address bounced',
+            ],
+        ],
+    ], JSON_THROW_ON_ERROR);
+    $svixId = 'msg_late_bounce_1';
+    $timestamp = (string) time();
+    $sig = base64_encode(hash_hmac('sha256', "{$svixId}.{$timestamp}.{$body}", $rawSecret, true));
+
+    $this->call(
+        'POST',
+        route('webhooks.resend'),
+        [],
+        [],
+        [],
+        [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_SVIX_ID' => $svixId,
+            'HTTP_SVIX_TIMESTAMP' => $timestamp,
+            'HTTP_SVIX_SIGNATURE' => "v1,{$sig}",
+        ],
+        $body,
+    )->assertOk();
 
     expect($log->fresh()->status)->toBe('bounced');
     expect($client->fresh()->email_bounced_at)->toBeNull();

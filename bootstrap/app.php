@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'workspace' => EnsureHasWorkspace::class,
         ]);
         $middleware->validateCsrfTokens(except: [
-            'webhooks/postmark',
+            'webhooks/resend',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

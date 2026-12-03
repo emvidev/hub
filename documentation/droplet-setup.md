@@ -241,9 +241,8 @@ LOG_CHANNEL=daily
 LOG_DAILY_DAYS=14
 
 MAIL_FROM_ADDRESS="hello@hub.example.com"
-POSTMARK_TOKEN=                # from Postmark (launch checklist, section 5)
-POSTMARK_WEBHOOK_USERNAME=     # openssl rand -hex 12
-POSTMARK_WEBHOOK_PASSWORD=     # openssl rand -hex 24
+RESEND_API_KEY=                # from Resend (sending access only; launch checklist, section 5)
+RESEND_WEBHOOK_SECRET=         # whsec_... from Resend webhook (launch checklist, section 5)
 
 SUPPORT_EMAIL=support@hub.example.com
 HUB_ADMIN_EMAIL=you@example.com
@@ -335,7 +334,7 @@ With Cloudflare proxied, the simplest secure setup is a **Cloudflare Origin Cert
 2. **SSL/TLS → Overview:** set mode to **Full (strict)**.
 3. **SSL/TLS → Edge Certificates:** turn on **Always Use HTTPS** and **Automatic HTTPS Rewrites**. Minimum TLS version: **1.2**.
 4. **SSL/TLS → Origin Server → Create Certificate:** RSA, hostnames `example.com` and `*.example.com` (one certificate covers every app on a subdomain), 15 years. Copy the **certificate** and the **private key** (the key is shown only once).
-5. **Security → WAF → Custom rules:** add a rule *"Skip for Postmark webhook"*: when `URI Path equals /webhooks/postmark`, action **Skip** (all remaining custom rules, Bot Fight Mode / Super Bot Fight Mode, and managed rules). Otherwise Cloudflare may block Postmark's bounce reports. The endpoint is still protected by its username and password.
+5. **Security → WAF → Custom rules:** add a rule *"Skip for Resend webhook"*: when `URI Path equals /webhooks/resend`, action **Skip** (all remaining custom rules, Bot Fight Mode / Super Bot Fight Mode, and managed rules). Otherwise Cloudflare may block Resend's bounce reports. The endpoint is still protected by Svix signature verification.
 6. **Caching:** leave the defaults (Cloudflare doesn't cache HTML). Don't add "Cache Everything" rules: Hub pages are per user.
 
 **On the droplet**, save the certificate and key (once; every app's nginx site reuses them):
@@ -580,7 +579,7 @@ This doesn't undo database migrations. If a deploy included a migration, check b
 
 ## 17. Finish
 
-Continue with [`launch-checklist.md`](launch-checklist.md): **section 5** (Postmark: domain verification and the webhook to `https://hub.example.com/webhooks/postmark` with the username/password from step 8) and **section 6** (smoke test).
+Continue with [`launch-checklist.md`](launch-checklist.md): **section 5** (Resend: domain verification, sending-only API key, and the webhook to `https://hub.example.com/webhooks/resend` with `RESEND_WEBHOOK_SECRET`) and **section 6** (smoke test).
 
 ---
 

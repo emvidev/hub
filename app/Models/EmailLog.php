@@ -22,6 +22,7 @@ class EmailLog extends Model
         'user_id',
         'recipient_email',
         'dedupe_key',
+        'provider_message_id',
         'status',
         'failure_reason',
         'sent_at',

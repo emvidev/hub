@@ -39,10 +39,11 @@ Ordered checklist for deploying and verifying Hub on a **DigitalOcean Droplet** 
 - [ ] Set the server timezone to `UTC` (the app handles workspace timezones) and add the scheduler cron for the deploy user:
   `* * * * * cd /var/www/hub/current && php artisan schedule:run >> /dev/null 2>&1`
 
-## 5. Email (Postmark) & Monitoring
-- [ ] DigitalOcean blocks outgoing SMTP ports on many droplets, so use Postmark's **API** transport (`MAIL_MAILER=postmark` with `POSTMARK_TOKEN`), not SMTP.
-- [ ] Verify your sending domain in Postmark (SPF, DKIM, and custom Return-Path).
-- [ ] Configure Postmark Bounce & Spam Complaint webhooks to `POST https://your-domain/webhooks/postmark` with HTTP Basic Auth matching `POSTMARK_WEBHOOK_USERNAME` and `POSTMARK_WEBHOOK_PASSWORD`.
+## 5. Email (Resend) & Monitoring
+- [ ] DigitalOcean blocks outgoing SMTP ports on many droplets, so use Resend's **HTTPS API** transport (`MAIL_MAILER=resend` with `RESEND_API_KEY`), not SMTP.
+- [ ] Verify your sending domain in Resend (SPF, DKIM, and optionally DMARC).
+- [ ] Create a Resend API key with **sending access** only and set `RESEND_API_KEY`.
+- [ ] Add a Resend webhook to `https://your-domain/webhooks/resend` for `email.bounced` and `email.complained`, and copy its signing secret (`whsec_...`) into `RESEND_WEBHOOK_SECRET`.
 - [ ] Set `SUPPORT_EMAIL` (shown on `/about` and at free-plan limits) and `HUB_ADMIN_EMAIL` (admin feedback notifications and weekly Monday 08:00 `hub:stats` summary).
 - [ ] Configure Nightwatch (`NIGHTWATCH_TOKEN`), daily log rotation (`LOG_CHANNEL=daily`, keep 14 days), and DigitalOcean monitoring alerts for CPU, memory, and disk above 80%.
 - [ ] Replace the placeholder copy in `resources/legal/terms.md`, `resources/legal/privacy.md`, and `resources/content/about.md`, and update their `Last updated:` lines.

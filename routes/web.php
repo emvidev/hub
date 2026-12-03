@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\PostmarkWebhookController;
+use App\Http\Controllers\ResendWebhookController;
 use App\Models\Feedback;
 use App\Models\FeedbackAttachment;
 use App\Services\CurrentWorkspace;
@@ -68,6 +68,6 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 Route::view('about', 'pages.about')->name('about');
 Route::view('terms', 'pages.legal.terms')->name('terms');
 Route::view('privacy', 'pages.legal.privacy')->name('privacy');
-Route::post('webhooks/postmark', PostmarkWebhookController::class)->name('webhooks.postmark');
+Route::post('webhooks/resend', ResendWebhookController::class)->name('webhooks.resend');
 
 require __DIR__.'/settings.php';

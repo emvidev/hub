@@ -52,6 +52,6 @@ npm run build                 # Production Vite asset build
 
 ## Deploy
 
-Hub is configured for a single **DigitalOcean Droplet** (Ubuntu LTS, nginx, PHP 8.5-FPM, Supervisor queue worker, minute-level scheduler cron, and Postmark API mail).
+Hub is configured for a single **DigitalOcean Droplet** (Ubuntu LTS, nginx, PHP 8.5-FPM, Supervisor queue worker, minute-level scheduler cron, and Resend HTTPS API mail).
 
 Start from [.env.production.example](.env.production.example) and follow [documentation/launch-checklist.md](documentation/launch-checklist.md) step by step.
