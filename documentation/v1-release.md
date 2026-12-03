@@ -753,7 +753,7 @@ Layout, top to bottom: greeting → opening line → summary box (unchanged) →
 
 Build these as small Blade partials under `resources/views/components/mail/` (`button`, `card`, `status-pill`, `detail-row`, `section-table`) so all emails share one look.
 
-- **Accent color per workspace (optional, new field):** `workspaces.brand_color` (hex `#RRGGBB`, nullable), with a color input in Settings → Workspace next to the logo. If it isn't set, use Hub indigo `#4f46e5`. Used for the top bar, buttons and links in **client** emails only. Owner emails always use Hub indigo. Validate the hex. Pick the button text color (white or near-black) from the color's luminance so the button stays readable.
+- **Accent color per workspace (optional, new field):** `workspaces.brand_color` (hex `#RRGGBB`, nullable), with a color input in Settings → Workspace next to the logo. If it isn't set, use the Hub ink accent `#18181b` (owner decision in 12a). Used for the top bar, buttons and links in **client** emails only. Owner emails always use the ink accent. Validate the hex. Pick the button text color (white or near-black) from the color's luminance so the button stays readable.
 - **Frame:** a 4px accent bar across the top of the card; the logo (or name) on white with more space around it (24px). Outer background `#f4f4f5`, card radius 12px, body padding 32px (20px on small screens via a media query).
 - **Type scale:** body 15px/24px `#18181b`; secondary 13px `#71717a`; labels 11px uppercase with letter spacing; the amount 32px bold with `font-variant-numeric: tabular-nums`. System font stack only.
 - **Client summary card:** replace the grey box with a white card with a 1px border and a 4px left stripe in the **status color**: indigo for upcoming, amber `#d97706` for due today, red `#dc2626` for overdue.
@@ -764,10 +764,10 @@ Build these as small Blade partials under `resources/views/components/mail/` (`b
 - **How to pay:** a light tinted panel (accent color at about 6% opacity, or `#f8fafc`) with the instructions in 14px, and a monospace font for lines that look like an IBAN or account number, so they're easy to copy.
 - **Footer:** centered, 12px, muted, with more space above it and no border box.
 - **Owner daily summary:**
-  - **KPI cards:** two cards ("Overdue", "Due today"), each with a 3px top border (red / indigo), a label, the amount at 24px and the count under it ("3 payments"). They stack on screens under 480px.
+  - **KPI cards:** two cards ("Overdue", "Due today"), each with a 3px top border (red / amber), a label, the amount at 24px and the count under it ("3 payments"). They stack on screens under 480px.
   - **Sections:** replace bullet lists with `section-table` rows: title (bold) with the client's display name underneath in muted text on the left, the amount right-aligned in tabular numbers on the right, and a small status pill under the amount ("4 days overdue", "Due Fri, Dec 5", "No invoice no. yet" in amber). Thin dividers between rows, a section heading with a count chip, e.g. `Overdue · 3`.
   - **No overdue and nothing due today:** the KPI area shows one friendly line instead of two zero cards: *"Nothing overdue or due today."*
-  - **"Open dashboard":** the same button component, in Hub indigo.
+  - **"Open dashboard":** the same button component, in the ink accent.
 - **Preheader:** pad it with `&zwnj;&nbsp;` filler so the body text doesn't leak into the inbox preview.
 - **Dark mode:** a `<style>` block with `@media (prefers-color-scheme: dark)` (Apple Mail, iOS) plus `[data-ogsc]` selectors (Outlook) that switch the background, card and text colors. Status colors stay readable on dark backgrounds. Gmail will partially invert colors itself; check that nothing becomes unreadable.
 - **Export-ready email:** uses the same frame, card and button, nothing else.
@@ -780,7 +780,7 @@ Build these as small Blade partials under `resources/views/components/mail/` (`b
 - [ ] Digest: preheader shows the numbers; the "needs an invoice" flags and heading count; no separate "Invoice these soon" section; failed rows show no raw error; footer has the settings link.
 - [ ] Export email subject, body and button text match.
 - [ ] Manual: send yourself each Reminders test email (all four stages) and a digest; read them on a phone. List what you checked in AG notes.
-- [ ] `brand_color`: validated hex, used in client emails only, readable button text on both a light (`#fde047`) and a dark (`#111827`) color; owner emails stay indigo.
+- [ ] `brand_color`: validated hex, used in client emails only, readable button text on both a light (`#fde047`) and a dark (`#111827`) color; owner emails use the ink accent; with no `brand_color`, client emails use the ink accent too.
 - [ ] Status pill text matches the stage (`DUE IN 3 DAYS`, `DUE TODAY`, `{n} DAYS OVERDUE`); the invoice row appears only when set.
 - [ ] Digest shows the "Nothing overdue or due today." line when both totals are zero.
 - [ ] Manual design check, listed in AG notes: Gmail web, Gmail iOS/Android, Apple Mail (light + dark), Outlook web; 360px wide; a long business name, a long purchase title, and a 3-line payment instruction. Attach or describe screenshots of the client reminder (overdue) and the digest.
@@ -791,7 +791,7 @@ Build these as small Blade partials under `resources/views/components/mail/` (`b
 
 
 ### Phase 12 — Mobile-first redesign of the whole app
-**Status:** 12a CODE APPROVED — waiting for the owner's visual sign-off
+**Status:** 12a APPROVED (owner chose a near-black accent); 12b NOT STARTED
 
 **Order (read first):** do **12a**, set Status to `12a READY FOR REVIEW` and stop, so the owner can approve the visual direction. Then do **Phase 11** (emails) using the same tokens, then **12b**. Phase 11's email design section must follow the colors and status system decided in 12a.
 
@@ -1014,5 +1014,10 @@ The manual screen check (purchase, client and catalog detail, and settings at 36
 3. **iPhone safe areas don't apply yet.** `env(safe-area-inset-*)` is 0 unless the viewport opts in. Add `viewport-fit=cover` to the viewport meta in `partials/head`, and give the mobile top bar `pt-[env(safe-area-inset-top)]` (the bottom bar already has the bottom inset). Check that nothing slides under the notch or the home indicator.
 4. **Housekeeping:** add `.playwright-mcp/` to `.gitignore`. For 12b, **save** the screenshots you take (e.g. `storage/app/screenshots/`, git-ignored) and list their paths in AG notes so the owner can open them.
 
-**Owner decision pending (12a look):** the accent is still Tailwind's stock indigo `#4f46e5`, the same as before the redesign. The owner decides whether to keep it or ask for a more distinctive accent before 12b starts.
+**Owner decision (12a look): APPROVED, with a near-black accent.** Apply this before Phase 11 and 12b:
+- **Accent** = near-black ink: `#18181b` in light mode (hover `#27272a`, text on it `#ffffff`), and in dark mode **inverted**: `#f8f8f6` (hover `#e4e4df`, text on it `#0d0e12`). It's used for primary buttons, the "+" button, the active tab and nav item, focus rings, links and selected chips.
+- **Indigo is kept only for the "Upcoming" status** (pill and card stripe). Status colors are otherwise unchanged: amber due today, red overdue, green received, neutral for paused/ended.
+- Links in body text: ink with an underline (not colored), so color always means status.
+- Update `DESIGN.md` (accent, rationale: "color is reserved for status") and the `@theme` / `.dark` tokens. Check AA contrast for both themes, including focus rings on dark surfaces.
+- **Emails (Phase 11):** owner emails use the ink accent; client emails use the workspace `brand_color` if set, otherwise the ink accent (not indigo). Pick the button text color from the luminance rule as already specified.
 
