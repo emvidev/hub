@@ -1041,6 +1041,55 @@ This replaces the Phase 13 `mailto:` "Send feedback" link. Keep the `mailto:` on
 
 ------------------------------------------------------------------------
 
+### Phase 15 — Send email through Resend instead of Postmark
+**Status:** NOT STARTED
+
+**Why:** the owner uses **Resend** for email, not Postmark. Today Hub is wired to Postmark in three places: the mailer, the bounce/spam webhook (`PostmarkWebhookController`, Basic Auth, matched by `Metadata.email_log_id`), and the docs. Laravel's Resend transport does **not** pass `metadata` to Resend, so the current matching can't be reused. Also found: `config/services.php` reads `POSTMARK_API_KEY` but `.env.production.example` says `POSTMARK_TOKEN`, so Postmark would never have authenticated. This phase replaces it anyway. Hosting is a DigitalOcean droplet, which blocks SMTP, so use Resend's **HTTPS API** transport, never SMTP.
+
+**Owner approval:** the owner approves adding **`resend/resend-php`** (required by Laravel's `resend` mailer) and removing **`symfony/postmark-mailer`**. No other new packages. Verify the Svix signature yourself (below), don't add `svix/svix`.
+
+Use `search-docs` for Laravel's Resend mailer, and check Resend's current webhook docs for the exact event and field names before coding. The names below are what the reviewer expects; if Resend's docs differ, follow the docs and note it in section 10.
+
+#### A. Sending
+- [ ] `MAIL_MAILER=resend`, `RESEND_API_KEY` in `config/services.php` (`'resend' => ['key' => env('RESEND_API_KEY'), 'webhook_secret' => env('RESEND_WEBHOOK_SECRET')]`). Remove the Postmark mailer, the `roundrobin` entry that names `postmark`, and the `postmark` block in `config/services.php`.
+- [ ] Every email still goes out with the same From, Reply-To and plain-text part as today.
+- [ ] **Matching bounces to email logs:** add `email_logs.provider_message_id` (nullable string, indexed). Listen to `Illuminate\Mail\Events\MessageSent` and, for messages that carry an `email_log_id` (keep the existing envelope metadata as the source), store the `X-Resend-Email-ID` header that Laravel's Resend transport adds after sending. Do it in a listener, not in each Mailable.
+- [ ] Emails without an `EmailLog` (verify, reset, digest, admin mails) need no tracking.
+
+#### B. Webhook: `POST /webhooks/resend`
+- [ ] Replace `webhooks/postmark` with `webhooks/resend` (CSRF-exempt), with a `ResendWebhookController`. Delete the Postmark controller and route.
+- [ ] **Verify the Svix signature** on the raw body before anything else: headers `svix-id`, `svix-timestamp`, `svix-signature`; secret `RESEND_WEBHOOK_SECRET` (`whsec_…`, base64 after the prefix); expected = base64(HMAC-SHA256(secret, "{svix-id}.{svix-timestamp}.{raw body}")); the header may hold several space-separated `v1,<sig>` values, so accept if any matches, using `hash_equals`; reject timestamps more than 5 minutes off. Missing secret → 404 (as today); bad signature → 401.
+- [ ] Events:
+  - `email.bounced` with a **permanent** bounce → `bounced`; temporary or transient bounces are ignored.
+  - `email.complained` → `complained`.
+  - Everything else → 200, no change.
+- [ ] Find the log by `data.email_id` = `provider_message_id` (workspace scope bypassed, as today). **Keep every existing safety rule:** lock rows, no-op if the status is already set, flag the client only if the bounced address still equals the client's current email (case-insensitive), `client.email_bounced` activity, reason trimmed to 500 characters.
+- [ ] Duplicate deliveries (same `svix-id`) are harmless: the status no-op already covers it.
+
+#### C. Docs and env
+- [ ] `.env.production.example`: replace the Postmark lines with `MAIL_MAILER=resend`, `RESEND_API_KEY=`, `RESEND_WEBHOOK_SECRET=`, each with a one-line comment.
+- [ ] `documentation/launch-checklist.md` section 5, `documentation/droplet-setup.md` (step 8 env lines, step 11 Cloudflare WAF skip rule path → `/webhooks/resend`, step 17) and `README.md`: Resend instead of Postmark. In Resend:
+  - verify the sending domain (SPF, DKIM, and optionally DMARC);
+  - create an API key with **sending access** only;
+  - add a webhook to `https://<domain>/webhooks/resend` for `email.bounced` and `email.complained`, and copy its signing secret into `RESEND_WEBHOOK_SECRET`.
+- [ ] Grep the whole repo for `postmark`/`Postmark`; nothing left except the reviewer log.
+
+#### D. Tests
+- [ ] Rewrite `PostmarkWebhookTest` as `ResendWebhookTest`, keeping every existing case:
+  - a hard bounce flags the client;
+  - a late bounce for an old address doesn't flag the corrected address;
+  - a complaint is recorded;
+  - unknown events and unknown email ids are ignored;
+  - a repeat delivery causes no change.
+- [ ] Add:
+  - a valid signature is accepted;
+  - a wrong signature returns 401;
+  - an old timestamp returns 401;
+  - a missing secret returns 404;
+  - a temporary bounce is ignored.
+- [ ] The `MessageSent` listener stores `provider_message_id` for a reminder email; use a fake sent message carrying the `X-Resend-Email-ID` header.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
@@ -1305,7 +1354,7 @@ After these, set Phase 13 to READY FOR REVIEW and stop.
 - **The test run still reports 1 warning.** Run `php artisan test -v` (or `--display-warnings`), find the source and fix it.
 - **The reset-link test sets `forceRootUrl` itself** instead of going through `AppServiceProvider`, so it would still pass if the provider stopped forcing the URL. Extract the production URL setup into a small method (e.g. `configureUrls(bool $production)`), call it from `configureDefaults()`, and have the test call that method.
 
-**Pre-launch item (owner approval needed for the new dependency)**
+**Pre-launch item — DONE in `f66444c` (Nightwatch installed)**
 
 - **Error tracking isn't installed.** `.env.production.example` and the launch checklist mention `NIGHTWATCH_TOKEN`, but `laravel/nightwatch` isn't in `composer.json`, so production errors only reach log files. Once the owner approves: `composer require laravel/nightwatch`, keep `NIGHTWATCH_TOKEN` in `.env.production.example`, and make sure tests run without a token. The Supervisor entry for `nightwatch:agent` is already in `documentation/droplet-setup.md`.
 
