@@ -1141,6 +1141,25 @@ The manual screen check (purchase, client and catalog detail, and settings at 36
    - Add both settings to `.env.production.example` with S3-compatible examples (`AWS_*` / bucket, public visibility for logos, private for exports). Add a checklist item: *"If your host has more than one server or resets files on deploy (e.g. Laravel Cloud), set both disks to object storage."*
    - Tests: with `Storage::fake('s3')` and both disks set to `s3`, an export written by the job downloads through the signed route, and the logo URL comes from the disk.
 
+2. **A better "invoice number" experience (owner request; launch keeps invoice numbers only, no file attachments).** Today the number can only be set inline on the purchase page, in a small 7-rem input. Make it one shared flow, used everywhere a payment row appears.
+   - **One component:** extract the editor from `purchases/⚡show` into a single Livewire component (e.g. `charges.invoice-number-editor`). It opens as a **bottom sheet on mobile** and a **small popover anchored to the row on desktop**. The save logic stays the same: authorize through the purchase, trim, max 50, refused on void charges, `charge.invoice_number_set` activity.
+   - **Where it appears:** the payment rows on the purchase page, the client page, the catalog item page's purchase list (where payments are shown), and the dashboard's **Needs action** and **Coming up** rows. On the dashboard it's a secondary action next to Mark received (an icon button with the label "Invoice no." on desktop, and in the row's "⋯" on mobile).
+   - **What the sheet shows:** a one-line summary of the payment (title · client display name · amount · due date) so the owner knows which payment they're numbering; the field labelled **Invoice number**, autofocused, `autocomplete="off"`, `autocapitalize="characters"`, `spellcheck="false"`, placeholder from the suggestion below; **Save** (Enter) and **Cancel** (Esc); and **Remove number** when one is already set.
+   - **Suggest the next number:** when the field is empty, offer a one-tap chip **Use {next}**. `{next}` is the workspace's most recently entered invoice number with its last run of digits incremented, keeping zero padding (`2026-041` → `2026-042`, `INV-0099` → `INV-0100`). No chip if the workspace has no numbers yet or the last one has no digits. Put the logic in a small service with unit tests.
+   - **Duplicate warning (doesn't block):** if another non-void payment in the same workspace already has the number, show an amber note under the field: *"Already used for {title} ({due date}). Save anyway?"* The Save button keeps working.
+   - **After saving:** close the sheet, show a toast *"Invoice no. saved"* with **Undo** (8 seconds, restores the previous value and logs it), and update the row in place. The row shows a muted pill **Invoice #2026-041** that opens the editor when tapped.
+   - **Prompt where it matters:** when invoice reminders are on, rows **due within 7 days with no number** show an amber **Add invoice no.** button instead of the neutral one. All other rows keep the neutral link.
+   - **From the daily email straight to the field:** "No invoice no. yet" rows in the digest link to `/purchases/{purchase}?invoice={charge}`. That opens the purchase page with the editor already open for that payment. Ignore the parameter if the charge doesn't belong to the purchase or is void.
+   - **On creation:** the create-purchase form gets an optional **Invoice number** field for **one-time** purchases only (it applies to that purchase's single payment), with the same suggestion chip.
+   - **Tests:**
+     - the editor saves, trims, removes, and is refused on void charges and on another workspace's charge;
+     - the next-number suggestion (padding, rollover `099` → `100`, no digits, no history);
+     - the duplicate warning shows but doesn't block;
+     - Undo restores the old value;
+     - `?invoice=` opens the editor only for a valid charge;
+     - the dashboard and client page rows show the action;
+     - the create form saves the number on a one-time purchase.
+
 **Phase 13 — nits**
 
 - **Restart queue workers on every deploy.** Add `php artisan queue:restart` to the checklist's deploy steps (after the cache commands); otherwise workers keep running the old code.
