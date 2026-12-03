@@ -7,6 +7,10 @@ return [
     'logo_disk' => env('HUB_LOGO_DISK', 'public'),
     'feedback_disk' => env('HUB_FEEDBACK_DISK', 'local'),
     'app_version' => env('HUB_APP_VERSION'),
+    'trusted_proxies' => array_values(array_filter(
+        array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', ''))),
+        static fn (string $ip): bool => $ip !== '',
+    )),
     'feedback' => [
         'feature_consent' => [
             'version' => '2026-12-feature-v1',

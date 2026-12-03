@@ -1,37 +1,51 @@
 # Hub Launch Checklist
 
-Ordered checklist for deploying and verifying Hub in production.
+Ordered checklist for deploying and verifying Hub on a **DigitalOcean Droplet** (single server, persistent disk). Local disks are fine here, so keep `HUB_EXPORT_DISK=local`, `HUB_LOGO_DISK=public`, and `HUB_FEEDBACK_DISK=local`.
 
-## 1. Environment & Infrastructure
+## 1. Provisioning & Security (DigitalOcean Droplet)
+- [ ] Provision Ubuntu LTS with nginx, PHP 8.5-FPM (`intl`, `zip`, `pdo_mysql` or `pdo_pgsql`, `mbstring`, `gd` or `imagick`, `bcmath`), Composer, and Node (for the build step only). *(Optional shortcut: Laravel Forge or Ploi handles provisioning and deploys automatically.)*
+- [ ] Create a non-root deploy user.
+- [ ] Configure SSH keys only, with password login and root SSH login disabled.
+- [ ] Enable UFW (or a DigitalOcean Cloud Firewall) allowing only ports `22`, `80`, and `443`.
+- [ ] Enable `unattended-upgrades` for automatic security patches.
+- [ ] Configure nginx to serve only `public/`, with `.env` and `storage/` (outside `storage/app/public`) unreachable.
+- [ ] Configure HTTPS via Let's Encrypt (`certbot`) with auto-renewal and HTTP → HTTPS redirects.
+
+## 2. Environment & Database
 - [ ] Copy `.env.production.example` to `.env` on the server and set all secrets.
 - [ ] Run `php artisan key:generate --force` if `APP_KEY` is empty.
 - [ ] Verify `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, and `SESSION_SECURE_COOKIE=true`.
-- [ ] Confirm your reverse proxy / load balancer is the **only** public entry point to PHP (trusted proxies in `bootstrap/app.php` use `'*'` assuming traffic arrives only through your load balancer).
-- [ ] Provision a managed MySQL or PostgreSQL database and configure automated daily backups.
-- [ ] Run at least **one backup restore test** into a staging database to verify backups are valid.
+- [ ] Set `TRUSTED_PROXIES`: leave empty on a droplet where nginx faces the internet directly; if behind Cloudflare or a DigitalOcean Load Balancer, list only their IP ranges / private LB IP.
+- [ ] Keep `HUB_EXPORT_DISK=local`, `HUB_LOGO_DISK=public`, and `HUB_FEEDBACK_DISK=local` (if you ever move to multi-server or ephemeral containers, switch to S3-compatible object storage).
+- [ ] Provision **DigitalOcean Managed MySQL or Postgres** (automatic daily backups and point-in-time restore). If running MySQL/Postgres on the droplet instead, bind it to `127.0.0.1` and run a nightly `mysqldump` / `pg_dump` copied **off the droplet** (e.g. to DigitalOcean Spaces).
 
-## 2. Application Setup
-- [ ] Run `composer install --no-dev --optimize-autoloader`.
-- [ ] Run `npm ci && npm run build`.
-- [ ] Run `php artisan migrate --force` (never run `db:seed` in production).
-- [ ] Run `php artisan storage:link` so uploaded workspace logos are served cleanly (when using local `public` disk).
-- [ ] If your host has more than one server or resets files on deploy (e.g. Laravel Cloud), set both `HUB_EXPORT_DISK=s3` and `HUB_LOGO_DISK=s3` to object storage.
-- [ ] Run `php artisan config:cache && php artisan route:cache && php artisan view:cache`.
-- [ ] Run `php artisan queue:restart` on every deploy so queue workers pick up the new code.
+## 3. Backups
+- [ ] Back up `storage/app/public/logos` (workspace logos).
+- [ ] Back up `storage/app/feedback` (feedback screenshots).
+- [ ] Store `.env` separately in a password manager (exports in `storage/app/exports` are temporary and do not need backing up).
+- [ ] Enable **DigitalOcean droplet backups** as a second layer and perform at least **one test restore** to verify backups are valid.
 
-## 3. Workers & Scheduler
-- [ ] Start a supervised queue worker: `php artisan queue:work --sleep=3 --tries=3 --max-time=3600`.
-- [ ] Configure the cron job to run the Laravel scheduler every minute:
-  `* * * * * cd /path/to/hub && php artisan schedule:run >> /dev/null 2>&1`
+## 4. Deploys, Workers & Scheduler
+- [ ] Run an ordered deploy script (ideally with zero-downtime `releases/` + `current` symlink via Forge/Ploi/Envoyer):
+  1. `git pull` / release checkout
+  2. `composer install --no-dev --optimize-autoloader`
+  3. `npm ci && npm run build`
+  4. `php artisan storage:link` (first deploy, when using local `public` disk)
+  5. `php artisan migrate --force` (never run `db:seed` in production)
+  6. `php artisan config:cache && php artisan route:cache && php artisan view:cache`
+  7. `php artisan queue:restart`
+  8. Reload PHP-FPM
+- [ ] Configure Supervisor to run `php artisan queue:work --sleep=3 --tries=3 --max-time=3600` as the deploy user with automatic restart.
+- [ ] Set the server timezone to `UTC` (the app handles workspace timezones) and add the scheduler cron for the deploy user:
+  `* * * * * cd /var/www/hub/current && php artisan schedule:run >> /dev/null 2>&1`
 
-## 4. Email & Webhooks (Postmark)
+## 5. Email (Postmark) & Monitoring
+- [ ] DigitalOcean blocks outgoing SMTP ports on many droplets, so use Postmark's **API** transport (`MAIL_MAILER=postmark` with `POSTMARK_TOKEN`), not SMTP.
 - [ ] Verify your sending domain in Postmark (SPF, DKIM, and custom Return-Path).
 - [ ] Configure Postmark Bounce & Spam Complaint webhooks to `POST https://your-domain/webhooks/postmark` with HTTP Basic Auth matching `POSTMARK_WEBHOOK_USERNAME` and `POSTMARK_WEBHOOK_PASSWORD`.
-- [ ] Set `SUPPORT_EMAIL` (enables "Send feedback" and free-plan upgrade contact links) and `HUB_ADMIN_EMAIL` (weekly `hub:stats` Monday 08:00 summary).
-
-## 5. Monitoring & Legal
-- [ ] Configure Nightwatch (`NIGHTWATCH_TOKEN`) and verify error alerts are delivered.
-- [ ] Replace the placeholder copy in `resources/legal/terms.md` and `resources/legal/privacy.md` with your final legal text and update the `Last updated:` line.
+- [ ] Set `SUPPORT_EMAIL` (shown on `/about` and at free-plan limits) and `HUB_ADMIN_EMAIL` (admin feedback notifications and weekly Monday 08:00 `hub:stats` summary).
+- [ ] Configure Nightwatch (`NIGHTWATCH_TOKEN`), daily log rotation (`LOG_CHANNEL=daily`, keep 14 days), and DigitalOcean monitoring alerts for CPU, memory, and disk above 80%.
+- [ ] Replace the placeholder copy in `resources/legal/terms.md`, `resources/legal/privacy.md`, and `resources/content/about.md`, and update their `Last updated:` lines.
 
 ## 6. Post-Deploy Smoke Test
 - [ ] Register a new account and confirm the **Verify email** message arrives with Hub branding.

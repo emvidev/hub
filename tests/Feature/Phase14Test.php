@@ -5,15 +5,21 @@ use App\Actions\ExportWorkspaceData;
 use App\Mail\AdminNewFeedbackMail;
 use App\Mail\AdminUsageReportMail;
 use App\Mail\FeedbackStatusUpdatedMail;
+use App\Models\Activity;
 use App\Models\Feedback;
 use App\Models\FeedbackAttachment;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use ZipArchive;
 
@@ -363,4 +369,99 @@ test('usage report includes feedback counts and export includes feedback.csv wit
     expect(Feedback::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->count())->toBe(0)
         ->and(FeedbackAttachment::query()->count())->toBe(0);
     Storage::disk('local')->assertMissing($filePath);
+});
+
+test('spoofed x-forwarded-for is ignored when no trusted proxies are configured and password reset uses APP_URL', function (): void {
+    Notification::fake();
+
+    // 1. Spoofed X-Forwarded-For does not change $request->ip()
+    Route::get('/_test-ip', fn (Request $request): string => (string) $request->ip());
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.10'])
+        ->withHeaders(['X-Forwarded-For' => '203.0.113.99'])
+        ->get('/_test-ip')
+        ->assertOk()
+        ->assertSee('198.51.100.10')
+        ->assertDontSee('203.0.113.99');
+
+    // 2. Password reset link uses APP_URL even with spoofed X-Forwarded-Host / Host
+    $user = User::factory()->create(['email' => 'victim@example.test']);
+    $appUrl = 'https://hub.example.com';
+    config()->set('app.url', $appUrl);
+    URL::forceRootUrl($appUrl);
+    URL::forceScheme('https');
+
+    try {
+        $this->withHeaders([
+            'X-Forwarded-Host' => 'evil.attacker.test',
+            'Host' => 'evil.attacker.test',
+        ])->post('/forgot-password', [
+            'email' => $user->email,
+        ]);
+
+        Notification::assertSentTo(
+            $user,
+            ResetPassword::class,
+            function (ResetPassword $notification) use ($user): bool {
+                $mail = $notification->toMail($user);
+                $rendered = $mail->render();
+
+                return str_contains($rendered, 'https://hub.example.com/reset-password/')
+                    && ! str_contains($rendered, 'evil.attacker.test');
+            },
+        );
+    } finally {
+        URL::forceRootUrl(null);
+        URL::forceScheme(null);
+    }
+});
+
+test('admin feedback prevents duplicate cycles and dashboard activity feed hides feedback events with human labels', function (): void {
+    config()->set('hub.admin_email', 'owner@hub.test');
+
+    [$user, $workspace] = createFeedbackWorkspaceOwner();
+    $admin = User::factory()->create([
+        'email' => 'owner@hub.test',
+        'email_verified_at' => now(),
+        'two_factor_confirmed_at' => now(),
+    ]);
+
+    $a = Feedback::factory()->feature()->create(['workspace_id' => $workspace->id, 'user_id' => $user->id, 'title' => 'Item A']);
+    $b = Feedback::factory()->feature()->create(['workspace_id' => $workspace->id, 'user_id' => $user->id, 'title' => 'Item B', 'status' => Feedback::STATUS_DUPLICATE, 'duplicate_of_id' => $a->id]);
+
+    // Refuses marking A as duplicate of B (cycle)
+    Livewire::actingAs($admin)
+        ->test('pages::admin.feedback')
+        ->call('startEditing', $a->id)
+        ->set('editStatus', Feedback::STATUS_DUPLICATE)
+        ->set('editDuplicateOfId', (string) $b->id)
+        ->call('save')
+        ->assertHasErrors(['editDuplicateOfId']);
+
+    expect($a->fresh()->duplicate_of_id)->toBeNull();
+
+    // Workspace activity feed excludes feedback.* and uses human labels
+    Activity::create([
+        'workspace_id' => $workspace->id,
+        'subject_type' => $a->getMorphClass(),
+        'subject_id' => (string) $a->id,
+        'actor_id' => $admin->id,
+        'event' => 'feedback.status_updated',
+        'created_at' => now(),
+    ]);
+    Activity::create([
+        'workspace_id' => $workspace->id,
+        'subject_type' => $workspace->getMorphClass(),
+        'subject_id' => $workspace->id,
+        'actor_id' => $user->id,
+        'event' => 'charge.invoice_number_set',
+        'created_at' => now(),
+    ]);
+
+    app(CurrentWorkspace::class)->set($workspace);
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Invoice number updated')
+        ->assertDontSee('Feedback status updated');
 });

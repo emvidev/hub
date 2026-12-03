@@ -13,14 +13,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // '*' assumes the app is only reachable through the host's load balancer / reverse proxy.
         $middleware->trustProxies(
-            at: '*',
+            at: [],
             headers: Request::HEADER_X_FORWARDED_FOR
-                | Request::HEADER_X_FORWARDED_HOST
                 | Request::HEADER_X_FORWARDED_PORT
-                | Request::HEADER_X_FORWARDED_PROTO
-                | Request::HEADER_X_FORWARDED_AWS_ELB,
+                | Request::HEADER_X_FORWARDED_PROTO,
         );
         $middleware->alias([
             'workspace' => EnsureHasWorkspace::class,

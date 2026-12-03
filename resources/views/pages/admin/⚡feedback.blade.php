@@ -114,6 +114,33 @@ new #[Title('Feedback Inbox')] class extends Component
 
         $this->validate($rules);
 
+        $resolvedDuplicateOfId = null;
+        if ($this->editStatus === Feedback::STATUS_DUPLICATE && $this->editDuplicateOfId !== '') {
+            $cursorId = (int) $this->editDuplicateOfId;
+            $visited = [$feedback->id => true];
+
+            while ($cursorId > 0) {
+                if (isset($visited[$cursorId])) {
+                    $this->addError('editDuplicateOfId', __('Cannot create a duplicate cycle.'));
+
+                    return;
+                }
+
+                $visited[$cursorId] = true;
+                $target = Feedback::withoutGlobalScope('workspace')->find($cursorId);
+                if ($target === null) {
+                    break;
+                }
+
+                if ($target->duplicate_of_id === null) {
+                    $resolvedDuplicateOfId = $target->id;
+                    break;
+                }
+
+                $cursorId = (int) $target->duplicate_of_id;
+            }
+        }
+
         $previousStatus = $feedback->status;
         $statusChanged = $previousStatus !== $this->editStatus;
         $note = trim($this->editAdminNote);
@@ -121,9 +148,7 @@ new #[Title('Feedback Inbox')] class extends Component
         $feedback->update([
             'status' => $this->editStatus,
             'admin_note' => $note !== '' ? $note : null,
-            'duplicate_of_id' => $this->editStatus === Feedback::STATUS_DUPLICATE && $this->editDuplicateOfId !== ''
-                ? (int) $this->editDuplicateOfId
-                : null,
+            'duplicate_of_id' => $resolvedDuplicateOfId,
             'status_changed_at' => $statusChanged ? now() : $feedback->status_changed_at,
         ]);
 

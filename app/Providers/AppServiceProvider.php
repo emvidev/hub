@@ -7,6 +7,7 @@ use App\Services\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -96,7 +97,16 @@ class AppServiceProvider extends ServiceProvider
         Date::use(CarbonImmutable::class);
 
         if (app()->isProduction()) {
+            $appUrl = config('app.url');
+            if (is_string($appUrl) && $appUrl !== '') {
+                URL::forceRootUrl($appUrl);
+            }
             URL::forceScheme('https');
+        }
+
+        $trustedProxies = config('hub.trusted_proxies', []);
+        if (is_array($trustedProxies) && $trustedProxies !== []) {
+            TrustProxies::at($trustedProxies);
         }
 
         DB::prohibitDestructiveCommands(

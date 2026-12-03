@@ -193,6 +193,7 @@ new #[Title('Dashboard')] class extends Component
     {
         return Activity::query()
             ->with(['actor', 'subject'])
+            ->where('event', 'not like', 'feedback.%')
             ->latest('created_at')
             ->limit(10)
             ->get();
@@ -527,7 +528,7 @@ new #[Title('Dashboard')] class extends Component
                             <li wire:key="recent-activity-{{ $activity->id }}" class="flex items-start justify-between gap-4 px-4 py-3 text-sm sm:px-5">
                                 <div class="min-w-0">
                                     <span class="font-medium text-ink">
-                                        {{ str_replace(['.', '_'], ' ', ucfirst($activity->event)) }}
+                                        {{ $activity->label() }}
                                     </span>
                                     @if ($activity->subject instanceof Purchase)
                                         <a href="{{ route('purchases.show', $activity->subject) }}" wire:navigate class="text-ink-muted hover:text-accent hover:underline">

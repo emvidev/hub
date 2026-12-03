@@ -12,6 +12,7 @@ use App\Models\Workspace;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -89,13 +90,19 @@ it('validates signed export URLs behind an HTTPS proxy', function () {
     $host = (string) parse_url($signedUrl, PHP_URL_HOST);
     $pathAndQuery = parse_url($signedUrl, PHP_URL_PATH).'?'.parse_url($signedUrl, PHP_URL_QUERY);
 
-    $this->actingAs($user)
-        ->withHeaders([
-            'X-Forwarded-Proto' => 'https',
-            'X-Forwarded-Host' => $host,
-        ])
-        ->get('http://127.0.0.1'.$pathAndQuery)
-        ->assertOk();
+    TrustProxies::at(['127.0.0.1']);
+
+    try {
+        $this->actingAs($user)
+            ->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->withHeaders([
+                'X-Forwarded-Proto' => 'https',
+            ])
+            ->get("http://{$host}{$pathAndQuery}")
+            ->assertOk();
+    } finally {
+        TrustProxies::at([]);
+    }
 });
 
 it('refuses to run DatabaseSeeder in production', function () {

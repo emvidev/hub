@@ -43,6 +43,30 @@ class Activity extends Model
         return $this->morphTo();
     }
 
+    public function label(): string
+    {
+        return match ($this->event) {
+            'charge.invoice_number_set' => __('Invoice number updated'),
+            'charge.marked_paid', 'charge.paid' => __('Payment marked received'),
+            'charge.marked_unpaid', 'charge.unpaid' => __('Payment marked unpaid'),
+            'charge.generated' => __('Payment scheduled'),
+            'charge.voided' => __('Payment voided'),
+            'charge.removed' => __('Payment removed'),
+            'purchase.created' => __('Purchase created'),
+            'purchase.updated' => __('Purchase updated'),
+            'purchase.paused' => __('Purchase paused'),
+            'purchase.resumed' => __('Purchase resumed'),
+            'purchase.cancelled' => __('Purchase cancelled'),
+            'purchase.ended' => __('Purchase ended'),
+            'purchase.work_status_changed' => __('Work status updated'),
+            'purchase.reminders_toggled' => __('Reminders updated'),
+            'email.sent' => __('Reminder email sent'),
+            'email.bounced' => __('Email bounced'),
+            'email.complained' => __('Email marked as spam'),
+            default => __(ucfirst(str_replace(['.', '_'], ' ', $this->event))),
+        };
+    }
+
     /**
      * @return BelongsTo<User, $this>
      */

@@ -934,7 +934,7 @@ new #[Title('Purchase details')] class extends Component
                             <li wire:key="activity-{{ $activity->id }}" class="flex items-start justify-between gap-4 py-2.5 text-sm">
                                 <div>
                                     <span class="font-medium text-zinc-950 dark:text-white">
-                                        {{ str_replace(['.', '_'], ' ', ucfirst($activity->event)) }}
+                                        {{ $activity->label() }}
                                     </span>
                                     <span class="text-zinc-500 dark:text-zinc-400">
                                         · {{ $activity->actor?->name ?? __('System') }}
