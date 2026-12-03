@@ -791,7 +791,7 @@ Build these as small Blade partials under `resources/views/components/mail/` (`b
 
 
 ### Phase 12 — Mobile-first redesign of the whole app
-**Status:** 12a READY FOR REVIEW
+**Status:** 12a CODE APPROVED — waiting for the owner's visual sign-off
 
 **Order (read first):** do **12a**, set Status to `12a READY FOR REVIEW` and stop, so the owner can approve the visual direction. Then do **Phase 11** (emails) using the same tokens, then **12b**. Phase 11's email design section must follow the colors and status system decided in 12a.
 
@@ -904,6 +904,7 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 | 9 polish | 2026-12-03 | DONE | Commit `a5ce2a0`: toggle disabled when the digest is off (tested), invoice labels translated. |
 | 10 | 2026-12-03 | APPROVED | Commit `fdbe6fa`. Icons mapped and unknown names now throw in local/testing; every status change except Mark received goes through the confirm modal with `Js::from` payloads (no `addslashes` or native confirms left); the shared create form locks the client and re-checks it server-side, then redirects to the new purchase; `displayName()` used for owners, emails still greet by person; work status hidden and refused for recurring purchases; CSV template route is registered before `clients/{client}`; catalog detail authorizes via policy; `country_code` dropped; logo upload validates type, size and dimensions, cleans up on replace, remove and account deletion; client emails never show the Hub logo. 105 tests, Larastan, Pint green. Two polish items below. |
 | 10 polish | 2026-12-03 | DONE | Commit `7315959`: the real logo mark plus "Hub" wordmark at 240×80 with fixed 120×40 in owner emails; `#[Locked]` on the three create-form props. 105 tests, Larastan, Pint green. **All phases 1–10 approved; the build is release-ready pending the owner's launch checklist.** |
+| 12a | 2026-12-03 | CODE APPROVED | Commit `f991448` (plus `f856c3f`, the select popover). Tokens in `@theme` with dark values, the five-status pill, `card`/`kpi`/`list-row`/`bottom-sheet`/`empty-state`, mobile bottom tab bar with `aria-current` and the "+" create sheet, page-title top bar with back arrow, content padded clear of the bar, dashboard regrouped into Needs action / Coming up with a collapsed activity list, and a shell test. `PRODUCT.md` and `DESIGN.md` written. 106 tests, Larastan, Pint green. No screenshots were saved (only Playwright logs), so the owner checks the look directly. Four fixes to fold into 12b below. |
 
 **Phase 1 — required fixes**
 
@@ -1005,4 +1006,13 @@ The manual check of `/login` and `/register` (360px, tablet, desktop, light/dark
 2. **Mark `lockedClientId`, `lockedCatalogItemId` and `initialClientId` as `#[Locked]`** in `purchases/⚡create-form`. The server already re-checks the workspace, so this isn't a leak, but the browser shouldn't be able to change a "locked" value.
 
 The manual screen check (purchase, client and catalog detail, and settings at 360px and desktop, light/dark) is on the owner's launch checklist.
+
+**Phase 12a — fixes (do these first in 12b)**
+
+1. **Sheets don't trap focus.** The bottom sheet and the "More" sheet close on Esc but keyboard focus can tab behind them. Use Alpine's `x-trap.noscroll.inert` on the open sheet and return focus to the button that opened it.
+2. **Use the token utilities, not arbitrary values.** Tokens declared in `@theme` already generate classes (`bg-surface`, `text-ink`, `text-ink-muted`, `border-border-subtle`, `bg-accent`, `rounded-card`, `shadow-card`…). The shell, dashboard and new components use about 90 `[var(--color-…)]` arbitrary values instead. Replace them, and use the utilities in 12b, so the theme stays readable and searchable.
+3. **iPhone safe areas don't apply yet.** `env(safe-area-inset-*)` is 0 unless the viewport opts in. Add `viewport-fit=cover` to the viewport meta in `partials/head`, and give the mobile top bar `pt-[env(safe-area-inset-top)]` (the bottom bar already has the bottom inset). Check that nothing slides under the notch or the home indicator.
+4. **Housekeeping:** add `.playwright-mcp/` to `.gitignore`. For 12b, **save** the screenshots you take (e.g. `storage/app/screenshots/`, git-ignored) and list their paths in AG notes so the owner can open them.
+
+**Owner decision pending (12a look):** the accent is still Tailwind's stock indigo `#4f46e5`, the same as before the redesign. The owner decides whether to keep it or ask for a more distinctive accent before 12b starts.
 
