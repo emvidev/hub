@@ -111,14 +111,10 @@
                             </button>
                         </form>
                     </div>
-                    <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-border-subtle/70 px-2 pt-2.5 text-[11px] text-ink-muted">
-                        <span class="truncate">{{ \App\Support\HubVersion::full() }}</span>
-                        <a href="{{ route('about') }}" class="shrink-0 underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('About Hub') }}</a>
-                    </div>
                 </div>
             </aside>
 
-            <main class="min-w-0 flex-1 pb-24 lg:pb-0">
+            <main class="flex min-h-dvh min-w-0 flex-1 flex-col pb-24 lg:pb-0">
                 {{-- Mobile Top Bar (< lg) --}}
                 <header class="sticky top-0 z-30 border-b border-border-subtle bg-surface/95 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
                     <div class="flex h-14 items-center justify-between gap-3 px-4">

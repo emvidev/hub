@@ -1,6 +1,6 @@
 Last updated: December 3, 2026
 
-These Terms of Service ("Terms") are an agreement between you and **EMVI**, a company registered in the Republic of Indonesia ("EMVI", "we", "us"), which operates Hub at hub.emvi.dev ("Hub" or "the service"). By creating an account, signing in, or using Hub, you agree to these Terms and to our [Privacy Policy](/privacy). If you don't agree, please don't use Hub.
+These Terms of Service ("Terms") are an agreement between you and **CV. EMVI Teknologi**, a limited partnership (*persekutuan komanditer*) established in the Republic of Indonesia ("EMVI", "we", "us"), which operates Hub at hub.emvi.dev ("Hub" or "the service"). By creating an account, signing in, or using Hub, you agree to these Terms and to our [Privacy Policy](/privacy). If you don't agree, please don't use Hub.
 
 ## 1. Who Hub is for
 
@@ -107,5 +107,5 @@ These Terms are written in English. Where Indonesian law requires an Indonesian-
 
 ## 14. Contact
 
-EMVI, Republic of Indonesia\
+CV. EMVI Teknologi, Republic of Indonesia\
 Email: [support@emvi.dev](mailto:support@emvi.dev)
