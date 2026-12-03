@@ -47,6 +47,7 @@
         'sun' => 'fa-sun',
         'tag' => 'fa-tag',
         'trash' => 'fa-trash',
+        'upload' => 'fa-upload',
         'user' => 'fa-user',
         'user-plus' => 'fa-user-plus',
         'users' => 'fa-users',

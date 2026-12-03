@@ -1,6 +1,6 @@
 @props([
-    'amount',
-    'currency',
+    'amountMinor' => 0,
+    'currency' => 'USD',
 ])
 
-<span {{ $attributes->class(['whitespace-nowrap tabular-nums']) }}>{{ \Illuminate\Support\Number::currency((float) $amount, $currency, app()->getLocale()) }}</span>
+<span {{ $attributes->class(['whitespace-nowrap tabular-nums']) }}>{{ \App\Support\Currency::format((int) $amountMinor, (string) $currency) }}</span>

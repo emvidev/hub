@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use NumberFormatter;
+
 final class Currency
 {
     /**
@@ -27,5 +29,48 @@ final class Currency
         return $fractionDigits === 0
             ? '1'
             : '0.'.str_repeat('0', $fractionDigits - 1).'1';
+    }
+
+    public static function toMinor(string $amount, string $currency): int
+    {
+        $digits = self::fractionDigits($currency);
+        $normalized = trim($amount);
+
+        if ($normalized === '' || ! preg_match('/^\d+(?:\.\d+)?$/', $normalized)) {
+            return 0;
+        }
+
+        [$whole, $fraction] = array_pad(explode('.', $normalized, 2), 2, '');
+        $fractionPadded = str_pad(substr($fraction, 0, $digits), $digits, '0');
+
+        return (int) ($whole.$fractionPadded);
+    }
+
+    public static function fromMinor(int $amountMinor, string $currency): string
+    {
+        $digits = self::fractionDigits($currency);
+
+        if ($digits === 0) {
+            return (string) $amountMinor;
+        }
+
+        $negative = $amountMinor < 0;
+        $abs = abs($amountMinor);
+        $divisor = 10 ** $digits;
+        $whole = intdiv($abs, $divisor);
+        $fraction = str_pad((string) ($abs % $divisor), $digits, '0', STR_PAD_LEFT);
+
+        return ($negative ? '-' : '').$whole.'.'.$fraction;
+    }
+
+    public static function format(int $amountMinor, string $currency, ?string $locale = null): string
+    {
+        $digits = self::fractionDigits($currency);
+        $formatter = new NumberFormatter($locale ?? app()->getLocale(), NumberFormatter::CURRENCY);
+        $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, $digits);
+
+        $formatted = $formatter->formatCurrency((float) self::fromMinor($amountMinor, $currency), $currency);
+
+        return $formatted !== false ? $formatted : $currency.' '.self::fromMinor($amountMinor, $currency);
     }
 }

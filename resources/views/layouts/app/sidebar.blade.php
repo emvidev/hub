@@ -13,11 +13,17 @@
                 </div>
                 <nav class="flex flex-1 flex-col overflow-y-auto p-3.5" aria-label="{{ __('Main navigation') }}">
                     <div class="space-y-1">
-                        <a href="{{ route('dashboard') }}" wire:navigate @class([
-                            'flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150',
-                            'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' => request()->routeIs('dashboard'),
-                            'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white' => ! request()->routeIs('dashboard'),
-                        ])><x-ui.icon name="house" class="mr-3 w-4 text-center" />{{ __('Dashboard') }}</a>
+                        @foreach ([
+                            ['dashboard', 'dashboard', 'Dashboard', 'house'],
+                            ['clients.index', 'clients.*', 'Clients', 'users'],
+                            ['catalog.index', 'catalog.*', 'Catalog', 'tag'],
+                        ] as [$route, $activeRoute, $label, $icon])
+                            <a href="{{ route($route) }}" wire:navigate @class([
+                                'flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150',
+                                'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' => request()->routeIs($activeRoute),
+                                'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white' => ! request()->routeIs($activeRoute),
+                            ])><x-ui.icon :name="$icon" class="mr-3 w-4 text-center" />{{ __($label) }}</a>
+                        @endforeach
                     </div>
 
                     <div class="mt-auto border-t border-zinc-200 pt-3 dark:border-zinc-800">

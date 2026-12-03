@@ -17,6 +17,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
 Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     Route::livewire('dashboard', 'pages::dashboard.index')->name('dashboard');
+    Route::livewire('clients', 'pages::clients.index')->name('clients.index');
+    Route::livewire('clients/{client}', 'pages::clients.show')->name('clients.show');
+    Route::livewire('catalog', 'pages::catalog.index')->name('catalog.index');
 });
 
 require __DIR__.'/settings.php';
