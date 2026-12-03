@@ -57,15 +57,16 @@ new #[Title('Workspace settings')] class extends Component
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:1024', 'dimensions:max_width=1000,max_height=1000'],
         ]);
 
+        $logoDisk = (string) config('hub.logo_disk', 'public');
         $logoPath = $workspace->logo_path;
         if ($this->logo instanceof TemporaryUploadedFile) {
             if ($logoPath !== null && $logoPath !== '') {
-                Storage::disk('public')->delete($logoPath);
+                Storage::disk($logoDisk)->delete($logoPath);
             }
 
             $extension = strtolower($this->logo->extension() ?: 'png');
             $filename = Str::random(32).'.'.$extension;
-            $logoPath = $this->logo->storeAs("logos/{$workspace->id}", $filename, 'public') ?: $logoPath;
+            $logoPath = $this->logo->storePubliclyAs("logos/{$workspace->id}", $filename, $logoDisk) ?: $logoPath;
             $this->logo = null;
         }
 
@@ -94,7 +95,7 @@ new #[Title('Workspace settings')] class extends Component
         $workspace = $this->workspace();
 
         if ($workspace->logo_path !== null && $workspace->logo_path !== '') {
-            Storage::disk('public')->delete($workspace->logo_path);
+            Storage::disk((string) config('hub.logo_disk', 'public'))->delete($workspace->logo_path);
             $workspace->update(['logo_path' => null]);
         }
 

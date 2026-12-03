@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Workspace extends Model
 {
@@ -63,7 +64,7 @@ class Workspace extends Model
             return null;
         }
 
-        return rtrim((string) config('app.url'), '/').'/storage/'.ltrim($this->logo_path, '/');
+        return Storage::disk((string) config('hub.logo_disk', 'public'))->url(ltrim($this->logo_path, '/'));
     }
 
     public function emailAccentColor(): string

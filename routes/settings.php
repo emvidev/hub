@@ -4,22 +4,23 @@ use App\Models\Workspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 Route::middleware(['auth'])->group(function (): void {
     Route::redirect('settings', 'settings/workspace');
 
     Route::livewire('settings/profile', 'pages::settings.profile')->middleware(['verified', 'workspace'])->name('profile.edit');
 
-    Route::get('exports/{workspace}/{file}', function (Request $request, Workspace $workspace, string $file): BinaryFileResponse {
+    Route::get('exports/{workspace}/{file}', function (Request $request, Workspace $workspace, string $file): StreamedResponse {
         $user = $request->user();
         abort_if($user === null || ! $user->workspaces()->whereKey($workspace->id)->exists(), 403);
 
         $safeFile = basename($file);
         $path = "exports/{$workspace->id}/{$safeFile}";
-        abort_unless(Storage::disk('local')->exists($path), 404);
+        $disk = Storage::disk((string) config('hub.export_disk', 'local'));
+        abort_unless($disk->exists($path), 404);
 
-        return response()->download(Storage::disk('local')->path($path), $safeFile);
+        return $disk->download($path, $safeFile);
     })->middleware('signed')->name('exports.download');
 });
 

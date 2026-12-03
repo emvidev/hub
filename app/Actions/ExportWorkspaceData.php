@@ -17,25 +17,43 @@ class ExportWorkspaceData
 {
     public function handle(Workspace $workspace): string
     {
+        $diskName = (string) config('hub.export_disk', 'local');
         $directory = "exports/{$workspace->id}";
-        Storage::disk('local')->makeDirectory($directory);
-
         $filename = 'hub-export-'.now()->format('Ymd-His').'-'.substr($workspace->id, -6).'.zip';
         $relativePath = "{$directory}/{$filename}";
-        $absolutePath = Storage::disk('local')->path($relativePath);
 
-        $zip = new ZipArchive;
-        if ($zip->open($absolutePath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-            throw new RuntimeException("Unable to create export archive at [{$absolutePath}].");
+        $tempPath = tempnam(sys_get_temp_dir(), 'hub-export-');
+        if ($tempPath === false) {
+            throw new RuntimeException('Unable to create temporary export file.');
         }
 
-        $zip->addFromString('workspace.csv', $this->workspaceCsv($workspace));
-        $zip->addFromString('clients.csv', $this->clientsCsv($workspace));
-        $zip->addFromString('catalog_items.csv', $this->catalogItemsCsv($workspace));
-        $zip->addFromString('purchases.csv', $this->purchasesCsv($workspace));
-        $zip->addFromString('charges.csv', $this->chargesCsv($workspace));
+        try {
+            $zip = new ZipArchive;
+            if ($zip->open($tempPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                throw new RuntimeException("Unable to create export archive at [{$tempPath}].");
+            }
 
-        $zip->close();
+            $zip->addFromString('workspace.csv', $this->workspaceCsv($workspace));
+            $zip->addFromString('clients.csv', $this->clientsCsv($workspace));
+            $zip->addFromString('catalog_items.csv', $this->catalogItemsCsv($workspace));
+            $zip->addFromString('purchases.csv', $this->purchasesCsv($workspace));
+            $zip->addFromString('charges.csv', $this->chargesCsv($workspace));
+
+            $zip->close();
+
+            $stream = fopen($tempPath, 'rb');
+            if ($stream === false) {
+                throw new RuntimeException("Unable to read export archive at [{$tempPath}].");
+            }
+
+            try {
+                Storage::disk($diskName)->put($relativePath, $stream);
+            } finally {
+                fclose($stream);
+            }
+        } finally {
+            @unlink($tempPath);
+        }
 
         return $relativePath;
     }

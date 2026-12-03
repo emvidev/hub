@@ -14,8 +14,10 @@ Ordered checklist for deploying and verifying Hub in production.
 - [ ] Run `composer install --no-dev --optimize-autoloader`.
 - [ ] Run `npm ci && npm run build`.
 - [ ] Run `php artisan migrate --force` (never run `db:seed` in production).
-- [ ] Run `php artisan storage:link` so uploaded workspace logos are served cleanly.
+- [ ] Run `php artisan storage:link` so uploaded workspace logos are served cleanly (when using local `public` disk).
+- [ ] If your host has more than one server or resets files on deploy (e.g. Laravel Cloud), set both `HUB_EXPORT_DISK=s3` and `HUB_LOGO_DISK=s3` to object storage.
 - [ ] Run `php artisan config:cache && php artisan route:cache && php artisan view:cache`.
+- [ ] Run `php artisan queue:restart` on every deploy so queue workers pick up the new code.
 
 ## 3. Workers & Scheduler
 - [ ] Start a supervised queue worker: `php artisan queue:work --sleep=3 --tries=3 --max-time=3600`.

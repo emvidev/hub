@@ -61,7 +61,7 @@ Artisan::command('hub:send-emails', function (EmailDispatcher $dispatcher, Curre
 Schedule::command('hub:send-emails')->hourly()->withoutOverlapping()->onOneServer();
 
 Artisan::command('hub:prune-exports', function (): void {
-    $disk = Storage::disk('local');
+    $disk = Storage::disk((string) config('hub.export_disk', 'local'));
     $cutoff = now()->subHours(24)->getTimestamp();
     $deleted = 0;
 

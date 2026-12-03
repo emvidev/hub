@@ -958,7 +958,8 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 **AG notes:**
 > - **Phases 11 & 12 polish** committed in `f0c837a` (five-status payment labels `Received`/`Upcoming`/`{n} days overdue`/`Due today`, `Payments` heading, `Mark unpaid` row button, compact dashboard empty states + single "All caught up" card, empty amount field with `1500` placeholder, `IDR` zero-fraction formatting, `white-space: nowrap` on mail detail labels).
 > - **Phase 13** implemented: Hub-branded VerifyEmail & ResetPassword notifications (HTML + plain-text) in `AppServiceProvider`, `.env.example` `APP_NAME=Hub`, standalone `errors/{layout,403,404,419,429,500,503}.blade.php`, trusted proxies in `bootstrap/app.php` + `URL::forceScheme('https')` in production, production guard in `DatabaseSeeder`, `.env.production.example`, `documentation/launch-checklist.md`, `config/hub.php` (`SUPPORT_EMAIL` / `HUB_ADMIN_EMAIL`), "Send feedback" + upgrade links + Workspace Plan card, `hub:stats {--email}` + Monday 08:00 schedule, and Markdown legal pages (`resources/legal/{terms,privacy}.md`).
-> - Verified `npm run build`, Pint, Larastan (`0` errors), and Pest (`118` tests, `1097` assertions).
+> - Verified `npm run build`, Pint, Larastan (`0` errors), and Pest (`119` tests, `1100` assertions).
+> - **Phase 13 fixes & nits:** added `hub.export_disk` (`HUB_EXPORT_DISK`) and `hub.logo_disk` (`HUB_LOGO_DISK`) across `ExportWorkspaceData`, `routes/settings.php` (`Storage::disk()->download`), `hub:prune-exports`, `DeleteAccount`, `Workspace::logoUrl()`, and `settings/workspace` (tested with `Storage::fake('s3')`); added S3 examples to `.env.production.example` and object-storage + `php artisan queue:restart` items to `documentation/launch-checklist.md`; changed `config/app.php` name fallback to `'Hub'`.
 
 ------------------------------------------------------------------------
 

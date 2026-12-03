@@ -28,9 +28,12 @@ class DeleteAccount
             $user->delete();
         });
 
+        $exportDisk = (string) config('hub.export_disk', 'local');
+        $logoDisk = (string) config('hub.logo_disk', 'public');
+
         foreach ($workspaces as $workspace) {
-            Storage::disk('local')->deleteDirectory("exports/{$workspace->id}");
-            Storage::disk('public')->deleteDirectory("logos/{$workspace->id}");
+            Storage::disk($exportDisk)->deleteDirectory("exports/{$workspace->id}");
+            Storage::disk($logoDisk)->deleteDirectory("logos/{$workspace->id}");
         }
     }
 

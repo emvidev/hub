@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\ExportWorkspaceData;
 use App\Mail\AdminUsageReportMail;
 use App\Models\Activity;
 use App\Models\Charge;
@@ -239,4 +240,31 @@ it('renders Terms and Privacy legal pages from Markdown with Last updated date',
         ->assertSee('Privacy Policy')
         ->assertSee('Last updated: December 3, 2026')
         ->assertSee('Placeholder, replace before launch.');
+});
+
+it('streams exports from configured s3 disk via signed route and resolves logo URLs from logo disk', function () {
+    Storage::fake('s3');
+    config()->set('hub.export_disk', 's3');
+    config()->set('hub.logo_disk', 's3');
+
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create([
+        'logo_path' => 'logos/test/logo.png',
+    ]);
+    $workspace->users()->attach($user->id, ['role' => 'owner']);
+
+    Storage::disk('s3')->put('logos/test/logo.png', 'png-bytes');
+    expect($workspace->logoUrl())->toBe(Storage::disk('s3')->url('logos/test/logo.png'));
+
+    $relativePath = app(ExportWorkspaceData::class)->handle($workspace);
+    expect(Storage::disk('s3')->exists($relativePath))->toBeTrue();
+
+    $signedUrl = URL::temporarySignedRoute('exports.download', now()->addHour(), [
+        'workspace' => $workspace->id,
+        'file' => basename($relativePath),
+    ]);
+
+    $this->actingAs($user)
+        ->get($signedUrl)
+        ->assertOk();
 });
