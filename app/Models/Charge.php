@@ -31,11 +31,21 @@ class Charge extends Model
         'voided_at',
         'notes',
         'invoice_number',
+        'invoice_number_set_at',
     ];
 
     protected $attributes = [
         'sequence' => 0,
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Charge $charge): void {
+            if ($charge->isDirty('invoice_number') && ! $charge->isDirty('invoice_number_set_at')) {
+                $charge->invoice_number_set_at = filled($charge->invoice_number) ? now() : null;
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -47,6 +57,7 @@ class Charge extends Model
             'period_end' => 'date',
             'paid_at' => 'datetime',
             'voided_at' => 'datetime',
+            'invoice_number_set_at' => 'datetime',
         ];
     }
 

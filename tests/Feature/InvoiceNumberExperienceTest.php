@@ -1,10 +1,13 @@
 <?php
 
+use App\Actions\SetChargeInvoiceNumber;
+use App\Models\Activity;
 use App\Models\Charge;
 use App\Models\Client;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\InvoiceNumberSuggester;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;
 
@@ -163,4 +166,59 @@ it('shows invoice actions on dashboard and client rows and saves invoice number 
         ->get(route('clients.show', $client))
         ->assertOk()
         ->assertSee('Invoice #INV-0099');
+});
+
+it('validates max 50 in SetChargeInvoiceNumber including undo, skips unchanged logs, and suggests based on invoice_number_set_at', function () {
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['currency' => 'USD', 'timezone' => 'UTC']);
+    $workspace->users()->attach($user->id, ['role' => 'owner']);
+    $client = Client::withoutGlobalScope('workspace')->create(['workspace_id' => $workspace->id, 'name' => 'Acme']);
+
+    $purchase = Purchase::withoutGlobalScope('workspace')->create([
+        'workspace_id' => $workspace->id,
+        'client_id' => $client->id,
+        'title' => 'Audit',
+        'type' => 'recurring',
+        'frequency' => 'monthly',
+        'amount_minor' => 10000,
+        'currency' => 'USD',
+        'status' => 'active',
+    ]);
+
+    $older = Charge::withoutGlobalScope('workspace')->create([
+        'workspace_id' => $workspace->id,
+        'purchase_id' => $purchase->id,
+        'sequence' => 0,
+        'amount_minor' => 10000,
+        'currency' => 'USD',
+        'due_date' => '2025-05-01',
+        'invoice_number' => '2026-010',
+        'invoice_number_set_at' => now()->subDays(5),
+    ]);
+    $newer = Charge::withoutGlobalScope('workspace')->create([
+        'workspace_id' => $workspace->id,
+        'purchase_id' => $purchase->id,
+        'sequence' => 1,
+        'amount_minor' => 10000,
+        'currency' => 'USD',
+        'due_date' => '2025-06-01',
+        'invoice_number' => '2026-041',
+        'invoice_number_set_at' => now()->subDay(),
+    ]);
+
+    // Marking the older charge as paid updates updated_at, but must NOT make it the suggested base
+    $older->forceFill(['paid_at' => now()])->save();
+    expect(app(InvoiceNumberSuggester::class)->suggestForWorkspace($workspace))->toBe('2026-042');
+
+    // Saving identical value skips saving and logging
+    $beforeLogs = Activity::withoutGlobalScope('workspace')->where('event', 'charge.invoice_number_set')->count();
+    app(SetChargeInvoiceNumber::class)->handle($newer, '  2026-041  ', $user);
+    $afterLogs = Activity::withoutGlobalScope('workspace')->where('event', 'charge.invoice_number_set')->count();
+    expect($afterLogs)->toBe($beforeLogs);
+
+    // Undo (restoreInvoiceNumber) enforces max:50 via SetChargeInvoiceNumber
+    Livewire::actingAs($user)
+        ->test('pages::charges.invoice-number-editor')
+        ->call('restoreInvoiceNumber', $newer->id, str_repeat('A', 51))
+        ->assertHasErrors(['invoiceNumber']);
 });

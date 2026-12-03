@@ -22,10 +22,23 @@ class SetChargeInvoiceNumber
         }
 
         $trimmed = trim((string) $invoiceNumber);
+        if (mb_strlen($trimmed) > 50) {
+            throw ValidationException::withMessages([
+                'invoiceNumber' => __('The invoice number field must not be greater than 50 characters.'),
+            ]);
+        }
+
         $nextValue = $trimmed !== '' ? $trimmed : null;
         $previous = $charge->invoice_number;
 
-        $charge->forceFill(['invoice_number' => $nextValue])->save();
+        if ($nextValue === $previous) {
+            return (string) $previous;
+        }
+
+        $charge->forceFill([
+            'invoice_number' => $nextValue,
+            'invoice_number_set_at' => $nextValue !== null ? now() : null,
+        ])->save();
 
         $charge->loadMissing('purchase.workspace');
 

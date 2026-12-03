@@ -20,6 +20,7 @@ class CreatePurchase
         private readonly PlanEntitlements $entitlements,
         private readonly ChargeGenerator $generator,
         private readonly ActivityLogger $activities,
+        private readonly SetChargeInvoiceNumber $setInvoiceNumber,
     ) {}
 
     /**
@@ -121,15 +122,9 @@ class CreatePurchase
             $this->generator->generateForPurchase($purchase, oneTimeDueDate: $oneTimeDueDate, actor: $actor);
 
             if ($isOneTime && isset($data['invoice_number']) && trim((string) $data['invoice_number']) !== '') {
-                $invoiceNumber = trim((string) $data['invoice_number']);
                 $charge = $purchase->charges()->first();
                 if ($charge !== null) {
-                    $charge->forceFill(['invoice_number' => $invoiceNumber])->save();
-                    $this->activities->log($workspace, $purchase, 'charge.invoice_number_set', $actor, [
-                        'charge_id' => $charge->id,
-                        'old' => null,
-                        'new' => $invoiceNumber,
-                    ]);
+                    $this->setInvoiceNumber->handle($charge, (string) $data['invoice_number'], $actor);
                 }
             }
 

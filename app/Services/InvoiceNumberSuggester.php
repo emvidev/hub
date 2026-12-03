@@ -14,7 +14,7 @@ class InvoiceNumberSuggester
             ->whereNull('voided_at')
             ->whereNotNull('invoice_number')
             ->where('invoice_number', '!=', '')
-            ->orderByDesc('updated_at')
+            ->orderByDesc('invoice_number_set_at')
             ->orderByDesc('id')
             ->value('invoice_number');
 
@@ -39,9 +39,17 @@ class InvoiceNumberSuggester
         $prefix = $matches[1];
         $digits = $matches[2];
         $suffix = $matches[3];
-        $next = (string) ((int) $digits + 1);
-        $padded = str_pad($next, strlen($digits), '0', STR_PAD_LEFT);
 
-        return $prefix.$padded.$suffix;
+        $chars = str_split($digits);
+        $carry = 1;
+        for ($i = count($chars) - 1; $i >= 0 && $carry > 0; $i--) {
+            $sum = ((int) $chars[$i]) + $carry;
+            $chars[$i] = (string) ($sum % 10);
+            $carry = intdiv($sum, 10);
+        }
+
+        $nextDigits = ($carry > 0 ? '1' : '').implode('', $chars);
+
+        return $prefix.$nextDigits.$suffix;
     }
 }
