@@ -135,12 +135,14 @@
                     {{ $slot }}
                 </div>
 
-                <footer class="mx-auto mt-8 flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-border-subtle px-4 py-4 text-xs text-ink-muted sm:px-6 lg:px-8">
-                    <span>{{ \App\Support\HubVersion::full() }}</span>
-                    <div class="flex items-center gap-4">
-                        <a href="{{ route('about') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('About Hub') }}</a>
-                        <a href="{{ route('terms') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Terms') }}</a>
-                        <a href="{{ route('privacy') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Privacy') }}</a>
+                <footer class="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-border-subtle bg-canvas/95 backdrop-blur lg:bottom-0">
+                    <div class="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-ink-muted sm:px-6 lg:px-8">
+                        <span>{{ \App\Support\HubVersion::full() }}</span>
+                        <div class="flex items-center gap-4">
+                            <a href="{{ route('about') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('About Hub') }}</a>
+                            <a href="{{ route('terms') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Terms') }}</a>
+                            <a href="{{ route('privacy') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Privacy') }}</a>
+                        </div>
                     </div>
                 </footer>
             </main>
