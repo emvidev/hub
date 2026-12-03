@@ -90,6 +90,7 @@ Artisan::command('hub:stats {--email : Send the weekly usage report email to HUB
         ['Client reminders sent (7d / 30d)', "{$stats['client_reminders_7d']} / {$stats['client_reminders_30d']}"],
         ['Bounces / complaints (30d)', "{$stats['bounces_30d']} / {$stats['complaints_30d']}"],
         ['Owner digests sent (7d)', (string) $stats['digests_7d']],
+        ['Feedback: new bugs / new feature requests (7d)', "{$stats['feedback_bugs_7d']} / {$stats['feedback_features_7d']}"],
     ];
 
     $this->table(['Metric', 'Count'], $rows);

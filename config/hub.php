@@ -5,4 +5,12 @@ return [
     'admin_email' => env('HUB_ADMIN_EMAIL'),
     'export_disk' => env('HUB_EXPORT_DISK', 'local'),
     'logo_disk' => env('HUB_LOGO_DISK', 'public'),
+    'feedback_disk' => env('HUB_FEEDBACK_DISK', 'local'),
+    'app_version' => env('HUB_APP_VERSION'),
+    'feedback' => [
+        'feature_consent' => [
+            'version' => '2026-12-feature-v1',
+            'text' => "I understand that feature requests are reviewed first and there's no guarantee a request will be built. Whether it's built depends on how useful it is and how many businesses ask for it, and some features may only be available on a paid plan in the future.",
+        ],
+    ],
 ];

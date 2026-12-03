@@ -122,23 +122,24 @@ it('shows feedback and upgrade contact links only when SUPPORT_EMAIL is set and 
         'name' => 'Client One',
     ]);
 
-    // Hidden when support_email is empty
+    // Upgrade contact hidden when support_email is empty; in-app Send feedback always shown
     config()->set('hub.support_email', null);
     $this->actingAs($user)
         ->get(route('workspace.settings'))
         ->assertOk()
         ->assertSee('Free plan')
         ->assertSee('1 of 25 clients')
-        ->assertDontSee('Send feedback')
+        ->assertSee('Send feedback')
+        ->assertDontSee('mailto:', false)
         ->assertDontSee('Need more? Contact us to upgrade.');
 
-    // Visible when support_email is set
+    // Upgrade contact visible when support_email is set
     config()->set('hub.support_email', 'support@hub.example');
     $this->actingAs($user)
         ->get(route('workspace.settings'))
         ->assertOk()
         ->assertSee('Send feedback')
-        ->assertSee('mailto:support@hub.example?subject=Hub%20feedback', false)
+        ->assertSee('mailto:support@hub.example', false)
         ->assertSee('Need more? Contact us to upgrade.');
 });
 

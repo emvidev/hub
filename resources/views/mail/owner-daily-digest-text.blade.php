@@ -107,4 +107,4 @@
 
 ---
 {{ __("You're receiving this because the daily summary is on. You can turn it off in") }} {{ __('Settings → Reminders') }}: {{ route('settings.reminders') }}
-{{ __('Terms') }}: {{ route('terms') }} | {{ __('Privacy') }}: {{ route('privacy') }}
+{{ __('About Hub') }}: {{ route('about') }} | {{ __('Terms') }}: {{ route('terms') }} | {{ __('Privacy') }}: {{ route('privacy') }}

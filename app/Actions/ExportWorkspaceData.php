@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Models\CatalogItem;
 use App\Models\Charge;
 use App\Models\Client;
+use App\Models\Feedback;
 use App\Models\Purchase;
 use App\Models\Workspace;
 use Carbon\CarbonImmutable;
@@ -38,6 +39,7 @@ class ExportWorkspaceData
             $zip->addFromString('catalog_items.csv', $this->catalogItemsCsv($workspace));
             $zip->addFromString('purchases.csv', $this->purchasesCsv($workspace));
             $zip->addFromString('charges.csv', $this->chargesCsv($workspace));
+            $zip->addFromString('feedback.csv', $this->feedbackCsv($workspace));
 
             $zip->close();
 
@@ -179,6 +181,29 @@ class ExportWorkspaceData
 
         return $this->buildCsv(
             ['id', 'purchase_id', 'sequence', 'amount_minor', 'currency', 'due_date', 'period_start', 'period_end', 'paid_at', 'paid_by', 'voided_at', 'notes', 'invoice_number', 'created_at'],
+            $rows,
+        );
+    }
+
+    private function feedbackCsv(Workspace $workspace): string
+    {
+        $rows = [];
+        foreach (Feedback::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->orderBy('created_at')->cursor() as $feedback) {
+            $rows[] = [
+                (string) $feedback->id,
+                $feedback->type,
+                $feedback->title,
+                $feedback->description,
+                $feedback->status,
+                $feedback->page_url,
+                $feedback->admin_note,
+                $this->formatDateTime($feedback->created_at),
+                $this->formatDateTime($feedback->status_changed_at),
+            ];
+        }
+
+        return $this->buildCsv(
+            ['id', 'type', 'title', 'description', 'status', 'page_url', 'admin_note', 'created_at', 'status_changed_at'],
             $rows,
         );
     }

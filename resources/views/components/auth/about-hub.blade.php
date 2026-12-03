@@ -28,6 +28,9 @@
                 <span>{{ __('Optional, polite payment reminders to your clients.') }}</span>
             </li>
         </ul>
+        <p class="mt-3 text-xs">
+            <a href="{{ route('about') }}" class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">{{ __('Learn more about Hub') }}</a>
+        </p>
     </div>
 @else
     <div class="space-y-6">
@@ -63,6 +66,7 @@
 
         <p class="text-sm font-medium text-zinc-400">
             {{ __('Free for up to :count clients.', ['count' => $freeClients]) }}
+            <a href="{{ route('about') }}" class="ml-1 text-white underline decoration-zinc-600 underline-offset-4 hover:decoration-white">{{ __('Learn more about Hub') }}</a>
         </p>
     </div>
 @endif

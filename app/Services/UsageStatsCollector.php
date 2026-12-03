@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\Charge;
 use App\Models\Client;
 use App\Models\EmailLog;
+use App\Models\Feedback;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Models\Workspace;
@@ -34,6 +35,8 @@ class UsageStatsCollector
      *     bounces_30d: int,
      *     complaints_30d: int,
      *     digests_7d: int,
+     *     feedback_bugs_7d: int,
+     *     feedback_features_7d: int,
      * }
      */
     public function collect(?CarbonImmutable $now = null): array
@@ -87,6 +90,14 @@ class UsageStatsCollector
                 ->where('status', 'sent')
                 ->where('type', 'digest')
                 ->where('sent_at', '>=', $since7d)
+                ->count(),
+            'feedback_bugs_7d' => Feedback::withoutGlobalScope('workspace')
+                ->where('type', Feedback::TYPE_BUG)
+                ->where('created_at', '>=', $since7d)
+                ->count(),
+            'feedback_features_7d' => Feedback::withoutGlobalScope('workspace')
+                ->where('type', Feedback::TYPE_FEATURE)
+                ->where('created_at', '>=', $since7d)
                 ->count(),
         ];
     }

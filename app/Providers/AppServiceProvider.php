@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\User;
 use App\Services\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -9,6 +10,7 @@ use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -30,6 +32,23 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureAuthEmails();
+        $this->configureGates();
+    }
+
+    protected function configureGates(): void
+    {
+        Gate::define('admin-feedback', function (User $user): bool {
+            $adminEmail = config('hub.admin_email');
+            if (! is_string($adminEmail) || $adminEmail === '') {
+                return false;
+            }
+
+            if (! $user->hasVerifiedEmail() || $user->two_factor_confirmed_at === null) {
+                return false;
+            }
+
+            return hash_equals(strtolower($adminEmail), strtolower($user->email));
+        });
     }
 
     protected function configureAuthEmails(): void

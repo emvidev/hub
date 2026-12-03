@@ -9,3 +9,6 @@
 {{ __('Client reminders sent (7d / 30d)') }}: {{ $stats['client_reminders_7d'] }} / {{ $stats['client_reminders_30d'] }}
 {{ __('Bounces / complaints (30d)') }}: {{ $stats['bounces_30d'] }} / {{ $stats['complaints_30d'] }}
 {{ __('Owner digests sent (7d)') }}: {{ $stats['digests_7d'] }}
+{{ __('Feedback: new bugs / new feature requests (7d)') }}: {{ $stats['feedback_bugs_7d'] }} / {{ $stats['feedback_features_7d'] }}
+
+{{ __('Open feedback inbox') }}: {{ route('admin.feedback') }}

@@ -964,7 +964,7 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 
 
 ### Phase 14 — Public About page and in-app feedback
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
 **Why:** the owner wants one public page that explains everything about Hub, and a proper way for businesses to report bugs and request features. Feature requests must come with the business's consent that a request is reviewed first, that there's no guarantee it ships, that it depends on how useful and how often requested it is, and that some features may need a paid plan later. Do this after Phase 13 is approved. Use the Phase 12 design system.
 
@@ -1025,18 +1025,18 @@ This replaces the Phase 13 `mailto:` "Send feedback" link. Keep the `mailto:` on
 **Not in scope:** public voting boards or a public roadmap, comments or threads on feedback, and in-app chat.
 
 **Done when (tests):**
-- [ ] `/about` is public, renders the Markdown, shows the free limits from config, and has meta tags; app pages have `noindex`.
-- [ ] Bug report saves with page URL and user agent; screenshots are validated (type, size, count), stored on the feedback disk and served only to the submitter's workspace and the admin.
-- [ ] A feature request without the consent tick is rejected; with it, `consent_version` and `consented_at` are stored.
-- [ ] Rate limit at 10 per hour.
-- [ ] "My feedback" shows only the workspace's own items, with status and admin note.
-- [ ] The admin page returns 404 for non-admins, for the admin email without 2FA, and for an unverified admin email; the admin can change status, add a note and mark duplicates; request counts are correct.
-- [ ] The new-item email goes to the admin; the status-change email goes to the submitter only for planned, released and declined.
-- [ ] Export includes `feedback.csv`; account deletion removes feedback and files.
-- [ ] Larastan, Pint, full test suite green; `npm run build` passes.
+- [x] `/about` is public, renders the Markdown, shows the free limits from config, and has meta tags; app pages have `noindex`.
+- [x] Bug report saves with page URL and user agent; screenshots are validated (type, size, count), stored on the feedback disk and served only to the submitter's workspace and the admin.
+- [x] A feature request without the consent tick is rejected; with it, `consent_version` and `consented_at` are stored.
+- [x] Rate limit at 10 per hour.
+- [x] "My feedback" shows only the workspace's own items, with status and admin note.
+- [x] The admin page returns 404 for non-admins, for the admin email without 2FA, and for an unverified admin email; the admin can change status, add a note and mark duplicates; request counts are correct.
+- [x] The new-item email goes to the admin; the status-change email goes to the submitter only for planned, released and declined.
+- [x] Export includes `feedback.csv`; account deletion removes feedback and files.
+- [x] Larastan, Pint, full test suite green; `npm run build` passes.
 
 **AG notes:**
-> 
+> Implemented Phase 14A (public `/about` Markdown page with config-driven free limits, SEO/OG/canonical meta tags, `noindex` on authenticated pages, and links from auth, legal pages, owner/auth email footers, sidebar, and More sheet) and Phase 14B/14C (in-app feedback bottom sheet with bug/feature modes, screenshot uploads on `HUB_FEEDBACK_DISK`, required `2026-12-feature-v1` consent checkbox, 10/hour rate limit, `feedback.index`, `admin.feedback` gated by verified `HUB_ADMIN_EMAIL` + 2FA with 404 fallback, queued `AdminNewFeedbackMail` & `FeedbackStatusUpdatedMail`, `hub:stats` + weekly report counts, `feedback.csv` in workspace export without `user_agent`, and `DeleteAccount` cleanup). Verified `npm run build`, Pint, Larastan (0 errors), and 131 tests (1247 assertions) passing.
 
 ------------------------------------------------------------------------
 

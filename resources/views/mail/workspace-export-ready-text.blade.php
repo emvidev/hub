@@ -5,4 +5,4 @@
 {{ __("This link expires in 24 hours, and you'll need to be logged in to use it.") }}
 
 ---
-{{ __('Terms') }}: {{ route('terms') }} | {{ __('Privacy') }}: {{ route('privacy') }}
+{{ __('About Hub') }}: {{ route('about') }} | {{ __('Terms') }}: {{ route('terms') }} | {{ __('Privacy') }}: {{ route('privacy') }}

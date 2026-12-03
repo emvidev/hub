@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
-        @include('partials.head')
+        @include('partials.head', ['noindex' => true])
     </head>
     <body class="min-h-screen bg-canvas text-ink antialiased">
         @php
@@ -14,11 +14,7 @@
                 default => null,
             };
             $mobileTitle = $title ?? ($isHome ? ($sidebarWorkspace?->name ?? __('Dashboard')) : config('app.name', 'Hub'));
-            $isMoreActive = request()->routeIs(['catalog.*', 'workspace.settings', 'settings.reminders', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit']);
-            $supportEmail = config('hub.support_email');
-            $feedbackHref = is_string($supportEmail) && $supportEmail !== ''
-                ? 'mailto:'.$supportEmail.'?subject='.rawurlencode('Hub feedback').'&body='.rawurlencode('Workspace: '.($sidebarWorkspace?->name ?? 'Hub'))
-                : null;
+            $isMoreActive = request()->routeIs(['catalog.*', 'workspace.settings', 'settings.reminders', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit', 'feedback.*']);
         @endphp
 
         <div x-data="{ moreOpen: false }" class="min-h-screen lg:flex">
@@ -46,7 +42,7 @@
                             ['clients.index', 'clients.*', 'Clients', 'users'],
                             ['catalog.index', 'catalog.*', 'Catalog', 'tag'],
                         ] as [$route, $activeRoute, $label, $icon])
-                            @php($active = request()->routeIs($activeRoute))
+                            @php $active = request()->routeIs($activeRoute); @endphp
                             <a
                                 href="{{ route($route) }}"
                                 wire:navigate
@@ -64,7 +60,7 @@
                     </div>
 
                     <div class="mt-auto space-y-1 border-t border-border-subtle pt-3">
-                        @php($settingsActive = request()->routeIs(['workspace.settings', 'settings.reminders', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit']))
+                        @php $settingsActive = request()->routeIs(['workspace.settings', 'settings.reminders', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit']); @endphp
                         <a
                             href="{{ route('workspace.settings') }}"
                             wire:navigate
@@ -78,15 +74,37 @@
                             <x-ui.icon name="gear" class="mr-3 w-4 text-center" />
                             <span>{{ __('Settings') }}</span>
                         </a>
-                        @if ($feedbackHref)
-                            <a
-                                href="{{ $feedbackHref }}"
-                                class="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-ink"
-                            >
-                                <x-ui.icon name="paper-plane" class="mr-3 w-4 text-center" />
-                                <span>{{ __('Send feedback') }}</span>
-                            </a>
-                        @endif
+                        <button
+                            type="button"
+                            x-on:click="$dispatch('open-feedback-sheet')"
+                            class="flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-ink"
+                        >
+                            <x-ui.icon name="paper-plane" class="mr-3 w-4 text-center" />
+                            <span>{{ __('Send feedback') }}</span>
+                        </button>
+                        @php
+                            $feedbackActive = request()->routeIs('feedback.*');
+                        @endphp
+                        <a
+                            href="{{ route('feedback.index') }}"
+                            wire:navigate
+                            @if ($feedbackActive) aria-current="page" @endif
+                            @class([
+                                'flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150',
+                                'bg-surface-subtle text-ink' => $feedbackActive,
+                                'text-ink-muted hover:bg-surface-subtle hover:text-ink' => ! $feedbackActive,
+                            ])
+                        >
+                            <x-ui.icon name="inbox" class="mr-3 w-4 text-center" />
+                            <span>{{ __('My feedback') }}</span>
+                        </a>
+                        <a
+                            href="{{ route('about') }}"
+                            class="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-ink"
+                        >
+                            <x-ui.icon name="circle-info" class="mr-3 w-4 text-center" />
+                            <span>{{ __('About Hub') }}</span>
+                        </a>
                     </div>
                 </nav>
 
@@ -230,12 +248,22 @@
                             <x-ui.icon name="gear" class="w-4 text-center text-ink-muted" />
                             <span>{{ __('Settings') }}</span>
                         </a>
-                        @if ($feedbackHref)
-                            <a href="{{ $feedbackHref }}" x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
-                                <x-ui.icon name="paper-plane" class="w-4 text-center text-ink-muted" />
-                                <span>{{ __('Send feedback') }}</span>
-                            </a>
-                        @endif
+                        <button
+                            type="button"
+                            x-on:click="moreOpen = false; $dispatch('open-feedback-sheet')"
+                            class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
+                        >
+                            <x-ui.icon name="paper-plane" class="w-4 text-center text-ink-muted" />
+                            <span>{{ __('Send feedback') }}</span>
+                        </button>
+                        <a href="{{ route('feedback.index') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
+                            <x-ui.icon name="inbox" class="w-4 text-center text-ink-muted" />
+                            <span>{{ __('My feedback') }}</span>
+                        </a>
+                        <a href="{{ route('about') }}" x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
+                            <x-ui.icon name="circle-info" class="w-4 text-center text-ink-muted" />
+                            <span>{{ __('About Hub') }}</span>
+                        </a>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30">
@@ -248,7 +276,10 @@
             </div>
         </div>
 
-        <livewire:pages::purchases.create-form :listen-to-shell="true" />
+        @if ($sidebarWorkspace)
+            <livewire:pages::purchases.create-form :listen-to-shell="true" />
+            <livewire:pages::feedback.submit-sheet />
+        @endif
         <x-ui.confirm-modal />
         <x-ui.toast />
         @livewireScripts

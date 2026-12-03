@@ -1,8 +1,13 @@
 <?php
 
 use App\Http\Controllers\PostmarkWebhookController;
+use App\Models\Feedback;
+use App\Models\FeedbackAttachment;
+use App\Services\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::get('/', function (): RedirectResponse {
     if (auth()->check()) {
@@ -11,6 +16,10 @@ Route::get('/', function (): RedirectResponse {
 
     return redirect()->route('login');
 })->name('home');
+
+Route::middleware(['auth'])->group(function (): void {
+    Route::livewire('admin/feedback', 'pages::admin.feedback')->name('admin.feedback');
+});
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::livewire('onboarding', 'pages::onboarding')->name('onboarding');
@@ -32,8 +41,31 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     Route::livewire('catalog/{catalogItem}', 'pages::catalog.show')->name('catalog.show');
     Route::livewire('purchases', 'pages::purchases.index')->name('purchases.index');
     Route::livewire('purchases/{purchase}', 'pages::purchases.show')->name('purchases.show');
+    Route::livewire('feedback', 'pages::feedback.index')->name('feedback.index');
 });
 
+Route::middleware(['auth', 'verified'])->group(function (): void {
+    Route::get('feedback/{feedback}/attachments/{attachment}', function (int $feedback, FeedbackAttachment $attachment) {
+        $record = Feedback::withoutGlobalScopes()->findOrFail($feedback);
+
+        abort_unless($attachment->feedback_id === $record->id, 404);
+
+        $currentWorkspaceId = app(CurrentWorkspace::class)->id();
+        $canView = ($currentWorkspaceId !== null && $record->workspace_id === $currentWorkspaceId)
+            || Gate::allows('admin-feedback');
+
+        abort_unless($canView, 404);
+
+        $disk = Storage::disk($attachment->disk);
+        abort_unless($disk->exists($attachment->path), 404);
+
+        return $disk->response($attachment->path, $attachment->original_name, [
+            'Content-Type' => $attachment->mime_type,
+        ]);
+    })->name('feedback.attachments.show');
+});
+
+Route::view('about', 'pages.about')->name('about');
 Route::view('terms', 'pages.legal.terms')->name('terms');
 Route::view('privacy', 'pages.legal.privacy')->name('privacy');
 Route::post('webhooks/postmark', PostmarkWebhookController::class)->name('webhooks.postmark');

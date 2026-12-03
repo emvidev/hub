@@ -22,6 +22,9 @@
         <div class="space-y-4 leading-relaxed text-ink [&_blockquote]:rounded-xl [&_blockquote]:border [&_blockquote]:border-border-subtle [&_blockquote]:bg-surface-subtle [&_blockquote]:px-4 [&_blockquote]:py-3 [&_blockquote]:text-xs [&_blockquote]:text-ink-muted">
             {!! $bodyHtml !!}
         </div>
-        <p><a href="{{ route('home') }}" class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">{{ __('Back to Hub') }}</a></p>
+        <div class="flex flex-wrap items-center gap-4">
+            <a href="{{ route('home') }}" class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">{{ __('Back to Hub') }}</a>
+            <a href="{{ route('about') }}" class="font-medium text-ink-muted underline decoration-border-subtle underline-offset-4 hover:text-ink hover:decoration-ink">{{ __('About Hub') }}</a>
+        </div>
     </div>
 </x-layouts::auth>

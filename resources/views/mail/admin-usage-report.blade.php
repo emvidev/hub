@@ -29,8 +29,18 @@
             <x-mail.detail-row :label="__('Client reminders sent (7d / 30d)')" :value="$stats['client_reminders_7d'].' / '.$stats['client_reminders_30d']" />
             <x-mail.detail-row :label="__('Bounces / complaints (30d)')" :value="$stats['bounces_30d'].' / '.$stats['complaints_30d']" />
             <x-mail.detail-row :label="__('Owner digests sent (7d)')" :value="(string) $stats['digests_7d']" />
+            <x-mail.detail-row :label="__('Feedback: new bugs / new feature requests (7d)')" :value="$stats['feedback_bugs_7d'].' / '.$stats['feedback_features_7d']" />
         </table>
     </x-mail.card>
+
+    <div style="margin-top: 20px;">
+        <x-mail.button
+            :href="route('admin.feedback')"
+            :label="__('Open feedback inbox')"
+            :accent-color="$inkAccent"
+            text-color="#ffffff"
+        />
+    </div>
 
     <x-slot:footer>
         {{ __('Aggregate counts only. Sent to HUB_ADMIN_EMAIL.') }}
