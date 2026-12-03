@@ -1091,7 +1091,7 @@ Use `search-docs` for Laravel's Resend mailer, and check Resend's current webhoo
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
 
 ### Phase 16 — Backups with spatie/laravel-backup
-**Status:** APPROVED
+**Status:** READY FOR REVIEW
 
 **Why:** the owner wants each app to back itself up with **`spatie/laravel-backup`**, not a server shell script. Hub runs on a shared DigitalOcean droplet (Singapore) with MySQL on the droplet. Backups go **off the droplet** to a DigitalOcean Space, `emvi-backups` in `sgp1`, shared by all EMVI apps with one folder per app. DigitalOcean droplet backups are a separate second layer that the owner enables.
 
@@ -1147,7 +1147,7 @@ Use `search-docs` for Laravel's Resend mailer, and check Resend's current webhoo
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
 
 ### Phase 17 — Sign in with Google and Apple, version in the app footer, mobile-first login and register
-**Status:** CHANGES REQUESTED
+**Status:** READY FOR REVIEW
 
 **Why:** owner request.
 - Fewer abandoned sign-ups: let people sign in with **Google** and **Apple**, no new password.
@@ -1247,16 +1247,16 @@ Do this after Phase 17. Use the Phase 12 design system.
 **Phase 16 — correction (owner decision; do together with the Phase 17 fixes)**
 
 Keep it simple: **Spatie, database only, stored locally.** Nothing else.
-- [ ] Back up **only the MySQL database**: no files, no logos, no screenshots.
-- [ ] Store it on a **local** disk, `storage/app/private/backups`.
-- [ ] **Schedule:** `backup:run --only-db` daily at 02:30 UTC, and `backup:clean` daily at 02:00 UTC that **keeps backups for 3 days**: `keep_all_backups_for_days` = 3, and every other `keep_*` setting = 0, so nothing older than 3 days is kept. Production only.
-- [ ] **Remove** everything else that was added:
+- [x] Back up **only the MySQL database**: no files, no logos, no screenshots.
+- [x] Store it on a **local** disk, `storage/app/private/backups`.
+- [x] **Schedule:** `backup:run --only-db` daily at 02:30 UTC, and `backup:clean` daily at 02:00 UTC that **keeps backups for 3 days**: `keep_all_backups_for_days` = 3, and every other `keep_*` setting = 0, so nothing older than 3 days is kept. Production only.
+- [x] **Remove** everything else that was added:
   - the Spaces disk and every `BACKUP_SPACES_*` key;
   - `BACKUP_ARCHIVE_PASSWORD` and encryption;
   - `backup:monitor`, the custom health checks, and `BackupNotifiable` with its alert emails;
   - the `league/flysystem-aws-s3-v3` package, unless the existing s3 export and logo disks need it (say which in section 10).
-- [ ] Trim `documentation/droplet-setup.md` step 14 and `documentation/launch-checklist.md` section 3 to: "Hub backs up its database every night to `storage/app/private/backups` (Spatie). DigitalOcean droplet backups cover the server."
-- [ ] Update `Phase16Test` to match: database only, local disk, two scheduled commands.
+- [x] Trim `documentation/droplet-setup.md` step 14 and `documentation/launch-checklist.md` section 3 to: "Hub backs up its database every night to `storage/app/private/backups` (Spatie). DigitalOcean droplet backups cover the server."
+- [x] Update `Phase16Test` to match: database only, local disk, two scheduled commands.
 
 **Phase 17 — required fixes (do these first, before Phase 18)**
 
@@ -1362,6 +1362,7 @@ Do this **before anything else in this phase**, and only after Phases 16 and 17 
 | # | Phase | What differs from spec | Why |
 |---|---|---|---|
 | 1 | 18 (A0) | Migrations consolidated before launch (owner decision). From launch on, schema changes are new migrations only; never edit a migration that has run in production. | `SHOW CREATE TABLE` diff across all 20 MySQL tables confirmed zero differences outside the planned Phase 18 `clients` table changes (`type`, `legal_name`, `tax_id`, `billing_address`, `contact_name`, `contact_role`, and removal of `company_name`). |
+| 2 | 16 (correction) | Removed `league/flysystem-aws-s3-v3`. | `HUB_EXPORT_DISK=local`, `HUB_LOGO_DISK=public`, and `HUB_FEEDBACK_DISK=local` all use local/public disks in v1, so S3 Flysystem is not needed. |
 
 ------------------------------------------------------------------------
 

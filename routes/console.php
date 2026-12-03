@@ -117,15 +117,8 @@ Schedule::command('backup:clean')
     ->withoutOverlapping()
     ->onOneServer();
 
-Schedule::command('backup:run')
+Schedule::command('backup:run --only-db')
     ->dailyAt('02:30')
-    ->timezone('UTC')
-    ->environments(['production'])
-    ->withoutOverlapping()
-    ->onOneServer();
-
-Schedule::command('backup:monitor')
-    ->dailyAt('03:00')
     ->timezone('UTC')
     ->environments(['production'])
     ->withoutOverlapping()

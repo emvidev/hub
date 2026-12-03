@@ -485,42 +485,7 @@ Check: `$ cd /var/www/hub/current && php artisan schedule:list` shows `hub:gener
 
 ## 14. Backups
 
-Three layers:
-
-1. **DigitalOcean droplet backups:** in DigitalOcean → droplet → **Backups → Enable** (weekly or daily, about 20–30% of the droplet price). This restores the whole server.
-2. **Nightly encrypted database and file backups via `spatie/laravel-backup`**, uploaded off the droplet to **DigitalOcean Spaces** (`emvi-backups` in `sgp1`). Create the `emvi-backups` Space (**private**, `sgp1`) and generate a **Spaces Key** scoped to that bucket.
-3. **`.env` and `BACKUP_ARCHIVE_PASSWORD` in your password manager** (without `BACKUP_ARCHIVE_PASSWORD`, the encrypted backup ZIPs cannot be opened).
-
-Configure the `BACKUP_*` variables in `/var/www/hub/shared/.env` and refresh the config cache:
-
-```bash
-$ cd /var/www/hub/current
-$ php artisan config:cache
-```
-
-Note: `mysqldump` comes with `mysql-server`, and the existing every-minute Laravel scheduler cron already runs `backup:clean` (02:00 UTC), `backup:run` (02:30 UTC), and `backup:monitor` (03:00 UTC) in production — no new cron is needed.
-
-Run your first backup and verify it appears:
-
-```bash
-$ cd /var/www/hub/current
-$ php artisan backup:run
-$ php artisan backup:list
-```
-
-**Test a restore once** before launch, into a scratch database:
-
-1. Download the newest `.zip` from the `emvi-backups` Space under `hub/` (via the DigitalOcean web UI, or `aws` / `s3cmd` on your Mac).
-2. Unzip it using `BACKUP_ARCHIVE_PASSWORD`.
-3. Import `db-dumps/mysql-hub.sql` into a scratch database, verify a table count, then drop the scratch database:
-
-```bash
-$ sudo mysql -e "CREATE DATABASE hub_restore_test"
-$ sudo mysql hub_restore_test < db-dumps/mysql-hub.sql
-$ sudo mysql -e "SELECT COUNT(*) FROM hub_restore_test.users; DROP DATABASE hub_restore_test;"
-```
-
-The `hub` user can't create other databases, which is why the restore test uses `sudo mysql`.
+Hub backs up its database every night to `storage/app/private/backups` (Spatie). DigitalOcean droplet backups cover the server.
 
 ---
 

@@ -16,7 +16,6 @@
         "laravel/nightwatch": "^1.30",
         "laravel/socialite": "^5.33",
         "laravel/tinker": "^3.0",
-        "league/flysystem-aws-s3-v3": "^3.35",
         "livewire/blaze": "^1.0",
         "livewire/livewire": "^4.1",
         "resend/resend-php": "^1.19",
