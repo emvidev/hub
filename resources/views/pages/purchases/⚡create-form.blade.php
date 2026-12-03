@@ -14,15 +14,19 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
 new class extends Component
 {
+    #[Locked]
     public ?string $lockedClientId = null;
 
+    #[Locked]
     public ?string $lockedCatalogItemId = null;
 
+    #[Locked]
     public string $initialClientId = '';
 
     public bool $showCreateModal = false;

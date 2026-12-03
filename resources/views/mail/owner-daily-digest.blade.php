@@ -2,7 +2,7 @@
     use App\Support\Currency;
     use Carbon\CarbonImmutable;
 @endphp
-<x-mail.layout :workspace-name="$workspace->name" :preheader="$workspace->name . ' · ' . $localDate" :logo-url="rtrim((string) config('app.url'), '/').'/images/hub-logo.png'" :logo-alt="config('app.name', 'Hub')" :logo-height="32">
+<x-mail.layout :workspace-name="$workspace->name" :preheader="$workspace->name . ' · ' . $localDate" :logo-url="rtrim((string) config('app.url'), '/').'/images/hub-logo.png'" :logo-alt="config('app.name', 'Hub')" :logo-width="120" :logo-height="40">
     <p style="margin: 0 0 16px 0; font-size: 13px; color: #71717a;">
         {{ __('Daily summary') }} · {{ $localDate }}
     </p>

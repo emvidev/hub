@@ -3,6 +3,7 @@
     'preheader' => '',
     'logoUrl' => null,
     'logoAlt' => null,
+    'logoWidth' => null,
     'logoHeight' => 48,
 ])
 <!DOCTYPE html>
@@ -27,7 +28,7 @@
                 <tr>
                     <td style="padding: 20px 28px; border-bottom: 1px solid #e4e4e7;">
                         @if ($logoUrl)
-                            <img src="{{ $logoUrl }}" alt="{{ $logoAlt ?: $workspaceName }}" height="{{ $logoHeight }}" style="display: block; max-height: {{ $logoHeight }}px; width: auto; height: auto; border: 0;" />
+                            <img src="{{ $logoUrl }}" alt="{{ $logoAlt ?: $workspaceName }}" @if ($logoWidth) width="{{ $logoWidth }}" @endif height="{{ $logoHeight }}" style="display: block; max-height: {{ $logoHeight }}px; width: {{ $logoWidth ? $logoWidth.'px' : 'auto' }}; height: {{ $logoWidth ? $logoHeight.'px' : 'auto' }}; border: 0;" />
                         @else
                             <span style="font-size: 16px; font-weight: 700; color: #18181b;">{{ $workspaceName }}</span>
                         @endif
