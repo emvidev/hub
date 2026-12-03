@@ -961,6 +961,82 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 > - Verified `npm run build`, Pint, Larastan (`0` errors), and Pest (`119` tests, `1100` assertions).
 > - **Phase 13 fixes & nits:** added `hub.export_disk` (`HUB_EXPORT_DISK`) and `hub.logo_disk` (`HUB_LOGO_DISK`) across `ExportWorkspaceData`, `routes/settings.php` (`Storage::disk()->download`), `hub:prune-exports`, `DeleteAccount`, `Workspace::logoUrl()`, and `settings/workspace` (tested with `Storage::fake('s3')`); added S3 examples to `.env.production.example` and object-storage + `php artisan queue:restart` items to `documentation/launch-checklist.md`; changed `config/app.php` name fallback to `'Hub'`.
 
+
+### Phase 14 — Public About page and in-app feedback
+**Status:** NOT STARTED
+
+**Why:** the owner wants one public page that explains everything about Hub, and a proper way for businesses to report bugs and request features. Feature requests must come with the business's consent that a request is reviewed first, that there's no guarantee it ships, that it depends on how useful and how often requested it is, and that some features may need a paid plan later. Do this after Phase 13 is approved. Use the Phase 12 design system.
+
+#### A. Public About page
+
+- Route `GET /about` (`about`), public, no login. It uses the auth/legal shell (logo and the Phase 12 tokens) widened for reading. Mobile-first.
+- **Linked from:** the login/sign-up panel ("Learn more about Hub" under the three points), the Terms and Privacy pages, owner email footers ("About Hub"), and the app's "More" sheet and sidebar.
+- **Content:** write it as Markdown in `resources/content/about.md` so the owner can edit it, rendered like the legal pages (`html_input` escaped). Sections, with this starter copy:
+  1. **Know who owes you what, and when.** Hub helps freelancers and small service businesses keep track of every payment clients owe them, one-off jobs and monthly retainers, and reminds the right people at the right time.
+  2. **How it works.** (1) Add your clients and what they bought. (2) Hub lays out every expected payment and its due date. (3) Each morning you get a short summary, and if you turn it on, clients get polite reminders before and after a payment is due. (4) Mark payments received with one tap.
+  3. **What Hub doesn't do.** Hub isn't an invoicing or accounting app and doesn't take payments. Keep invoicing the way you do today. Add your invoice number in Hub and it appears in your client's reminders.
+  4. **Who it's for.** Freelancers, studios, agencies and small service businesses with recurring clients.
+  5. **Pricing.** Free for up to {clients} clients, {catalog} catalog items and {purchases} active purchases (from `config('plans.free')`, injected as placeholders, never hardcoded). Paid plans may come later; nothing you use for free today will be taken away without notice.
+  6. **Your data.** Your data is yours: export it or delete your account at any time. We don't sell data, and client emails are sent on your behalf only when you turn reminders on. Link to Privacy.
+  7. **Shaping Hub together.** We read every bug report and feature request. Link to how feedback works (section B), for logged-in users.
+  8. **Contact.** `SUPPORT_EMAIL`, if set.
+- Include a short "Last updated" line like the legal pages. Add `<meta name="description">`, Open Graph title and description, and a canonical URL. `/about` is indexable; the app pages are not (add `noindex` to the authenticated layout).
+- Test: `/about` loads logged out, shows the free limits from config, and has the meta description.
+
+#### B. In-app feedback: bug reports and feature requests
+
+This replaces the Phase 13 `mailto:` "Send feedback" link. Keep the `mailto:` only as a fallback contact on the About page.
+
+**Data**
+- New table `feedback`: `id` (ulid), `workspace_id`, `user_id` (nullable on delete), `type` (`bug` | `feature`), `title` (max 120), `body` (text, max 5000), `status` (`new` | `under_review` | `planned` | `released` | `declined` | `duplicate`; default `new`), `duplicate_of_id` (nullable, self-reference), `admin_note` (text, nullable; shown to the submitter), `page_url` (nullable), `user_agent` (nullable), `app_version` (nullable, e.g. the git short SHA from config if available), `consent_version` (nullable), `consented_at` (nullable), `status_changed_at`, timestamps.
+- New table `feedback_attachments` for bug screenshots: `feedback_id`, `path`, `disk`, `size`. Images only (PNG/JPG/WebP, max 3 MB each, at most 3), stored on a new private disk setting `config('hub.feedback_disk')` (env `HUB_FEEDBACK_DISK`, default `local`), served only to the submitter and the admin through an authorized route. Delete files with the feedback and in `DeleteAccount`.
+- Feedback is workspace-scoped (`BelongsToWorkspace`). The admin views (below) read across workspaces with `withoutGlobalScope` and an explicit gate.
+
+**Submitting (the business)**
+- **Send feedback** in the sidebar and the "More" sheet opens a sheet (Phase 12 `bottom-sheet`) with two choices: **Report a bug** and **Request a feature**.
+- **Report a bug:** fields "What went wrong?" (title), "What happened, and what did you expect?" (body, with placeholder steps), optional screenshots. The page URL the user came from and the browser user agent are filled in automatically and shown as "We'll include: page, browser" so it's transparent. Submit → toast *"Thanks, we've got your report."*
+- **Request a feature:** fields "What would you like Hub to do?" (title), "How would it help your business?" (body). Before submitting, a **required, unticked checkbox** with this exact text (version `2026-12-feature-v1`):
+  > I understand that feature requests are reviewed first and there's no guarantee a request will be built. Whether it's built depends on how useful it is and how many businesses ask for it, and some features may only be available on a paid plan in the future.
+  - Submit is disabled until it's ticked; the server validates it as `accepted`. Store `consent_version` and `consented_at`. The text and version live in one place (`config('hub.feedback.feature_consent')`) so it can change later with a new version.
+  - Submit → toast *"Thanks! We'll review your request."*
+- **Rate limit:** 10 feedback submissions per user per hour (`ActionRateLimiter`).
+- **My feedback:** a page `feedback` (`feedback.index`) in the app listing the workspace's own submissions: type, title, status pill, date, the admin note if any, and "Marked as duplicate of: {title}" when merged. No one sees other businesses' feedback.
+
+**Reviewing (the Hub owner)**
+- **Admin access:** a gate `admin-feedback` that allows only a verified user whose email equals `HUB_ADMIN_EMAIL` **and who has two-factor authentication enabled**. Everyone else gets 404, not 403, so the page's existence isn't revealed.
+- **Admin page** `admin/feedback` (no link in the normal nav; reachable by URL and from the weekly usage email):
+  - filters by type and status, plus search;
+  - each item shows type, title, body, workspace name, submitter name and email, page URL, user agent, screenshots, consent version and date, and a **request count** (1 + the number of items marked as its duplicate).
+  - **Actions:** change status, write a note shown to the submitter, and **mark as duplicate of…** another item (the original's count goes up). Feature requests list "most requested" first by default.
+  - Each status change is logged and updates `status_changed_at`.
+- **Notifications:**
+  - A new item emails `HUB_ADMIN_EMAIL` (owner-email design): type, title, workspace, and a link to the admin page.
+  - When the status changes to `planned`, `released` or `declined`, the submitter gets a short email in the owner-email design: *"Update on your request: {title} — {status label}"*, with the admin note.
+  - Both go through the queue.
+- **Usage report:** add "Feedback: new bugs / new feature requests (7d)" to `hub:stats` and the weekly email.
+
+**Other places**
+- **Export:** add `feedback.csv` (the workspace's own submissions, without user agent) to the data export.
+- **Delete account:** delete the workspace's feedback and its attachments.
+- **Privacy page placeholder:** add one line: *"If you send us feedback, we store it with your account to review and reply to it."*
+- **About page section 7** links to "Send feedback" for logged-in users.
+
+**Not in scope:** public voting boards or a public roadmap, comments or threads on feedback, and in-app chat.
+
+**Done when (tests):**
+- [ ] `/about` is public, renders the Markdown, shows the free limits from config, and has meta tags; app pages have `noindex`.
+- [ ] Bug report saves with page URL and user agent; screenshots are validated (type, size, count), stored on the feedback disk and served only to the submitter's workspace and the admin.
+- [ ] A feature request without the consent tick is rejected; with it, `consent_version` and `consented_at` are stored.
+- [ ] Rate limit at 10 per hour.
+- [ ] "My feedback" shows only the workspace's own items, with status and admin note.
+- [ ] The admin page returns 404 for non-admins, for the admin email without 2FA, and for an unverified admin email; the admin can change status, add a note and mark duplicates; request counts are correct.
+- [ ] The new-item email goes to the admin; the status-change email goes to the submitter only for planned, released and declined.
+- [ ] Export includes `feedback.csv`; account deletion removes feedback and files.
+- [ ] Larastan, Pint, full test suite green; `npm run build` passes.
+
+**AG notes:**
+> 
+
 ------------------------------------------------------------------------
 
 ## 10. Deviations (AG writes here)
