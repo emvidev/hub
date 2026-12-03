@@ -17,7 +17,7 @@ Ordered checklist for deploying and verifying Hub on a **DigitalOcean Droplet** 
 - [ ] Verify `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, and `SESSION_SECURE_COOKIE=true`.
 - [ ] Set `TRUSTED_PROXIES`: leave empty on a droplet where nginx faces the internet directly; if behind Cloudflare or a DigitalOcean Load Balancer, list only their IP ranges / private LB IP.
 - [ ] Keep `HUB_EXPORT_DISK=local`, `HUB_LOGO_DISK=public`, and `HUB_FEEDBACK_DISK=local` (if you ever move to multi-server or ephemeral containers, switch to S3-compatible object storage).
-- [ ] Provision **DigitalOcean Managed MySQL or Postgres** (automatic daily backups and point-in-time restore). If running MySQL/Postgres on the droplet instead, bind it to `127.0.0.1` and run a nightly `mysqldump` / `pg_dump` copied **off the droplet** (e.g. to DigitalOcean Spaces).
+- [ ] MySQL runs on the droplet, bound to `127.0.0.1` (see `droplet-setup.md` step 6).
 
 ## 3. Backups
 - [ ] Hub backs up its database every night to `storage/app/private/backups` (Spatie). DigitalOcean droplet backups cover the server.

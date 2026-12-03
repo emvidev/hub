@@ -1091,7 +1091,7 @@ Use `search-docs` for Laravel's Resend mailer, and check Resend's current webhoo
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
 
 ### Phase 16 — Backups with spatie/laravel-backup
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** the owner wants each app to back itself up with **`spatie/laravel-backup`**, not a server shell script. Hub runs on a shared DigitalOcean droplet (Singapore) with MySQL on the droplet. Backups go **off the droplet** to a DigitalOcean Space, `emvi-backups` in `sgp1`, shared by all EMVI apps with one folder per app. DigitalOcean droplet backups are a separate second layer that the owner enables.
 
@@ -1147,7 +1147,7 @@ Use `search-docs` for Laravel's Resend mailer, and check Resend's current webhoo
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
 
 ### Phase 17 — Sign in with Google and Apple, version in the app footer, mobile-first login and register
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** owner request.
 - Fewer abandoned sign-ups: let people sign in with **Google** and **Apple**, no new password.
@@ -1228,7 +1228,7 @@ Do this after Phase 16. Use the Phase 12 design system (`DESIGN.md`).
 - **Privacy policy:** mention that signing in with Google or Apple shares name and email with Hub.
 
 ### Phase 18 — Clients: business, legal entity and person in charge
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** today a client mixes three different things in one flat form.
 - **"Client name"** (required) and **"Company"** (optional) don't say which is the business and which is the person.
@@ -1405,6 +1405,8 @@ Do this **before anything else in this phase**, and only after Phases 16 and 17 
 | 15 | 2026-12-03 | APPROVED | Commit `03e100d`. Sends through Resend's API (`resend/resend-php` added, Postmark mailer removed). `StoreResendMessageId` listens to `MessageSent` and saves `X-Resend-Email-ID` into `email_logs.provider_message_id` (auto-discovered; `event:list` confirms). `ResendWebhookController` verifies the Svix signature on the raw body (several `v1,` signatures accepted, `hash_equals`, 5-minute window), returns 404 without a secret and 401 for a bad or stale signature, maps a permanent `email.bounced` to bounced and `email.complained` to complained, and keeps every earlier safety rule (row locks, no-op on repeat, late bounce for an old address ignored). Docs and env template updated. 133 tests, Larastan, Pint green. Reviewer fixed the last "Postmark" mention in `PRODUCT.md`. Owner to do: in Resend, verify the domain, create a sending-only API key, and add the webhook for `email.bounced` and `email.complained` once the site is live. |
 | 16 | 2026-12-03 | APPROVED | Commit `b7280be`. The `backups` disk has its own `BACKUP_SPACES_*` keys and root `hub`. Only `public/logos` and `private/feedback` plus the MySQL dump (single transaction) are backed up; spatie skips folders that don't exist yet. AES-256 archive password. Retention 7 / 30 / 8w / 6m, capped at 5000 MB. Clean, run and monitor are scheduled at 02:00, 02:30 and 03:00 UTC, production only. Alerts go to `HUB_ADMIN_EMAIL` on problems only (`BackupNotifiable` returns no recipient when it's empty). Docs updated. 143 tests, Larastan, Pint green. Owner: `BACKUP_ARCHIVE_PASSWORD` **must** be set in prod; if it's empty, archives are silently unencrypted. |
 | 17 | 2026-12-03 | CHANGES REQUESTED | Commit `b675e49`. Good: provider whitelist plus "configured" check (404 otherwise), Apple callback CSRF-exempt, verified-email rule, 2FA hand-off through `login.id` and `TwoFactorAuthenticationChallenged`, password-less users can't log in with an empty password, the last sign-in method can't be removed, export and deletion covered, version and build via `REVISION`, form-first mobile layout. **Two blocking issues**, see "Phase 17 — required fixes". |
+| 16 + 17 fixes | 2026-12-03 | APPROVED | Commits `954a85d` and `bb4ffda`. Backups are now Spatie, **database only**, on the local `backups` disk (`storage/app/private/backups`), unencrypted, `backup:clean` at 02:00 and `backup:run --only-db` at 02:30 UTC, production only, kept for 3 days; the Spaces disk and the s3 package are removed. Apple uses `stateless()` for redirect and callback; Google stays stateful. Linking a social login to an **unverified** existing user first clears the password, two-factor, passkeys and remember token and deletes the user's sessions; tested. One leftover: Spatie still emails `HUB_ADMIN_EMAIL` if a backup **fails** (no success emails). Kept, as it costs nothing to set up; turn it off on request. The reviewer removed the leftover `BACKUP_*` lines from `.env.production.example` and the stale backup lines in the docs. |
+| 18 | 2026-12-03 | APPROVED | Commit `1231122`. Migrations consolidated to 14 files (one per table, `country_code` gone, `password` nullable from the start). The reviewer rebuilt the schema from empty and confirmed the final columns of `users`, `workspaces`, `charges` and `email_logs`; AG's `SHOW CREATE TABLE` comparison is in section 10. `clients` is created in the business / legal entity / PIC shape. `displayName()` = `name`, reminders greet `greetingName()` (PIC, falling back to the business name), and there's a Business / Individual switch in the form. 148 tests, Larastan, Pint green. **Owner:** rebuild the prod database once (section F) before deploying. |
 
 **Phase 1 — required fixes**
 

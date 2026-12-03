@@ -2,8 +2,8 @@
 
 **This droplet is shared by EMVI's apps.** Hub is the first; others can be added later. So the guide has two kinds of steps:
 
-- **Server-wide, done once:** steps 1–5, the PHP-FPM reload rule in step 9, the origin certificate in step 11, rclone and the backup user in step 14, and step 15. Named generically (`emvi` user, `freemium-droplet.sgp1.emvi` hostname, `99-apps.ini`, `origin.pem`, `emvi-backups`), never after one app.
-- **Per app, repeated for each app:** its database and DB user (step 6), folder `/var/www/<app>` and GitHub deploy key (7), `.env` (8), deploy script `~/deploy-<app>.sh` (9–10), nginx site (11), Supervisor worker (12), cron line (13) and a line in the backup script (14). Below they're written for `hub`; for another app, replace `hub` with its name.
+- **Server-wide, done once:** steps 1–5, the PHP-FPM reload rule in step 9, the origin certificate in step 11, and step 15. Named generically (`emvi` user, `freemium-droplet.sgp1.emvi` hostname, `99-apps.ini`, `origin.pem`), never after one app.
+- **Per app, repeated for each app:** its database and DB user (step 6), folder `/var/www/<app>` and GitHub deploy key (7), `.env` (8), deploy script `~/deploy-<app>.sh` (9–10), nginx site (11), Supervisor worker (12) and cron line (13). Each app backs up its own database with Spatie (14). Below they're written for `hub`; for another app, replace `hub` with its name.
 
 Watch memory as apps are added: each app's queue worker uses ~50–100 MB. 2 GB with swap is fine for a few small apps; resize when DigitalOcean's memory alert fires.
 
@@ -494,7 +494,7 @@ Hub backs up its database every night to `storage/app/private/backups` (Spatie).
 - **DigitalOcean → Monitoring → Create alert policy:** CPU > 80% for 5 min, Memory > 80% for 5 min, Disk > 80%. Send them to `you@example.com`. Install the agent if prompted: `$ curl -sSL https://repos.insights.digitalocean.com/install.sh | sudo bash`.
 - **Uptime:** in DigitalOcean → Monitoring → **Uptime**, add a check on `https://hub.example.com/up` with an email alert.
 - **Error tracking:** Nightwatch (token in the shared `.env`, agent in step 12).
-- **Logs:** `/var/www/hub/shared/storage/logs/laravel-YYYY-MM-DD.log` (14 days kept), plus `worker.log`; backups log to `/home/emvi/backup.log`.
+- **Logs:** `/var/www/hub/shared/storage/logs/laravel-YYYY-MM-DD.log` (14 days kept), plus `worker.log` and `nightwatch.log`. Database backups: `/var/www/hub/shared/storage/app/private/backups/`.
 
 ---
 
