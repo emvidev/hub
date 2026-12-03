@@ -105,13 +105,13 @@ it('imports valid CSV rows, skips invalid and duplicate rows, and respects the c
     ]);
 
     $csvContent = implode("\n", [
-        'type,name,legal_name,contact_name,email,phone,address,notes',
-        'business,Studio A,PT Studio A,Alice,alice@example.com,111,Addr 1,Note 1',
-        'business,,Missing Name,NoName,bad@example.com,222,,',
-        'business,Studio Dup,,Duplicate,dup@example.com,333,,',
-        'business,Studio Bad,,Invalid Email,not-valid-email,444,,',
-        'business,Studio B,,Bob,bob@example.com,555,,',
-        'business,Studio C,,Charlie,charlie@example.com,666,,',
+        'name,address,contact_name,email,phone,notes',
+        'Studio A,Addr 1,Alice,alice@example.com,111,Note 1',
+        ',,NoName,bad@example.com,222,',
+        'Studio Dup,,Duplicate,dup@example.com,333,',
+        'Studio Bad,,Invalid Email,not-valid-email,444,',
+        'Studio B,,Bob,bob@example.com,555,',
+        'Studio C,,Charlie,charlie@example.com,666,',
     ]);
 
     $file = UploadedFile::fake()->createWithContent('clients.csv', $csvContent);

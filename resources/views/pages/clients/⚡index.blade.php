@@ -30,29 +30,15 @@ new #[Title('Clients')] class extends Component
 
     public int $perPage = 10;
 
-    public string $clientType = Client::TYPE_BUSINESS;
-
     public string $name = '';
 
-    public string $legalName = '';
-
-    public string $taxId = '';
-
     public string $contactName = '';
-
-    public string $contactRole = '';
 
     public string $email = '';
 
     public string $phone = '';
 
     public string $address = '';
-
-    public bool $billingSameAsBusiness = true;
-
-    public string $billingAddress = '';
-
-    public bool $showLegalSection = false;
 
     public string $notes = '';
 
@@ -116,18 +102,11 @@ new #[Title('Clients')] class extends Component
         Gate::authorize('update', $client);
 
         $this->editingClientId = $client->id;
-        $this->clientType = in_array($client->type, Client::TYPES, true) ? $client->type : Client::TYPE_BUSINESS;
         $this->name = $client->name;
-        $this->legalName = $client->legal_name ?? '';
-        $this->taxId = $client->tax_id ?? '';
         $this->contactName = $client->contact_name ?? '';
-        $this->contactRole = $client->contact_role ?? '';
         $this->email = $client->email ?? '';
         $this->phone = $client->phone ?? '';
         $this->address = $client->address ?? '';
-        $this->billingAddress = $client->billing_address ?? '';
-        $this->billingSameAsBusiness = $this->billingAddress === '';
-        $this->showLegalSection = $this->legalName !== '' || $this->taxId !== '' || ! $this->billingSameAsBusiness;
         $this->notes = $client->notes ?? '';
         $this->remindersEnabled = $client->reminders_enabled;
         $this->showClientModal = true;
@@ -145,35 +124,21 @@ new #[Title('Clients')] class extends Component
         }
 
         $validated = $this->validate([
-            'clientType' => ['required', 'in:business,individual'],
             'name' => ['required', 'string', 'max:255'],
-            'legalName' => ['nullable', 'string', 'max:255'],
-            'taxId' => ['nullable', 'string', 'max:32'],
             'contactName' => ['nullable', 'string', 'max:255'],
-            'contactRole' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],
-            'billingAddress' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'remindersEnabled' => ['boolean'],
         ]);
 
-        $isBusiness = $validated['clientType'] === Client::TYPE_BUSINESS;
-
         $data = [
-            'type' => $validated['clientType'],
             'name' => trim($validated['name']),
-            'legal_name' => $isBusiness && trim((string) $validated['legalName']) !== '' ? trim((string) $validated['legalName']) : null,
-            'tax_id' => $isBusiness && trim((string) $validated['taxId']) !== '' ? trim((string) $validated['taxId']) : null,
-            'contact_name' => $isBusiness && trim((string) $validated['contactName']) !== '' ? trim((string) $validated['contactName']) : null,
-            'contact_role' => $isBusiness && trim((string) $validated['contactRole']) !== '' ? trim((string) $validated['contactRole']) : null,
+            'contact_name' => trim((string) $validated['contactName']) !== '' ? trim((string) $validated['contactName']) : null,
             'email' => $validated['email'] ?: null,
             'phone' => $validated['phone'] ?: null,
             'address' => $validated['address'] ?: null,
-            'billing_address' => $isBusiness && ! $this->billingSameAsBusiness && trim((string) $validated['billingAddress']) !== ''
-                ? trim((string) $validated['billingAddress'])
-                : null,
             'notes' => $validated['notes'] ?: null,
             'reminders_enabled' => $validated['remindersEnabled'],
         ];
@@ -262,7 +227,6 @@ new #[Title('Clients')] class extends Component
                 $search = '%'.$this->search.'%';
                 $query->where(function (Builder $query) use ($search): void {
                     $query->where('name', 'like', $search)
-                        ->orWhere('legal_name', 'like', $search)
                         ->orWhere('contact_name', 'like', $search)
                         ->orWhere('email', 'like', $search);
                 });
@@ -329,10 +293,7 @@ new #[Title('Clients')] class extends Component
 
     private function resetClientForm(): void
     {
-        $this->reset(['editingClientId', 'name', 'legalName', 'taxId', 'contactName', 'contactRole', 'email', 'phone', 'address', 'billingAddress', 'notes']);
-        $this->clientType = Client::TYPE_BUSINESS;
-        $this->billingSameAsBusiness = true;
-        $this->showLegalSection = false;
+        $this->reset(['editingClientId', 'name', 'contactName', 'email', 'phone', 'address', 'notes']);
         $this->remindersEnabled = true;
         $this->resetValidation();
     }

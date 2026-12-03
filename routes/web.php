@@ -30,9 +30,8 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     Route::livewire('dashboard', 'pages::dashboard.index')->name('dashboard');
     Route::livewire('clients', 'pages::clients.index')->name('clients.index');
     Route::get('clients/template', function () {
-        $csv = "\xEF\xBB\xBFtype,name,legal_name,tax_id,address,billing_address,contact_name,contact_role,email,phone,notes\n"
-            ."business,Kestrel Coffee,PT Kestrel Coffee Roasters,01.234.567.8-901.000,\"123 Main St, Portland OR\",,Avery Chen,Finance,avery@kestrel.test,+1 555 0100,Monthly retainer client\n"
-            ."individual,Maren Lind,,,\"45 Oak Ave, Seattle WA\",,,,maren@alder.test,+1 555 0199,One-off design client\n";
+        $csv = "\xEF\xBB\xBFname,address,contact_name,email,phone,notes\n"
+            ."Kestrel Coffee,\"123 Main St, Portland OR\",Avery Chen,avery@kestrel.test,+1 555 0100,Monthly retainer client\n";
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',

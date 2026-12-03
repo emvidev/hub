@@ -144,7 +144,6 @@ new #[Title('Client details')] class extends Component
             <div class="space-y-1.5">
                 <div class="flex flex-wrap items-center gap-2.5">
                     <x-ui.heading size="xl" level="1">{{ $client->name }}</x-ui.heading>
-                    <x-ui.status-pill status="neutral" :label="$client->isBusiness() ? __('Business') : __('Individual')" />
                     <x-ui.status-pill :status="$client->archived_at === null ? 'received' : 'neutral'" :label="$client->archived_at === null ? __('Active') : __('Archived')" />
                 </div>
                 @if ($client->secondaryLabel())
@@ -246,107 +245,46 @@ new #[Title('Client details')] class extends Component
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div class="min-w-0 space-y-6 lg:col-span-4">
-            @if ($client->isBusiness())
-                <x-ui.card>
-                    <x-ui.heading size="lg">{{ __('Business') }}</x-ui.heading>
-                    <dl class="mt-4 space-y-3 text-sm">
-                        <div>
-                            <dt class="text-xs font-medium text-ink-muted">{{ __('Business name') }}</dt>
-                            <dd class="mt-1 text-ink">{{ $client->name }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-medium text-ink-muted">{{ __('Business address') }}</dt>
-                            <dd class="mt-1 whitespace-pre-line text-ink">{{ $client->address ?: '—' }}</dd>
-                        </div>
-                    </dl>
-                </x-ui.card>
+            <x-ui.card>
+                <x-ui.heading size="lg">{{ __('Business') }}</x-ui.heading>
+                <dl class="mt-4 space-y-3 text-sm">
+                    <div>
+                        <dt class="text-xs font-medium text-ink-muted">{{ __('Business name') }}</dt>
+                        <dd class="mt-1 text-ink">{{ $client->name }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-ink-muted">{{ __('Address') }}</dt>
+                        <dd class="mt-1 whitespace-pre-line text-ink">{{ $client->address ?: '—' }}</dd>
+                    </div>
+                </dl>
+            </x-ui.card>
 
-                <x-ui.card>
-                    <x-ui.heading size="lg">{{ __('Person in charge') }}</x-ui.heading>
-                    <dl class="mt-4 space-y-3 text-sm">
-                        <div>
-                            <dt class="text-xs font-medium text-ink-muted">{{ __('Name') }}</dt>
-                            <dd class="mt-1 text-ink">
-                                {{ $client->contact_name ?: '—' }}@if ($client->contact_role) <span class="text-ink-muted">· {{ $client->contact_role }}</span>@endif
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-medium text-ink-muted">{{ __('Email') }}</dt>
-                            <dd class="mt-1 flex flex-wrap items-center gap-2 text-ink">
-                                <span>{{ $client->email ?: '—' }}</span>
-                                @if ($client->email_bounced_at !== null)
-                                    <x-ui.status-pill status="overdue" :label="__('Email bounced')" />
-                                @endif
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-medium text-ink-muted">{{ __('Phone') }}</dt>
-                            <dd class="mt-1 tabular-nums text-ink">{{ $client->phone ?: '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-medium text-ink-muted">{{ __('Reminders') }}</dt>
-                            <dd class="mt-1 text-ink">{{ $client->reminders_enabled ? __('Enabled') : __('Disabled') }}</dd>
-                        </div>
-                    </dl>
-                </x-ui.card>
-
-                <x-ui.card>
-                    <x-ui.heading size="lg">{{ __('Legal entity & billing') }}</x-ui.heading>
-                    @if ($client->legal_name || $client->tax_id || $client->billing_address)
-                        <dl class="mt-4 space-y-3 text-sm">
-                            @if ($client->legal_name)
-                                <div>
-                                    <dt class="text-xs font-medium text-ink-muted">{{ __('Legal name') }}</dt>
-                                    <dd class="mt-1 text-ink">{{ $client->legal_name }}</dd>
-                                </div>
+            <x-ui.card>
+                <x-ui.heading size="lg">{{ __('Person in charge') }}</x-ui.heading>
+                <dl class="mt-4 space-y-3 text-sm">
+                    <div>
+                        <dt class="text-xs font-medium text-ink-muted">{{ __('Name') }}</dt>
+                        <dd class="mt-1 text-ink">{{ $client->contact_name ?: '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-ink-muted">{{ __('Email') }}</dt>
+                        <dd class="mt-1 flex flex-wrap items-center gap-2 text-ink">
+                            <span>{{ $client->email ?: '—' }}</span>
+                            @if ($client->email_bounced_at !== null)
+                                <x-ui.status-pill status="overdue" :label="__('Email bounced')" />
                             @endif
-                            @if ($client->tax_id)
-                                <div>
-                                    <dt class="text-xs font-medium text-ink-muted">{{ __('Tax ID (NPWP)') }}</dt>
-                                    <dd class="mt-1 tabular-nums text-ink">{{ $client->tax_id }}</dd>
-                                </div>
-                            @endif
-                            <div>
-                                <dt class="text-xs font-medium text-ink-muted">{{ __('Billing address') }}</dt>
-                                <dd class="mt-1 whitespace-pre-line text-ink">{{ $client->billingAddress() ?: '—' }}</dd>
-                            </div>
-                        </dl>
-                    @else
-                        <p class="mt-3 text-sm text-ink-muted">
-                            <a href="{{ route('clients.index', ['q' => $client->name]) }}" wire:navigate class="underline decoration-border-subtle underline-offset-4 hover:text-ink">
-                                {{ __('Add legal details') }}
-                            </a>
-                        </p>
-                    @endif
-                </x-ui.card>
-            @else
-                <x-ui.card>
-                    <x-ui.heading size="lg">{{ __('Contact') }}</x-ui.heading>
-                    <dl class="mt-4 space-y-4 text-sm">
-                        <div>
-                            <dt class="text-xs font-medium text-ink-muted">{{ __('Email') }}</dt>
-                            <dd class="mt-1 flex flex-wrap items-center gap-2 text-ink">
-                                <span>{{ $client->email ?: '—' }}</span>
-                                @if ($client->email_bounced_at !== null)
-                                    <x-ui.status-pill status="overdue" :label="__('Email bounced')" />
-                                @endif
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-medium text-ink-muted">{{ __('Phone') }}</dt>
-                            <dd class="mt-1 tabular-nums text-ink">{{ $client->phone ?: '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-medium text-ink-muted">{{ __('Address') }}</dt>
-                            <dd class="mt-1 whitespace-pre-line text-ink">{{ $client->address ?: '—' }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs font-medium text-ink-muted">{{ __('Reminders') }}</dt>
-                            <dd class="mt-1 text-ink">{{ $client->reminders_enabled ? __('Enabled') : __('Disabled') }}</dd>
-                        </div>
-                    </dl>
-                </x-ui.card>
-            @endif
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-ink-muted">{{ __('Phone') }}</dt>
+                        <dd class="mt-1 tabular-nums text-ink">{{ $client->phone ?: '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium text-ink-muted">{{ __('Reminders') }}</dt>
+                        <dd class="mt-1 text-ink">{{ $client->reminders_enabled ? __('Enabled') : __('Disabled') }}</dd>
+                    </div>
+                </dl>
+            </x-ui.card>
 
             @if ($client->notes)
                 <x-ui.card>

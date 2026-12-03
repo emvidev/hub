@@ -26,7 +26,7 @@ class CreatePurchase
     /**
      * @param  array{
      *   client_id?: ?string,
-     *   inline_client?: array{type?: string, name: string, contact_name?: ?string, email?: ?string}|null,
+     *   inline_client?: array{name: string, contact_name?: ?string, email?: ?string}|null,
      *   catalog_item_id?: ?string,
      *   title: string,
      *   description?: ?string,
@@ -65,12 +65,10 @@ class CreatePurchase
                     ]);
                 }
 
-                $inlineType = $data['inline_client']['type'] ?? Client::TYPE_BUSINESS;
                 $client = Client::withoutGlobalScope('workspace')->create([
                     'workspace_id' => $workspace->id,
-                    'type' => in_array($inlineType, Client::TYPES, true) ? $inlineType : Client::TYPE_BUSINESS,
                     'name' => $data['inline_client']['name'],
-                    'contact_name' => $inlineType === Client::TYPE_BUSINESS && ($data['inline_client']['contact_name'] ?? '') !== '' ? $data['inline_client']['contact_name'] : null,
+                    'contact_name' => ($data['inline_client']['contact_name'] ?? '') !== '' ? $data['inline_client']['contact_name'] : null,
                     'email' => ($data['inline_client']['email'] ?? '') !== '' ? $data['inline_client']['email'] : null,
                 ]);
                 $clientId = $client->id;

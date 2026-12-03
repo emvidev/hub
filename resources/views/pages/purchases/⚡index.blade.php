@@ -206,7 +206,7 @@ new #[Title('Purchases')] class extends Component
                 $search = '%'.$this->search.'%';
                 $query->where(function (Builder $query) use ($search): void {
                     $query->where('title', 'like', $search)
-                        ->orWhereHas('client', fn (Builder $q) => $q->where('name', 'like', $search)->orWhere('legal_name', 'like', $search)->orWhere('contact_name', 'like', $search)->orWhere('email', 'like', $search));
+                        ->orWhereHas('client', fn (Builder $q) => $q->where('name', 'like', $search)->orWhere('contact_name', 'like', $search)->orWhere('email', 'like', $search));
                 });
             })
             ->when($this->filter === 'unpaid', fn (Builder $query): Builder => $query->whereHas('charges', fn (Builder $q) => $q->unpaid()->notVoid()))

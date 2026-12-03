@@ -83,14 +83,9 @@ class ExportWorkspaceData
         foreach (Client::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->orderBy('created_at')->cursor() as $client) {
             $rows[] = [
                 $client->id,
-                $client->type,
                 $client->name,
-                $client->legal_name,
-                $client->tax_id,
                 $client->address,
-                $client->billing_address,
                 $client->contact_name,
-                $client->contact_role,
                 $client->email,
                 $client->phone,
                 $client->notes,
@@ -102,7 +97,7 @@ class ExportWorkspaceData
         }
 
         return $this->buildCsv(
-            ['id', 'type', 'name', 'legal_name', 'tax_id', 'address', 'billing_address', 'contact_name', 'contact_role', 'email', 'phone', 'notes', 'reminders_enabled', 'email_bounced_at', 'archived_at', 'created_at'],
+            ['id', 'name', 'address', 'contact_name', 'email', 'phone', 'notes', 'reminders_enabled', 'email_bounced_at', 'archived_at', 'created_at'],
             $rows,
         );
     }

@@ -15,26 +15,11 @@ class Client extends Model
     /** @use HasFactory<ClientFactory> */
     use BelongsToWorkspace, HasFactory, HasUlids;
 
-    public const TYPE_BUSINESS = 'business';
-
-    public const TYPE_INDIVIDUAL = 'individual';
-
-    /** @var list<string> */
-    public const TYPES = [
-        self::TYPE_BUSINESS,
-        self::TYPE_INDIVIDUAL,
-    ];
-
     protected $fillable = [
         'workspace_id',
-        'type',
         'name',
-        'legal_name',
-        'tax_id',
         'address',
-        'billing_address',
         'contact_name',
-        'contact_role',
         'email',
         'phone',
         'notes',
@@ -44,7 +29,6 @@ class Client extends Model
     ];
 
     protected $attributes = [
-        'type' => self::TYPE_BUSINESS,
         'reminders_enabled' => true,
     ];
 
@@ -57,11 +41,6 @@ class Client extends Model
         ];
     }
 
-    public function isBusiness(): bool
-    {
-        return $this->type !== self::TYPE_INDIVIDUAL;
-    }
-
     public function displayName(): string
     {
         return $this->name;
@@ -69,24 +48,17 @@ class Client extends Model
 
     public function greetingName(): string
     {
-        if ($this->isBusiness() && is_string($this->contact_name) && $this->contact_name !== '') {
+        if (is_string($this->contact_name) && $this->contact_name !== '') {
             return $this->contact_name;
         }
 
         return $this->name;
     }
 
-    public function billingAddress(): ?string
-    {
-        return is_string($this->billing_address) && $this->billing_address !== ''
-            ? $this->billing_address
-            : $this->address;
-    }
-
     public function secondaryLabel(): ?string
     {
-        if ($this->isBusiness()) {
-            return is_string($this->contact_name) && $this->contact_name !== '' ? $this->contact_name : null;
+        if (is_string($this->contact_name) && $this->contact_name !== '') {
+            return $this->contact_name;
         }
 
         return is_string($this->email) && $this->email !== '' ? $this->email : null;

@@ -1358,7 +1358,7 @@ Do this **before anything else in this phase**, and only after Phases 16 and 17 
 3. Sign up again on the live site; any test accounts made before are gone.
 
 ### Phase 19 — Simplify clients: business + person in charge only
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
 **Why:** the owner finds Phase 18's client model overcomplicated. Owner decision: a client is a **business** with **one person in charge (PIC)**.
 - **No** type switch, **no** legal entity section, **no** PIC role.
@@ -1369,38 +1369,38 @@ Hub isn't live and the production database will be rebuilt, so **edit the existi
 **No new packages.**
 
 #### A. Data model
-- [ ] `clients` columns:
+- [x] `clients` columns:
   - `name`: business name, required, the display name everywhere;
   - `address`: business address, nullable;
   - `contact_name`: PIC name, nullable;
   - `email`: PIC email, the reminder recipient;
   - `phone`: PIC phone;
   - `notes`, `reminders_enabled`, `email_bounced_at`, `archived_at`, timestamps, and the indexes on `workspace_id` + `archived_at` and `workspace_id` + `email`.
-- [ ] **Remove:** `type`, `legal_name`, `tax_id`, `billing_address`, `contact_role`, the `workspace_id` + `type` index, `Client::TYPE_*`/`TYPES`, `isBusiness()`, `billingAddress()`, and the factory's `business()`/`individual()` states.
-- [ ] Keep `displayName()` = `name`. Keep `greetingName()`, now simply `contact_name` when set, otherwise `name`.
+- [x] **Remove:** `type`, `legal_name`, `tax_id`, `billing_address`, `contact_role`, the `workspace_id` + `type` index, `Client::TYPE_*`/`TYPES`, `isBusiness()`, `billingAddress()`, and the factory's `business()`/`individual()` states.
+- [x] Keep `displayName()` = `name`. Keep `greetingName()`, now simply `contact_name` when set, otherwise `name`.
 
 #### B. Form (create and edit, everywhere a client is created)
-- [ ] Two small groups, no switch, nothing collapsed:
+- [x] Two small groups, no switch, nothing collapsed:
   1. **Business:** Business name\*, Address.
   2. **Person in charge:** Name, Email (help text: "Payment reminders are sent here."), Phone.
-- [ ] Then Internal notes and the "Allow email reminders" switch, as today. Single column on mobile.
+- [x] Then Internal notes and the "Allow email reminders" switch, as today. Single column on mobile.
 
 #### C. Everywhere else
-- [ ] **Lists and pickers:** business name on the main line, PIC name (or email when there's no name) on the muted second line.
-- [ ] **Client detail page:** two sections, **Business** and **Person in charge**. Remove the legal and billing section and the "Add legal details" link.
-- [ ] **Search** matches `name`, `contact_name` and `email`.
-- [ ] **CSV import, template and export:** columns `name` (required), `address`, `contact_name`, `email`, `phone`, `notes`. The template has one example row.
-- [ ] Remove every mention of type, legal name, tax ID, billing address and role from views, translations, docs and tests.
+- [x] **Lists and pickers:** business name on the main line, PIC name (or email when there's no name) on the muted second line.
+- [x] **Client detail page:** two sections, **Business** and **Person in charge**. Remove the legal and billing section and the "Add legal details" link.
+- [x] **Search** matches `name`, `contact_name` and `email`.
+- [x] **CSV import, template and export:** columns `name` (required), `address`, `contact_name`, `email`, `phone`, `notes`. The template has one example row.
+- [x] Remove every mention of type, legal name, tax ID, billing address and role from views, translations, docs and tests.
 
 #### D. Tests
-- [ ] Update the Phase 18 tests to the simple model:
+- [x] Update the Phase 18 tests to the simple model:
   - create and edit a client;
   - a reminder goes to the PIC email and greets the PIC name, falling back to the business name;
   - search by PIC name;
   - import and export columns.
-- [ ] Bounce tests stay green.
-- [ ] Playwright screenshot of the create form at 390 px and desktop, light and dark.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push**: the owner pushes and deploys on their own call.
+- [x] Bounce tests stay green.
+- [x] Playwright screenshot of the create form at 390 px and desktop, light and dark.
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push**: the owner pushes and deploys on their own call.
 
 ## 10. Deviations (AG writes here)
 

@@ -2,7 +2,7 @@
     <form wire:submit="importCsv" class="flex min-h-0 flex-1 flex-col">
         <div class="shrink-0 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
             <x-ui.heading size="lg">{{ __('Import clients from CSV') }}</x-ui.heading>
-            <x-ui.text class="mt-0.5">{{ __('Header columns: type, name (required), legal_name, tax_id, address, billing_address, contact_name, contact_role, email, phone, notes. Max 1,000 rows.') }}</x-ui.text>
+            <x-ui.text class="mt-0.5">{{ __('Header columns: name (required), address, contact_name, email, phone, notes. Max 1,000 rows.') }}</x-ui.text>
         </div>
 
         <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">

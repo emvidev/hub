@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\ExportWorkspaceData;
 use App\Actions\ImportClients;
 use App\Jobs\SendClientReminderJob;
 use App\Mail\ClientPaymentReminderMail;
@@ -12,9 +13,10 @@ use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
-it('creates and edits business and individual clients and clears business fields when switching to individual', function () {
+it('creates and edits a client with business and person in charge fields', function () {
     $user = User::factory()->create();
     $workspace = Workspace::factory()->create();
     $workspace->users()->attach($user->id, ['role' => 'owner']);
@@ -22,72 +24,41 @@ it('creates and edits business and individual clients and clears business fields
     Livewire::actingAs($user)
         ->test('pages::clients.index')
         ->call('startCreating')
-        ->set('clientType', Client::TYPE_BUSINESS)
         ->set('name', 'Kopi Senja')
         ->set('address', 'Jl. Kemang Raya No. 12, Jakarta')
         ->set('contactName', 'Rani Putri')
-        ->set('contactRole', 'Finance')
         ->set('email', 'rani@kopisenja.test')
         ->set('phone', '+62 812 1111 2222')
-        ->set('legalName', 'PT Kopi Senja Nusantara')
-        ->set('taxId', '01.234.567.8-901.000')
-        ->set('billingSameAsBusiness', false)
-        ->set('billingAddress', 'Jl. Sudirman Kav. 50, Jakarta')
         ->call('saveClient')
         ->assertHasNoErrors();
 
-    $business = Client::withoutGlobalScope('workspace')
+    $client = Client::withoutGlobalScope('workspace')
         ->where('workspace_id', $workspace->id)
         ->where('name', 'Kopi Senja')
         ->firstOrFail();
 
-    expect($business->type)->toBe(Client::TYPE_BUSINESS)
-        ->and($business->isBusiness())->toBeTrue()
-        ->and($business->legal_name)->toBe('PT Kopi Senja Nusantara')
-        ->and($business->tax_id)->toBe('01.234.567.8-901.000')
-        ->and($business->address)->toBe('Jl. Kemang Raya No. 12, Jakarta')
-        ->and($business->billing_address)->toBe('Jl. Sudirman Kav. 50, Jakarta')
-        ->and($business->billingAddress())->toBe('Jl. Sudirman Kav. 50, Jakarta')
-        ->and($business->contact_name)->toBe('Rani Putri')
-        ->and($business->contact_role)->toBe('Finance')
-        ->and($business->displayName())->toBe('Kopi Senja')
-        ->and($business->greetingName())->toBe('Rani Putri')
-        ->and($business->secondaryLabel())->toBe('Rani Putri');
+    expect($client->address)->toBe('Jl. Kemang Raya No. 12, Jakarta')
+        ->and($client->contact_name)->toBe('Rani Putri')
+        ->and($client->email)->toBe('rani@kopisenja.test')
+        ->and($client->phone)->toBe('+62 812 1111 2222')
+        ->and($client->displayName())->toBe('Kopi Senja')
+        ->and($client->greetingName())->toBe('Rani Putri')
+        ->and($client->secondaryLabel())->toBe('Rani Putri');
 
-    // Switch that client from Business to Individual and verify business-only fields are cleared
     Livewire::actingAs($user)
         ->test('pages::clients.index')
-        ->call('editClient', $business->id)
-        ->set('clientType', Client::TYPE_INDIVIDUAL)
-        ->set('name', 'Rani Putri')
+        ->call('editClient', $client->id)
+        ->set('name', 'Kopi Senja Updated')
+        ->set('contactName', '')
         ->call('saveClient')
         ->assertHasNoErrors();
 
-    $business->refresh();
+    $client->refresh();
 
-    expect($business->type)->toBe(Client::TYPE_INDIVIDUAL)
-        ->and($business->isBusiness())->toBeFalse()
-        ->and($business->legal_name)->toBeNull()
-        ->and($business->tax_id)->toBeNull()
-        ->and($business->billing_address)->toBeNull()
-        ->and($business->contact_name)->toBeNull()
-        ->and($business->contact_role)->toBeNull()
-        ->and($business->greetingName())->toBe('Rani Putri')
-        ->and($business->secondaryLabel())->toBe('rani@kopisenja.test');
-});
-
-it('falls back billingAddress to business address when billing_address is null', function () {
-    $workspace = Workspace::factory()->create();
-    $client = Client::factory()->business()->create([
-        'workspace_id' => $workspace->id,
-        'address' => 'Jl. Merdeka No. 10',
-        'billing_address' => null,
-    ]);
-
-    expect($client->billingAddress())->toBe('Jl. Merdeka No. 10');
-
-    $client->update(['billing_address' => 'PO Box 99']);
-    expect($client->fresh()->billingAddress())->toBe('PO Box 99');
+    expect($client->name)->toBe('Kopi Senja Updated')
+        ->and($client->contact_name)->toBeNull()
+        ->and($client->greetingName())->toBe('Kopi Senja Updated')
+        ->and($client->secondaryLabel())->toBe('rani@kopisenja.test');
 });
 
 it('greets the person in charge in reminder emails and falls back to business name when blank', function () {
@@ -102,14 +73,14 @@ it('greets the person in charge in reminder emails and falls back to business na
 
     $item = CatalogItem::factory()->create(['workspace_id' => $workspace->id]);
 
-    $withPic = Client::factory()->business()->create([
+    $withPic = Client::factory()->create([
         'workspace_id' => $workspace->id,
         'name' => 'Studio Barat',
         'contact_name' => 'Budi Santoso',
         'email' => 'budi@studiobarat.test',
     ]);
 
-    $withoutPic = Client::factory()->business()->create([
+    $withoutPic = Client::factory()->create([
         'workspace_id' => $workspace->id,
         'name' => 'Kopi Timur',
         'contact_name' => null,
@@ -134,7 +105,7 @@ it('greets the person in charge in reminder emails and falls back to business na
         'charge_id' => $charge1->id,
         'client_id' => $withPic->id,
         'recipient_email' => 'budi@studiobarat.test',
-        'dedupe_key' => "phase18_pic:{$charge1->id}",
+        'dedupe_key' => "phase19_pic:{$charge1->id}",
         'status' => 'queued',
     ]);
 
@@ -165,7 +136,7 @@ it('greets the person in charge in reminder emails and falls back to business na
         'charge_id' => $charge2->id,
         'client_id' => $withoutPic->id,
         'recipient_email' => 'billing@kopitimur.test',
-        'dedupe_key' => "phase18_fallback:{$charge2->id}",
+        'dedupe_key' => "phase19_fallback:{$charge2->id}",
         'status' => 'queued',
     ]);
 
@@ -177,67 +148,65 @@ it('greets the person in charge in reminder emails and falls back to business na
     });
 });
 
-it('imports Phase 18 CSV columns and serves the updated template header', function () {
+it('imports and exports simplified CSV columns and serves the updated template', function () {
+    Storage::fake('local');
+    config()->set('hub.export_disk', 'local');
+
     $user = User::factory()->create();
     $workspace = Workspace::factory()->create();
     $workspace->users()->attach($user->id, ['role' => 'owner']);
 
     $response = $this->actingAs($user)->get(route('clients.template'));
     $response->assertOk();
-    expect($response->getContent())->toContain('type,name,legal_name,tax_id,address,billing_address,contact_name,contact_role,email,phone,notes');
+    expect($response->getContent())->toContain('name,address,contact_name,email,phone,notes');
 
     $csv = implode("\n", [
-        'type,name,legal_name,tax_id,address,billing_address,contact_name,contact_role,email,phone,notes',
-        'business,Warung Nusantara,PT Warung Nusantara,01.111.222.3-444.000,Jl. Melati 1,Jl. Anggrek 2,Sari Dewi,Accounting,sari@warung.test,+628111,VIP',
-        'individual,Avery Chen,,,,,,,"avery@chen.test",+628222,Freelancer',
+        'name,address,contact_name,email,phone,notes',
+        'Warung Nusantara,Jl. Melati 1,Sari Dewi,sari@warung.test,+628111,VIP',
     ]);
 
     $file = UploadedFile::fake()->createWithContent('clients.csv', $csv);
     $result = app(ImportClients::class)->handle($file->getRealPath(), $workspace);
 
-    expect($result['imported'])->toBe(2);
+    expect($result['imported'])->toBe(1);
 
-    $biz = Client::withoutGlobalScope('workspace')->where('name', 'Warung Nusantara')->firstOrFail();
-    $ind = Client::withoutGlobalScope('workspace')->where('name', 'Avery Chen')->firstOrFail();
+    $client = Client::withoutGlobalScope('workspace')->where('name', 'Warung Nusantara')->firstOrFail();
 
-    expect($biz->type)->toBe(Client::TYPE_BUSINESS)
-        ->and($biz->legal_name)->toBe('PT Warung Nusantara')
-        ->and($biz->tax_id)->toBe('01.111.222.3-444.000')
-        ->and($biz->address)->toBe('Jl. Melati 1')
-        ->and($biz->billing_address)->toBe('Jl. Anggrek 2')
-        ->and($biz->contact_name)->toBe('Sari Dewi')
-        ->and($biz->contact_role)->toBe('Accounting')
-        ->and($biz->email)->toBe('sari@warung.test')
-        ->and($ind->type)->toBe(Client::TYPE_INDIVIDUAL)
-        ->and($ind->legal_name)->toBeNull()
-        ->and($ind->contact_name)->toBeNull();
+    expect($client->address)->toBe('Jl. Melati 1')
+        ->and($client->contact_name)->toBe('Sari Dewi')
+        ->and($client->email)->toBe('sari@warung.test')
+        ->and($client->phone)->toBe('+628111')
+        ->and($client->notes)->toBe('VIP');
+
+    $zipPath = app(ExportWorkspaceData::class)->handle($workspace);
+    $zip = new ZipArchive;
+    expect($zip->open(Storage::disk('local')->path($zipPath)))->toBeTrue();
+    $exportedClients = (string) $zip->getFromName('clients.csv');
+    $zip->close();
+
+    expect($exportedClients)->toContain('id,name,address,contact_name,email,phone,notes,reminders_enabled,email_bounced_at,archived_at,created_at')
+        ->and($exportedClients)->toContain('Warung Nusantara');
 });
 
-it('matches legal_name and contact_name in client search and supports factory states', function () {
+it('matches contact_name in client search', function () {
     $user = User::factory()->create();
     $workspace = Workspace::factory()->create();
     $workspace->users()->attach($user->id, ['role' => 'owner']);
 
-    $biz = Client::factory()->business()->create([
+    Client::factory()->create([
         'workspace_id' => $workspace->id,
         'name' => 'Alpha Retail',
-        'legal_name' => 'PT Alpha Retailindo Abadi',
         'contact_name' => 'Dewi Lestari',
     ]);
-    $ind = Client::factory()->individual()->create([
+    Client::factory()->create([
         'workspace_id' => $workspace->id,
-        'name' => 'Jonas Lindqvist',
+        'name' => 'Beta Bakery',
+        'contact_name' => 'Jonas Lindqvist',
     ]);
-
-    expect($biz->type)->toBe(Client::TYPE_BUSINESS)
-        ->and($ind->type)->toBe(Client::TYPE_INDIVIDUAL);
 
     Livewire::actingAs($user)
         ->test('pages::clients.index')
-        ->set('search', 'Retailindo')
-        ->assertSee('Alpha Retail')
-        ->assertDontSee('Jonas Lindqvist')
         ->set('search', 'Dewi Lestari')
         ->assertSee('Alpha Retail')
-        ->assertDontSee('Jonas Lindqvist');
+        ->assertDontSee('Beta Bakery');
 });
