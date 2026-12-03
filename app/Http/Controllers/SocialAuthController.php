@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
+use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 use Throwable;
@@ -33,7 +34,7 @@ class SocialAuthController
     {
         $this->abortUnlessValidProvider($provider);
 
-        return Socialite::driver($provider)->redirect();
+        return $this->driver($provider)->redirect();
     }
 
     public function callback(Request $request, string $provider, ActivityLogger $activities): RedirectResponse
@@ -41,7 +42,7 @@ class SocialAuthController
         $this->abortUnlessValidProvider($provider);
 
         try {
-            $socialUser = Socialite::driver($provider)->user();
+            $socialUser = $this->driver($provider)->user();
         } catch (Throwable) {
             return redirect()->route('login')->withErrors([
                 'email' => __('Could not sign in with :provider. Please try again or use your email.', ['provider' => ucfirst($provider)]),
@@ -84,7 +85,18 @@ class SocialAuthController
 
             if ($existingUser !== null) {
                 if ($existingUser->email_verified_at === null) {
-                    $existingUser->forceFill(['email_verified_at' => now()])->save();
+                    $existingUser->forceFill([
+                        'password' => null,
+                        'two_factor_secret' => null,
+                        'two_factor_recovery_codes' => null,
+                        'two_factor_confirmed_at' => null,
+                        'remember_token' => Str::random(60),
+                        'email_verified_at' => now(),
+                    ])->save();
+
+                    $existingUser->passkeys()->delete();
+                    $existingUser->socialAccounts()->where('provider', '!=', $provider)->delete();
+                    DB::table('sessions')->where('user_id', $existingUser->id)->delete();
                 }
 
                 SocialAccount::query()->create([
@@ -192,6 +204,17 @@ class SocialAuthController
         }
 
         return false;
+    }
+
+    private function driver(string $provider): Provider
+    {
+        $driver = Socialite::driver($provider);
+
+        if ($provider === SocialAccount::PROVIDER_APPLE && method_exists($driver, 'stateless')) {
+            return $driver->stateless();
+        }
+
+        return $driver;
     }
 
     private function abortUnlessValidProvider(string $provider): void

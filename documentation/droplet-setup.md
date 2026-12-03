@@ -309,6 +309,8 @@ EOF
 $ chmod +x ~/deploy-hub.sh
 ```
 
+> **If `~/deploy-hub.sh` was created earlier:** add `git rev-parse --short HEAD > REVISION` right after `cd "$RELEASE"` so the app footer and feedback reports include the commit SHA.
+
 **Never run `php artisan db:seed` on the server.** The seeder refuses in production anyway.
 
 ---

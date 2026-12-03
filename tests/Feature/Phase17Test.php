@@ -6,12 +6,13 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
 use Illuminate\Support\Facades\Auth;
-use Laravel\Socialite\Contracts\Provider;
+use Illuminate\Support\Facades\DB;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\User as SocialiteTwoUser;
 use Livewire\Livewire;
 
-function mockSocialiteUser(string $provider, array $attributes): void
+function mockSocialiteUser(string $provider, array $attributes, bool $expectStateless = false): void
 {
     $socialUser = new SocialiteTwoUser;
     $socialUser->id = $attributes['id'];
@@ -19,7 +20,10 @@ function mockSocialiteUser(string $provider, array $attributes): void
     $socialUser->email = $attributes['email'] ?? null;
     $socialUser->user = $attributes['raw'] ?? [];
 
-    $mock = Mockery::mock(Provider::class);
+    $mock = Mockery::mock(AbstractProvider::class);
+    if ($expectStateless) {
+        $mock->shouldReceive('stateless')->once()->andReturnSelf();
+    }
     $mock->shouldReceive('user')->once()->andReturn($socialUser);
 
     Socialite::shouldReceive('driver')->with($provider)->once()->andReturn($mock);
@@ -91,7 +95,7 @@ test('google social auth creates verified user, links existing verified email, r
     expect(Auth::check())->toBeFalse();
 });
 
-test('apple POST callback works without CSRF token and stores first-time name', function (): void {
+test('apple POST callback works statelessly with no session and stores first-time name', function (): void {
     config()->set('services.apple.client_id', 'com.hub.web');
     config()->set('services.apple.client_secret', 'apple-secret');
 
@@ -100,7 +104,7 @@ test('apple POST callback works without CSRF token and stores first-time name', 
         'name' => 'Apple First Name',
         'email' => 'apple-user@privaterelay.appleid.com',
         'raw' => ['email_verified' => 'true'],
-    ]);
+    ], expectStateless: true);
 
     $this->post(route('auth.social.callback', 'apple'))
         ->assertRedirect(route('dashboard'));
@@ -108,6 +112,47 @@ test('apple POST callback works without CSRF token and stores first-time name', 
     $user = User::where('email', 'apple-user@privaterelay.appleid.com')->firstOrFail();
     expect($user->name)->toBe('Apple First Name')
         ->and($user->socialAccounts()->where('provider', 'apple')->exists())->toBeTrue();
+});
+
+test('linking social login to an unverified existing user wipes password, 2fa, and sessions first', function (): void {
+    config()->set('services.google.client_id', 'g-id');
+    config()->set('services.google.client_secret', 'g-secret');
+
+    $attackerUser = User::factory()->create([
+        'email' => 'victim@example.test',
+        'password' => 'attacker-known-password',
+        'email_verified_at' => null,
+        'two_factor_secret' => encrypt('ATTACKER2FA'),
+        'two_factor_confirmed_at' => now(),
+    ]);
+
+    DB::table('sessions')->insert([
+        'id' => 'attacker-session-1',
+        'user_id' => $attackerUser->id,
+        'ip_address' => '127.0.0.1',
+        'user_agent' => 'AttackerBrowser',
+        'payload' => base64_encode('test'),
+        'last_activity' => time(),
+    ]);
+
+    mockSocialiteUser('google', [
+        'id' => 'g-real-owner',
+        'name' => 'Real Owner',
+        'email' => 'victim@example.test',
+        'raw' => ['email_verified' => true],
+    ]);
+
+    $this->get(route('auth.social.callback', 'google'))
+        ->assertRedirect(route('dashboard'));
+
+    $fresh = $attackerUser->fresh();
+    expect($fresh->email_verified_at)->not->toBeNull()
+        ->and($fresh->password)->toBeNull()
+        ->and($fresh->two_factor_secret)->toBeNull()
+        ->and($fresh->two_factor_confirmed_at)->toBeNull()
+        ->and(DB::table('sessions')->where('user_id', $attackerUser->id)->count())->toBe(0)
+        ->and(Auth::attempt(['email' => 'victim@example.test', 'password' => 'attacker-known-password']))->toBeFalse()
+        ->and(Auth::id())->toBe($attackerUser->id);
 });
 
 test('social sign-in redirects 2FA-enabled user to two-factor challenge instead of logging in', function (): void {
