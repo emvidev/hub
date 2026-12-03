@@ -964,7 +964,7 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 
 
 ### Phase 14 — Public About page and in-app feedback
-**Status:** READY FOR REVIEW
+**Status:** CHANGES REQUESTED
 
 **Why:** the owner wants one public page that explains everything about Hub, and a proper way for businesses to report bugs and request features. Feature requests must come with the business's consent that a request is reviewed first, that there's no guarantee it ships, that it depends on how useful and how often requested it is, and that some features may need a paid plan later. Do this after Phase 13 is approved. Use the Phase 12 design system.
 
@@ -1081,6 +1081,8 @@ This replaces the Phase 13 `mailto:` "Send feedback" link. Keep the `mailto:` on
 | 11/12 polish | 2026-12-03 | DONE | Commit `f0c837a`: five-status payment labels, "Payments", "Mark unpaid", compact empty states, empty amount field, IDR without ".00" (unit test), nowrap mail labels. |
 | 13 | 2026-12-03 | CHANGES REQUESTED | Commit `285d863`. Branded verify/reset emails with plain text and config-driven expiry; standalone error pages that don't touch the DB; trusted proxies with forced HTTPS in production; seeder guard; `.env.production.example`; launch checklist with a full smoke test; feedback and upgrade links gated on `SUPPORT_EMAIL`; plan card; `hub:stats` (counts only) with the weekly email; legal Markdown with HTML escaped. 118 tests, Larastan, Pint green. One storage problem that breaks exports and logos on common hosts, plus two small items, below. |
 | 13 | 2026-12-03 | APPROVED | Re-review of commits `c5861fa` and `f550d50`. **Storage:** export and logo disks are configurable; the ZIP is built in a temp file and `put` to the disk; downloads stream through the signed route; logo URLs come from the disk; prune and account deletion use the same disks; S3 test; checklist and `.env.production.example` updated; `queue:restart` added; `Hub` fallback. **Invoice number:** one shared editor (sheet on mobile, popover on desktop) on the purchase, client and dashboard rows, authorized on every action; next-number suggestion with padding; non-blocking duplicate warning; Undo; amber prompt within 7 days; digest deep link checked against the purchase; optional field on one-time creation. 123 tests, Larastan, Pint green. Three small carry-overs below. **Process:** Status was left at CHANGES REQUESTED; set READY FOR REVIEW when handing over. |
+| 13 carry-overs 1–3 | 2026-12-03 | DONE | Commit `cb200b9`: validation centralized in `SetChargeInvoiceNumber` (Undo tested at 51 chars), `invoice_number_set_at` drives the suggestion, string increment for long numbers, no-op saves skipped. |
+| 14 | 2026-12-03 | CHANGES REQUESTED | Commit `ae250e3`. About page is public, Markdown-driven with config limits, with meta, canonical and `noindex` on app pages. Feedback: bug/feature sheet, server-side `accepted` consent with version and timestamp, 10/hour limit, screenshots validated and served only to the workspace or the admin (MIME detected server-side), admin gate requires the verified admin email **and** 2FA with a 404 fallback, duplicate self-reference refused, status emails only for planned/released/declined, export and deletion covered. 131 tests, Larastan, Pint green. **But carry-overs 4 (security) and 5 (droplet checklist) were not done:** `bootstrap/app.php` still trusts `'*'`, and there's no `TRUSTED_PROXIES` or `forceRootUrl`. Those block launch. Details below. |
 
 **Phase 1 — required fixes**
 
@@ -1283,4 +1285,16 @@ After these, set Phase 13 to READY FOR REVIEW and stop.
    - **Mail:** DigitalOcean blocks outgoing SMTP ports on many droplets, so use Postmark's **API** transport (`MAIL_MAILER=postmark` with `POSTMARK_TOKEN`), not SMTP. Postmark's webhook must reach `https://your-domain/webhooks/postmark`.
    - **Deploys:** a short, ordered deploy script (pull, `composer install --no-dev`, `npm ci && npm run build`, `migrate --force`, cache commands, `queue:restart`, reload PHP-FPM), ideally with zero-downtime release folders (Forge/Ploi/Envoyer or a simple `releases/` + `current` symlink).
    - **Monitoring:** Nightwatch, plus DigitalOcean monitoring alerts for CPU, memory and disk above 80%. Logs rotate daily (`LOG_CHANNEL=daily`, keep 14 days).
+
+**Phase 14 — required fixes**
+
+1. **Do Phase 13 carry-over 4 (security) now.** On the droplet, `trustProxies(at: '*')` lets anyone bypass login throttling with a spoofed `X-Forwarded-For` and get a password-reset email that links to their own domain via `X-Forwarded-Host`. Follow carry-over 4 exactly: `TRUSTED_PROXIES` from env (empty = trust none), no `X-Forwarded-Host`, `URL::forceRootUrl(config('app.url'))` plus `forceScheme('https')` in production, and the three tests.
+2. **Do Phase 13 carry-over 5 (DigitalOcean droplet checklist)** in `documentation/launch-checklist.md` and `.env.production.example`, as written.
+
+**Phase 14 — nits (do now)**
+
+- **The admin's name shows up in the business's activity feed.** Status changes log an `Activity` with `actor_id` = the admin, so the dashboard's "Recent activity" shows "Feedback status updated · {your name}". Log it with `actor_id` null and show the actor as **"Hub team"** for `feedback.*` events, or keep feedback events out of the workspace feed entirely. Reviewer's preference: keep them out; "My feedback" already shows the status.
+- **Activity labels are raw event names.** The feed prints things like "Charge.invoice number set" (from `str_replace` on the event key). Add one map from event key to a human label (e.g. `charge.invoice_number_set` → "Invoice number updated", `charge.paid` → "Payment marked received", `purchase.paused` → "Purchase paused"), with a readable fallback, and use it on the dashboard and purchase activity lists.
+- **Duplicate cycles:** marking A as a duplicate of B when B is already a duplicate of A (or of something that points back to A) is allowed. Refuse it, or always point to the chain's root original, so request counts stay correct. One test.
+- **The test run reports 1 warning.** Find it and fix it (e.g. a deprecated call or a risky test).
 
