@@ -22,7 +22,7 @@ it('supports client CRUD, archive, restore, and returns 404 for another workspac
         ->test('pages::clients.index')
         ->call('startCreating')
         ->set('name', 'Avery Chen')
-        ->set('companyName', 'Kestrel Coffee')
+        ->set('contactName', 'Kestrel Coffee')
         ->set('email', 'avery@kestrel.test')
         ->call('saveClient')
         ->assertHasNoErrors();

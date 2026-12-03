@@ -1228,7 +1228,7 @@ Do this after Phase 16. Use the Phase 12 design system (`DESIGN.md`).
 - **Privacy policy:** mention that signing in with Google or Apple shares name and email with Hub.
 
 ### Phase 18 — Clients: business, legal entity and person in charge
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
 **Why:** today a client mixes three different things in one flat form.
 - **"Client name"** (required) and **"Company"** (optional) don't say which is the business and which is the person.
@@ -1280,24 +1280,24 @@ Set Phase 17 to READY FOR REVIEW after these, then continue with Phase 18.
 
 #### A0. First: consolidate all migrations (owner decision: Hub isn't live; prod will be rebuilt from scratch)
 Do this **before anything else in this phase**, and only after Phases 16 and 17 are committed.
-- [ ] **One migration per table, in its final shape.** Fold every follow-up migration into its table's `create_*` migration, and delete the follow-ups:
+- [x] **One migration per table, in its final shape.** Fold every follow-up migration into its table's `create_*` migration, and delete the follow-ups:
   - `users`: two-factor columns, and `password` nullable from the start (no `->change()`).
   - `workspaces`: final columns only. Fold in reminders enabled-at, payment details, invoice reminders, logo, brand colour, and **no `country_code`**.
   - `charges`: `invoice_number` and `invoice_number_set_at`.
   - `email_logs`: `provider_message_id`, indexed.
   - `clients`: created directly in the **Phase 18 shape** (section A), with no conversion code.
   - Keep as they are, one file each: `cache`, `jobs`, `passkeys`, `workspace_user`, `catalog_items`, `purchases`, `activities`, `feedback` with `feedback_attachments` (one file is fine), and `social_accounts`.
-- [ ] **Order:** file timestamps must create every table before any foreign key points to it. Keep Laravel's `0001_01_01_*` files for users, cache and jobs.
-- [ ] Every `down()` simply drops what its `up()` created.
-- [ ] **Prove nothing else changed.**
+- [x] **Order:** file timestamps must create every table before any foreign key points to it. Keep Laravel's `0001_01_01_*` files for users, cache and jobs.
+- [x] Every `down()` simply drops what its `up()` created.
+- [x] **Prove nothing else changed.**
   - On a local MySQL database, run `migrate:fresh` on the **old** set and save `SHOW CREATE TABLE` for every table. Then do the same with the new set and compare.
   - The only expected differences are in `clients`, plus `users.password` being nullable (as already intended), and possibly column order.
   - Record the result in section 10 (Deviations) with a one-line summary.
-- [ ] Run `migrate:fresh --seed` locally and check that the seeded app still works.
-- [ ] Add to section 10 (Deviations): **"Migrations consolidated before launch (owner decision). From launch on, schema changes are new migrations only; never edit a migration that has run in production."**
+- [x] Run `migrate:fresh --seed` locally and check that the seeded app still works.
+- [x] Add to section 10 (Deviations): **"Migrations consolidated before launch (owner decision). From launch on, schema changes are new migrations only; never edit a migration that has run in production."**
 
 #### A. Data model (`clients`, created directly in this shape; no data conversion)
-- [ ] `clients` columns after the change:
+- [x] `clients` columns after the change:
   - `type`: `business` or `individual`, default `business`.
   - `name`: the **business (trading) name**, or the person's full name for an individual. Required. Always the client's display name.
   - `legal_name`: the registered legal entity (e.g. "PT Maju Jaya Sejahtera"), nullable. Business only.
@@ -1307,13 +1307,13 @@ Do this **before anything else in this phase**, and only after Phases 16 and 17 
   - `contact_name` and `contact_role` (e.g. "Finance manager"): the PIC, both nullable. Business only.
   - `email` and `phone`: **the PIC's**, or the individual's. **Reminders keep going to `email`**, so bounce handling (`email_bounced_at`, the late-bounce rule) and `EmailLog.recipient_email` stay unchanged.
   - no `company_name` column.
-- [ ] `Client::displayName()` returns `name`.
-- [ ] Add `Client::greetingName()`: `contact_name` for a business when set, otherwise `name`.
-- [ ] `Client::billingAddress()` returns `billing_address ?? address`.
+- [x] `Client::displayName()` returns `name`.
+- [x] Add `Client::greetingName()`: `contact_name` for a business when set, otherwise `name`.
+- [x] `Client::billingAddress()` returns `billing_address ?? address`.
 
 #### B. Create and edit client (the modal on Clients, and anywhere else a client is created, e.g. the purchase create form)
-- [ ] At the top, a segmented control: **Business | Individual** (default Business).
-- [ ] **Business** shows three titled groups:
+- [x] At the top, a segmented control: **Business | Individual** (default Business).
+- [x] **Business** shows three titled groups:
   1. **Business:** Business name\* (help text: "The name your client is known by"), and Business address.
   2. **Person in charge:**
      - Name, and Role (placeholder "e.g. Finance");
@@ -1324,32 +1324,32 @@ Do this **before anything else in this phase**, and only after Phases 16 and 17 
      - Tax ID (NPWP);
      - a **"Billing address same as business address"** checkbox, checked by default; unchecking it reveals a Billing address field.
      When editing a client that has any of these filled in, open it expanded.
-- [ ] **Individual** shows Full name\*, Email ("Payment reminders are sent here."), Phone, Address.
-- [ ] Both types show Internal notes and the "Allow email reminders" switch, as today.
-- [ ] Switching type keeps what was typed in the shared fields. Business-only fields are cleared on save when the type is Individual.
-- [ ] **Mobile:** single column; the modal is a bottom sheet as today; the groups are separated by small headings, not cards inside cards.
+- [x] **Individual** shows Full name\*, Email ("Payment reminders are sent here."), Phone, Address.
+- [x] Both types show Internal notes and the "Allow email reminders" switch, as today.
+- [x] Switching type keeps what was typed in the shared fields. Business-only fields are cleared on save when the type is Individual.
+- [x] **Mobile:** single column; the modal is a bottom sheet as today; the groups are separated by small headings, not cards inside cards.
 
 #### C. Where clients are shown
-- [ ] **Lists and pickers** (clients list, purchase create client picker, purchases list, dashboard, digest): show `name` (the business) as the main line. The second, muted line is the PIC name for a business, and the email for an individual.
-- [ ] **Client detail page:** three sections, matching the form: Business, Person in charge, Legal entity & billing. A business with no legal details shows a quiet "Add legal details" link instead of empty rows. An individual shows one "Contact" section.
-- [ ] **Payment reminder email:** greets **`greetingName()`** ("Hi Sari,"). Any line naming the client's company uses `name`. Plain-text version too.
-- [ ] **Owner digest:** unchanged apart from using `displayName()` (now `name`).
-- [ ] **Search** matches `name`, `legal_name`, `contact_name` and `email`.
+- [x] **Lists and pickers** (clients list, purchase create client picker, purchases list, dashboard, digest): show `name` (the business) as the main line. The second, muted line is the PIC name for a business, and the email for an individual.
+- [x] **Client detail page:** three sections, matching the form: Business, Person in charge, Legal entity & billing. A business with no legal details shows a quiet "Add legal details" link instead of empty rows. An individual shows one "Contact" section.
+- [x] **Payment reminder email:** greets **`greetingName()`** ("Hi Sari,"). Any line naming the client's company uses `name`. Plain-text version too.
+- [x] **Owner digest:** unchanged apart from using `displayName()` (now `name`).
+- [x] **Search** matches `name`, `legal_name`, `contact_name` and `email`.
 
 #### D. Import, export, template
-- [ ] CSV columns: `type` (`business`/`individual`, default `business` when `legal_name` or `contact_name` is present, otherwise `individual`), `name` (required), `legal_name`, `tax_id`, `address`, `billing_address`, `contact_name`, `contact_role`, `email`, `phone`, `notes`.
-- [ ] Update the downloadable template, with one business row and one individual row as examples.
-- [ ] The data export (`clients.csv`) gets the new columns.
+- [x] CSV columns: `type` (`business`/`individual`, default `business` when `legal_name` or `contact_name` is present, otherwise `individual`), `name` (required), `legal_name`, `tax_id`, `address`, `billing_address`, `contact_name`, `contact_role`, `email`, `phone`, `notes`.
+- [x] Update the downloadable template, with one business row and one individual row as examples.
+- [x] The data export (`clients.csv`) gets the new columns.
 
 #### E. Tests
-- [ ] The consolidated migrations run from empty (`RefreshDatabase` already covers this), and the comparison in A0 is recorded.
-- [ ] Creating and editing a business and an individual; business-only fields are cleared when switching to Individual; billing address falls back to the business address.
-- [ ] A reminder greets the PIC by name, falling back to the business name, and is sent to the PIC email. Bounce flagging still works (existing tests stay green).
-- [ ] Import with the new columns works; the template download contains the new header.
-- [ ] Search finds a client by legal name and by PIC name.
-- [ ] Update `ClientFactory` with `business()` and `individual()` states.
-- [ ] Playwright screenshots of the create modal (Business, with Legal expanded, and Individual) at 390 px and desktop, light and dark.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
+- [x] The consolidated migrations run from empty (`RefreshDatabase` already covers this), and the comparison in A0 is recorded.
+- [x] Creating and editing a business and an individual; business-only fields are cleared when switching to Individual; billing address falls back to the business address.
+- [x] A reminder greets the PIC by name, falling back to the business name, and is sent to the PIC email. Bounce flagging still works (existing tests stay green).
+- [x] Import with the new columns works; the template download contains the new header.
+- [x] Search finds a client by legal name and by PIC name.
+- [x] Update `ClientFactory` with `business()` and `individual()` states.
+- [x] Playwright screenshots of the create modal (Business, with Legal expanded, and Individual) at 390 px and desktop, light and dark.
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
 
 #### F. Owner steps after this phase is approved (production rebuild)
 `migrate:fresh` is **blocked in production** (`DB::prohibitDestructiveCommands`), and the old migration names in prod's `migrations` table would make a normal deploy fail. So the owner rebuilds the empty database once, by hand:
