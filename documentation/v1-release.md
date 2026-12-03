@@ -1146,6 +1146,87 @@ Use `search-docs` for Laravel's Resend mailer, and check Resend's current webhoo
 - [ ] Notifications are routed to `HUB_ADMIN_EMAIL`.
 - [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
 
+### Phase 17 — Sign in with Google and Apple, version in the app footer, mobile-first login and register
+**Status:** NOT STARTED
+
+**Why:** owner request.
+- Fewer abandoned sign-ups: let people sign in with **Google** and **Apple**, no new password.
+- A visible app **version**, so the owner and users can tell which release they're on, which helps with bug reports through Feedback.
+- **Mobile login and register:** today the compact "About Hub" box sits **above** the form, so on a phone the form starts below the fold. Visitors have to scroll past a marketing box to sign in.
+
+Do this after Phase 16. Use the Phase 12 design system (`DESIGN.md`).
+
+**Owner approval:** add **`laravel/socialite`** and **`socialiteproviders/apple`** (Socialite has no built-in Apple driver). No other packages. Use `search-docs` for Socialite, and the Apple provider's docs for its config.
+
+#### A. Google and Apple sign-in
+- [ ] Buttons **"Continue with Google"** and **"Continue with Apple"** above the email form on **both** login and register, with an "or" divider:
+  - use each brand's official button styling rules (Google: white button with the "G" logo; Apple: black button with the Apple logo, white in dark mode);
+  - each button is hidden when its provider isn't configured (empty env), so local and staging still work.
+- [ ] Routes: `GET auth/{provider}/redirect` and the callback. **Apple's callback is a `POST`** (form_post), so it must be CSRF-exempt. Google's is a `GET`. Only `google` and `apple` are allowed.
+- [ ] **Data model:** a `social_accounts` table:
+  - columns: `user_id`, `provider`, `provider_user_id`, `email`, timestamps;
+  - unique on `provider` + `provider_user_id`;
+  - **don't store access or refresh tokens**: Hub only needs the identity.
+- [ ] **Callback rules:**
+  1. A known `provider` + `provider_user_id` → log in that user.
+  2. Otherwise, the provider says the email is **verified** and a user with that email exists → link the account and log in.
+  3. Otherwise → create a new user with `email_verified_at` = now, then go to workspace onboarding as usual.
+  4. Provider returns no email, or an unverified email → refuse with a clear message and suggest the email form.
+- [ ] **Two-factor still applies:** if the user has 2FA turned on, don't log them in directly. Hand off to Fortify's two-factor challenge the same way a password login does. Test it.
+- [ ] **Consent on register:** keep the existing "By continuing you agree to the Terms and Privacy Policy" line, and place it so it clearly covers the Google and Apple buttons too.
+- [ ] **Apple specifics:**
+  - Apple sends the user's name **only the first time**, so store it then.
+  - If the user chooses "Hide my email", Apple gives a `@privaterelay.appleid.com` address. Hub's emails (verify, digest, reminders' copies) only reach it if the sending domain is registered with Apple. Put that in the owner's setup notes (section E), not in code.
+- [ ] **Users without a password:** make `users.password` nullable.
+  - Everywhere Hub asks for the current password (confirm password, change password, delete account), a user without one sees **"Set a password first"**, with a button that sends the normal reset-password email.
+  - Logging in with an email and an empty password must never succeed.
+- [ ] **Settings → Security:** a **"Sign-in methods"** card listing Google and Apple as connected or not, with **Connect** and **Disconnect**. Disconnecting the **last** way to sign in, when there's no password and no other provider, is refused with an explanation.
+- [ ] Rate-limit the redirect and callback routes (per IP) with the existing pattern.
+- [ ] **Data export** lists connected providers (provider plus email, nothing secret). **Account deletion** removes `social_accounts`.
+- [ ] Activity: `user.social_linked` and `user.social_unlinked`. Keep them out of the workspace feed, like feedback events.
+
+#### B. Version in the app footer
+- [ ] `config('hub.version')`: a semantic version kept in `config/hub.php` (start at **`1.0.0`**; bump it on every release). Plus the **build**: the short git commit, read from a `REVISION` file in the app root when it exists; nothing when it doesn't.
+- [ ] Show **"Hub 1.0.0 · 3825e6d"** in small muted text at the **bottom of the desktop sidebar** and at the bottom of the mobile **More** sheet. Also show it on the public About page footer, without the commit.
+- [ ] **Feedback** submissions store the version and build with each report, and the admin feedback page shows them.
+- [ ] `documentation/droplet-setup.md` deploy script: after cloning, write the commit: `git rev-parse --short HEAD > REVISION`. Add `REVISION` to `.gitignore`.
+
+#### C. Mobile-first login and register
+- [ ] Below `lg`, the order is: **logo → title → Google and Apple buttons → divider → email form → secondary links**. The form must be fully visible without scrolling on a 390×844 phone (login) and start above the fold (register).
+- [ ] Move the compact "About Hub" box **below** the form, collapsed by default, as a single tappable row: **"New here? What is Hub →"** that expands the three points and the "Learn more" link. Use the existing Alpine/`x-collapse` pattern, not a new library.
+- [ ] Inputs: `autocomplete` (`email`, `current-password`, `new-password`, `name`), `inputmode="email"`, and at least 16 px input text so iOS doesn't zoom in. Tap targets at least 44 px. Respect the safe area, as the app already does.
+- [ ] The register page also shows one short muted line under the form: **"Free plan: up to {n} clients. No card needed."**, using the value from `config/plans.php`.
+- [ ] Desktop keeps the current split layout. Only the right-hand side gets the provider buttons and divider.
+- [ ] Check at 360, 390 and 430 px, light and dark, with Playwright screenshots. **Don't tick a manual-device check you didn't do.**
+
+#### D. Tests
+- [ ] **Google:**
+  - a new user is created verified and sent to onboarding;
+  - an existing verified email is linked;
+  - an unverified email is refused;
+  - a known `provider_user_id` logs in.
+  Mock Socialite.
+- [ ] **Apple:** the POST callback works without a CSRF token, and the name is taken from the first sign-in.
+- [ ] A user with 2FA is sent to the two-factor challenge, not logged in.
+- [ ] A password-less user can't log in with an empty password, and sees "Set a password first" when confirming the password.
+- [ ] Disconnecting the last sign-in method is refused; disconnecting when a password exists works.
+- [ ] An unknown provider returns 404; provider buttons are hidden when unconfigured.
+- [ ] Version: the footer shows the version, plus the build when `REVISION` exists; feedback stores both.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
+
+#### E. Owner setup notes (write into `documentation/launch-checklist.md`)
+- **Google:** in Google Cloud Console:
+  - create an OAuth client (Web), with the authorized redirect `https://hub.emvi.dev/auth/google/callback`;
+  - set up the consent screen with app name, logo, and links to the privacy policy and terms;
+  - put the values in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- **Apple:** needs a paid **Apple Developer** account. Create:
+  - an App ID with Sign in with Apple, and a **Services ID** (this is the client ID) with the return URL `https://hub.emvi.dev/auth/apple/callback`;
+  - a Sign in with Apple **key** (`.p8`).
+  Then:
+  - put the values in `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (document the format the provider expects);
+  - under "Sign in with Apple for Email Communication", register `emvi.dev` and the sending address `hello@emvi.dev`, so emails reach hidden Apple addresses.
+- **Privacy policy:** mention that signing in with Google or Apple shares name and email with Hub.
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
