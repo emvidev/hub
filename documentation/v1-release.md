@@ -694,6 +694,71 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 > - Added `tests/Feature/Phase10Test.php` and ran `php artisan migrate --no-interaction`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (105 passed, 721 assertions) all pass.
 > - *Manual check remaining for owner:* inspect purchase detail, client detail, catalog detail, and settings at 360px and desktop in light and dark mode.
 
+
+### Phase 11 — Email wording pass
+**Status:** NOT STARTED
+
+**Why:** the owner found wording that doesn't fit, e.g. the client footer *"Sent by Hub on behalf of EMVI Technologies. Don't want these reminders? Reply and let EMVI Technologies know."* That opt-out line came from the reviewer's Phase 5 carry-over and was a mistake: these are payment requests the client owes, so inviting them to stop the reminders works against the owner. Spam complaints are already handled by Phase 7. The emails also ask the client to "reply" up to four times, repeat "already paid" twice, and show jargon to owners ("generated", "signed link", raw SMTP errors). **Use the copy below exactly**, in both the HTML and the plain-text versions, and in the Reminders settings previews. Subjects stay as they are unless stated.
+
+**1. Client payment reminder**
+
+Layout, top to bottom: greeting → opening line → summary box (unchanged) → how to pay → closing line → sign-off → footer.
+
+- **Greeting** (its own line): `Hi {client name},`
+- **Opening line:**
+
+| Stage | Opening line |
+|---|---|
+| d-3 | Just a reminder that your payment for **{title}** is due on **{Friday, May 10}**. |
+| d0 | Your payment for **{title}** is due today. |
+| overdue (first) | Our records show that your payment for **{title}**, due on **{Friday, May 10}**, hasn't been received yet. |
+| overdue (second) | Following up on our earlier reminder: your payment for **{title}** was due on **{Friday, May 10}**, {n} days ago. |
+
+- **How to pay:** the "Pay {amount}" button and the "How to pay" instructions as now. **If neither is set, show nothing** (remove "Reply to this email for payment details.").
+- **Closing line (one only):**
+
+| Stage | Closing line |
+|---|---|
+| d-3, d0 | If you've already paid, thank you. You can ignore this email. |
+| overdue (first) | If you've already paid, thank you, and please ignore this email. If you have any questions, just reply. |
+| overdue (second) | If something is holding up the payment, just reply and let us know. |
+
+- **Remove** the separate line *"Already paid? Thank you, just reply and let us know so we can update our records."*
+- **Sign-off** (two lines): `Thank you,` / `{workspace}`
+- **Footer (only this):** *Sent on behalf of {workspace} using Hub.* Remove the "Don't want these reminders?" sentence everywhere (HTML, text, previews, tests).
+
+**2. Owner daily summary**
+- **Preheader:** the subject's numbers without the workspace name, e.g. *2 overdue ($3,000.00), 1 due today ($1,500.00)*. Fall back to *Your daily summary for {date}*.
+- **Rename** "Recurring payments generated yesterday" → **"Newly scheduled payments"**.
+- **Merge "Invoice these soon" into "Due in next 7 days"** (reviewer's call: today the same payments are listed twice). When invoice reminders are on, rows without an invoice number end with *· No invoice no. yet* in amber text, and the section heading adds the count: **Due in next 7 days (2 need an invoice)**. Keep the Phase 9 rules: such rows alone are enough to send the summary, and the subject *{workspace}: {n} invoices to send this week* still applies when they're the only content. Update the Phase 9 tests.
+- **Bounced emails** rows: *{client display name} ({email}): emails to this address bounce. Update it to resume reminders.* Link the name to the client.
+- **Failed client emails** rows: *{client display name}: the reminder for {title} couldn't be delivered.* Link to the client. Don't show the raw provider error in the email; it stays in `email_logs.failure_reason`.
+- **Dates:** use the same `isoFormat` style as client emails (`ddd, MMM D`), not `format('M j, Y')`.
+- **Footer:** *You're receiving this because the daily summary is on. You can turn it off in Settings → Reminders.* ("Settings → Reminders" links to `settings.reminders`), then Terms · Privacy.
+
+**3. Export ready**
+- **Subject:** *Your Hub data export is ready*
+- **Body:** *Your export for {workspace} is ready. It contains your clients, catalog, purchases and payments as CSV files.*
+- **Button:** *Download export*
+- **Note:** *This link expires in 24 hours, and you'll need to be logged in to use it.* (Remove "signed".)
+
+**4. Wording rules for any future email**
+- One "reply" invitation per email at most.
+- Client emails speak as the business ("we", "us") and mention Hub only in the footer.
+- Owner emails never show internal terms (charge, generated, signed, dedupe) or raw provider errors.
+
+**Done when (tests):**
+- [ ] Each stage renders its opening and closing line; neither "Don't want these reminders" nor "Already paid? Thank you, just reply" appears anywhere in `resources/` or `tests/`.
+- [ ] With no payment link or instructions, the "How to pay" block and the reply-for-details line are absent.
+- [ ] Client footer is exactly "Sent on behalf of {workspace} using Hub."
+- [ ] Digest: preheader shows the numbers; the "needs an invoice" flags and heading count; no separate "Invoice these soon" section; failed rows show no raw error; footer has the settings link.
+- [ ] Export email subject, body and button text match.
+- [ ] Manual: send yourself each Reminders test email (all four stages) and a digest; read them on a phone. List what you checked in AG notes.
+- [ ] Larastan, Pint, full test suite green.
+
+**AG notes:**
+> 
+
 ------------------------------------------------------------------------
 
 ## 10. Deviations (AG writes here)
