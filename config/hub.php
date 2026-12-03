@@ -14,7 +14,7 @@ return [
     'feedback' => [
         'feature_consent' => [
             'version' => '2026-12-feature-v1',
-            'text' => "I understand that feature requests are reviewed first and there's no guarantee a request will be built. Whether it's built depends on how useful it is and how many businesses ask for it, and some features may only be available on a paid plan in the future.",
+            'text' => 'I understand that feature requests are reviewed before being considered, with no guarantee they will be built. Decisions depend on usefulness and demand, and some features may be part of a paid plan in the future.',
         ],
     ],
 ];

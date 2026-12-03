@@ -74,14 +74,6 @@
                             <x-ui.icon name="gear" class="mr-3 w-4 text-center" />
                             <span>{{ __('Settings') }}</span>
                         </a>
-                        <button
-                            type="button"
-                            x-on:click="$dispatch('open-feedback-sheet')"
-                            class="flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-ink"
-                        >
-                            <x-ui.icon name="paper-plane" class="mr-3 w-4 text-center" />
-                            <span>{{ __('Send feedback') }}</span>
-                        </button>
                         @php
                             $feedbackActive = request()->routeIs('feedback.*');
                         @endphp
@@ -91,12 +83,12 @@
                             @if ($feedbackActive) aria-current="page" @endif
                             @class([
                                 'flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150',
-                                'bg-surface-subtle text-ink' => $feedbackActive,
+                                'bg-surface-subtle font-semibold text-ink' => $feedbackActive,
                                 'text-ink-muted hover:bg-surface-subtle hover:text-ink' => ! $feedbackActive,
                             ])
                         >
                             <x-ui.icon name="inbox" class="mr-3 w-4 text-center" />
-                            <span>{{ __('My feedback') }}</span>
+                            <span>{{ __('Feedback') }}</span>
                         </a>
                         <a
                             href="{{ route('about') }}"
@@ -248,17 +240,9 @@
                             <x-ui.icon name="gear" class="w-4 text-center text-ink-muted" />
                             <span>{{ __('Settings') }}</span>
                         </a>
-                        <button
-                            type="button"
-                            x-on:click="moreOpen = false; $dispatch('open-feedback-sheet')"
-                            class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
-                        >
-                            <x-ui.icon name="paper-plane" class="w-4 text-center text-ink-muted" />
-                            <span>{{ __('Send feedback') }}</span>
-                        </button>
                         <a href="{{ route('feedback.index') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
                             <x-ui.icon name="inbox" class="w-4 text-center text-ink-muted" />
-                            <span>{{ __('My feedback') }}</span>
+                            <span>{{ __('Feedback') }}</span>
                         </a>
                         <a href="{{ route('about') }}" x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
                             <x-ui.icon name="circle-info" class="w-4 text-center text-ink-muted" />

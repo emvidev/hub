@@ -7,7 +7,7 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new #[Title('My feedback')] class extends Component
+new #[Title('Feedback')] class extends Component
 {
     #[On('feedback-submitted')]
     public function refreshList(): void
@@ -43,7 +43,7 @@ new #[Title('My feedback')] class extends Component
 <div class="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <x-ui.heading size="xl" level="1">{{ __('My feedback') }}</x-ui.heading>
+            <x-ui.heading size="xl" level="1">{{ __('Feedback') }}</x-ui.heading>
             <p class="mt-1 text-sm text-ink-muted">{{ __('Bug reports and feature requests submitted from this workspace.') }}</p>
         </div>
         <x-ui.button type="button" x-on:click="$dispatch('open-feedback-sheet')">
