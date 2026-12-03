@@ -6,8 +6,10 @@ use App\Models\Client;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
 use App\Services\PlanEntitlements;
+use App\Support\ActionRateLimiter;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -165,6 +167,13 @@ new #[Title('Clients')] class extends Component
 
     public function importCsv(ImportClients $importer): void
     {
+        $retryAfter = ActionRateLimiter::hitOrFail('csv-import', Auth::id() ?? $this->workspace()->id, 10);
+        if ($retryAfter !== null) {
+            $this->addError('csvFile', __('Too many CSV imports. Please try again in :seconds seconds.', ['seconds' => $retryAfter]));
+
+            return;
+        }
+
         $this->validate([
             'csvFile' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
         ]);

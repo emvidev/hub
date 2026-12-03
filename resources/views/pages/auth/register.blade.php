@@ -57,6 +57,13 @@
             </div>
         </form>
 
+        <div class="text-center text-xs text-zinc-500 dark:text-zinc-400">
+            {{ __('By creating an account, you agree to our') }}
+            <a href="{{ route('terms') }}" class="underline hover:text-zinc-700 dark:hover:text-zinc-200">{{ __('Terms') }}</a>
+            {{ __('and') }}
+            <a href="{{ route('privacy') }}" class="underline hover:text-zinc-700 dark:hover:text-zinc-200">{{ __('Privacy Policy') }}</a>.
+        </div>
+
         <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-zinc-600 dark:text-zinc-400">
             <span>{{ __('Already have an account?') }}</span>
             <a href="{{ route('login') }}" class="font-medium text-indigo-600 hover:underline dark:text-indigo-400" wire:navigate>{{ __('Log in') }}</a>

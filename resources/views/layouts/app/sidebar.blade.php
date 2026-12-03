@@ -30,8 +30,8 @@
                     <div class="mt-auto border-t border-zinc-200 pt-3 dark:border-zinc-800">
                         <a href="{{ route('workspace.settings') }}" wire:navigate @class([
                             'flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150',
-                            'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' => request()->routeIs(['workspace.settings', 'settings.reminders', 'profile.edit', 'security.edit', 'appearance.edit']),
-                            'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white' => ! request()->routeIs(['workspace.settings', 'settings.reminders', 'profile.edit', 'security.edit', 'appearance.edit']),
+                            'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' => request()->routeIs(['workspace.settings', 'settings.reminders', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit']),
+                            'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white' => ! request()->routeIs(['workspace.settings', 'settings.reminders', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit']),
                         ])><x-ui.icon name="gear" class="mr-3 w-4 text-center" />{{ __('Settings') }}</a>
                     </div>
                 </nav>

@@ -24,4 +24,7 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     Route::livewire('purchases/{purchase}', 'pages::purchases.show')->name('purchases.show');
 });
 
+Route::view('terms', 'pages.legal.terms')->name('terms');
+Route::view('privacy', 'pages.legal.privacy')->name('privacy');
+
 require __DIR__.'/settings.php';

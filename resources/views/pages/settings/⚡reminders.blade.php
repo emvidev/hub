@@ -4,10 +4,10 @@ use App\Mail\ClientPaymentReminderMail;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
+use App\Support\ActionRateLimiter;
 use App\Support\Currency;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -53,15 +53,12 @@ new #[Title('Reminder settings')] class extends Component
             abort(403);
         }
 
-        $key = 'test-reminder:'.$user->id;
-        if (RateLimiter::tooManyAttempts($key, 5)) {
-            $seconds = RateLimiter::availableIn($key);
-            $this->addError('testEmail', __('Too many test emails sent. Please try again in :seconds seconds.', ['seconds' => $seconds]));
+        $retryAfter = ActionRateLimiter::hitOrFail('test-reminder', $user->id, 5);
+        if ($retryAfter !== null) {
+            $this->addError('testEmail', __('Too many test emails sent. Please try again in :seconds seconds.', ['seconds' => $retryAfter]));
 
             return;
         }
-
-        RateLimiter::hit($key, 60);
 
         Mail::to($user->email)->send($this->sampleMailable($this->previewType));
 

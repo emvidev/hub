@@ -79,4 +79,7 @@
     <p style="margin-top: 32px; font-size: 12px; color: #71717a;">
         <a href="{{ route('dashboard') }}" style="color: #4f46e5;">{{ __('Open dashboard') }}</a>
     </p>
+    <p style="font-size: 11px; color: #a1a1aa;">
+        <a href="{{ route('terms') }}" style="color: #71717a;">{{ __('Terms') }}</a> · <a href="{{ route('privacy') }}" style="color: #71717a;">{{ __('Privacy') }}</a>
+    </p>
 </div>

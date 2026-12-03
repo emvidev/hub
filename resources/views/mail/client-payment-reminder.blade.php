@@ -30,4 +30,10 @@
     <p style="font-size: 12px; color: #71717a;">
         {{ __('Sent on behalf of :workspace via Hub.', ['workspace' => $workspace->name]) }}
     </p>
+    <p style="font-size: 12px; color: #71717a;">
+        {{ __("Don't want these reminders? Just reply and let :workspace know.", ['workspace' => $workspace->name]) }}
+    </p>
+    <p style="font-size: 11px; color: #a1a1aa;">
+        <a href="{{ route('terms') }}" style="color: #71717a;">{{ __('Terms') }}</a> · <a href="{{ route('privacy') }}" style="color: #71717a;">{{ __('Privacy') }}</a>
+    </p>
 </div>

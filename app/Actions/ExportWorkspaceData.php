@@ -1,0 +1,191 @@
+<?php
+
+namespace App\Actions;
+
+use App\Models\CatalogItem;
+use App\Models\Charge;
+use App\Models\Client;
+use App\Models\Purchase;
+use App\Models\Workspace;
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use ZipArchive;
+
+class ExportWorkspaceData
+{
+    public function handle(Workspace $workspace): string
+    {
+        $directory = "exports/{$workspace->id}";
+        Storage::disk('local')->makeDirectory($directory);
+
+        $filename = 'hub-export-'.now()->format('Ymd-His').'-'.substr($workspace->id, -6).'.zip';
+        $relativePath = "{$directory}/{$filename}";
+        $absolutePath = Storage::disk('local')->path($relativePath);
+
+        $zip = new ZipArchive;
+        if ($zip->open($absolutePath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException("Unable to create export archive at [{$absolutePath}].");
+        }
+
+        $zip->addFromString('clients.csv', $this->clientsCsv($workspace));
+        $zip->addFromString('catalog_items.csv', $this->catalogItemsCsv($workspace));
+        $zip->addFromString('purchases.csv', $this->purchasesCsv($workspace));
+        $zip->addFromString('charges.csv', $this->chargesCsv($workspace));
+
+        $zip->close();
+
+        return $relativePath;
+    }
+
+    private function clientsCsv(Workspace $workspace): string
+    {
+        $rows = [];
+        foreach (Client::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->orderBy('created_at')->cursor() as $client) {
+            $rows[] = [
+                $client->id,
+                $client->name,
+                $client->company_name,
+                $client->email,
+                $client->phone,
+                $client->address,
+                $client->notes,
+                $client->reminders_enabled ? '1' : '0',
+                $this->formatDateTime($client->email_bounced_at),
+                $this->formatDateTime($client->archived_at),
+                $this->formatDateTime($client->created_at),
+            ];
+        }
+
+        return $this->buildCsv(
+            ['id', 'name', 'company_name', 'email', 'phone', 'address', 'notes', 'reminders_enabled', 'email_bounced_at', 'archived_at', 'created_at'],
+            $rows,
+        );
+    }
+
+    private function catalogItemsCsv(Workspace $workspace): string
+    {
+        $rows = [];
+        foreach (CatalogItem::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->orderBy('created_at')->cursor() as $item) {
+            $rows[] = [
+                $item->id,
+                $item->name,
+                $item->description,
+                (string) $item->default_price_minor,
+                $item->default_type,
+                $item->default_frequency,
+                $this->formatDateTime($item->archived_at),
+                $this->formatDateTime($item->created_at),
+            ];
+        }
+
+        return $this->buildCsv(
+            ['id', 'name', 'description', 'default_price_minor', 'default_type', 'default_frequency', 'archived_at', 'created_at'],
+            $rows,
+        );
+    }
+
+    private function purchasesCsv(Workspace $workspace): string
+    {
+        $rows = [];
+        foreach (Purchase::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->orderBy('created_at')->cursor() as $purchase) {
+            $rows[] = [
+                $purchase->id,
+                $purchase->client_id,
+                $purchase->catalog_item_id,
+                $purchase->title,
+                $purchase->description,
+                $purchase->type,
+                (string) $purchase->amount_minor,
+                $purchase->currency,
+                $purchase->status,
+                $purchase->work_status,
+                $this->formatDate($purchase->deadline),
+                $purchase->frequency,
+                $this->formatDate($purchase->anchor_date),
+                $this->formatDate($purchase->end_date),
+                $this->formatDateTime($purchase->paused_at),
+                $this->formatDateTime($purchase->resumed_at),
+                $this->formatDateTime($purchase->cancelled_at),
+                $purchase->client_reminders_enabled ? '1' : '0',
+                $purchase->internal_notes,
+                $this->formatDateTime($purchase->created_at),
+            ];
+        }
+
+        return $this->buildCsv(
+            ['id', 'client_id', 'catalog_item_id', 'title', 'description', 'type', 'amount_minor', 'currency', 'status', 'work_status', 'deadline', 'frequency', 'anchor_date', 'end_date', 'paused_at', 'resumed_at', 'cancelled_at', 'client_reminders_enabled', 'internal_notes', 'created_at'],
+            $rows,
+        );
+    }
+
+    private function chargesCsv(Workspace $workspace): string
+    {
+        $rows = [];
+        foreach (Charge::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->orderBy('due_date')->cursor() as $charge) {
+            $rows[] = [
+                $charge->id,
+                $charge->purchase_id,
+                (string) $charge->sequence,
+                (string) $charge->amount_minor,
+                $charge->currency,
+                $this->formatDate($charge->due_date),
+                $this->formatDate($charge->period_start),
+                $this->formatDate($charge->period_end),
+                $this->formatDateTime($charge->paid_at),
+                $charge->paid_by !== null ? (string) $charge->paid_by : null,
+                $this->formatDateTime($charge->voided_at),
+                $charge->notes,
+                $this->formatDateTime($charge->created_at),
+            ];
+        }
+
+        return $this->buildCsv(
+            ['id', 'purchase_id', 'sequence', 'amount_minor', 'currency', 'due_date', 'period_start', 'period_end', 'paid_at', 'paid_by', 'voided_at', 'notes', 'created_at'],
+            $rows,
+        );
+    }
+
+    private function formatDate(DateTimeInterface|string|null $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return CarbonImmutable::parse($value)->toDateString();
+    }
+
+    private function formatDateTime(DateTimeInterface|string|null $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return CarbonImmutable::parse($value)->toIso8601String();
+    }
+
+    /**
+     * @param  list<string>  $headers
+     * @param  list<list<string|null>>  $rows
+     */
+    private function buildCsv(array $headers, array $rows): string
+    {
+        $handle = fopen('php://temp', 'w+');
+        if ($handle === false) {
+            return '';
+        }
+
+        fputcsv($handle, $headers);
+
+        foreach ($rows as $row) {
+            fputcsv($handle, array_map(fn (?string $value): string => $value ?? '', $row));
+        }
+
+        rewind($handle);
+        $csv = stream_get_contents($handle);
+        fclose($handle);
+
+        return $csv === false ? '' : $csv;
+    }
+}

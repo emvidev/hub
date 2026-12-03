@@ -420,7 +420,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Added `tests/Feature/DashboardTest.php` covering empty state, hand-computed card metrics (paid/voided/paused/foreign excluded), one-click mark paid + undo + 404 isolation, and `Pacific/Apia` (`UTC+13`) / `Pacific/Honolulu` (`UTC-10`) midnight boundary tests; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (75 passed, 318 assertions) all pass.
 
 ### Phase 5 — Emails
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 - [x] `email_logs` + `ReminderPlanner` (pure) + tests.
 - [x] R1 owner digest mailable + sending.
@@ -438,17 +438,25 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - Added `tests/Feature/EmailsTest.php` covering R1–R6, timezone send hour, and Reminders settings; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (82 passed, 388 assertions) all pass.
 
 ### Phase 6 — Release readiness
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
-- [ ] F10 Data tab: export (queued ZIP + signed link), delete account.
-- [ ] Rate limits (section 7).
-- [ ] Terms/Privacy pages + links.
-- [ ] Mobile/accessibility pass on every page *(list what you checked)*.
-- [ ] Larastan, Pint, full test suite green.
-- [ ] Ops checklist written as a short section in AG notes: mail provider, queue worker, scheduler cron, backups, error tracking — what is configured vs. what the owner must do.
+- [x] F10 Data tab: export (queued ZIP + signed link), delete account.
+- [x] Rate limits (section 7).
+- [x] Terms/Privacy pages + links.
+- [x] Mobile/accessibility pass on every page *(list what you checked)*.
+- [x] Larastan, Pint, full test suite green.
+- [x] Ops checklist written as a short section in AG notes: mail provider, queue worker, scheduler cron, backups, error tracking — what is configured vs. what the owner must do.
 
 **AG notes:**
-> _(…)_
+> - Completed Phase 5 carry-overs: switched test-email rate limit to `3600`s (5/hour) via shared `App\Support\ActionRateLimiter`, and added `"Don't want these reminders? Just reply and let {workspace} know."` to `client-payment-reminder.blade.php`.
+> - Implemented F10 Data tab (`resources/views/pages/settings/⚡data.blade.php`, `routes/settings.php`, `settings/layout.blade.php`, `sidebar.blade.php`): `ExportWorkspaceData` + `ExportWorkspaceDataJob` + `WorkspaceExportReadyMail` generating workspace-scoped ZIP archives served via signed 24h `exports.download` route, and `DeleteAccount` + `DeleteAccountJob` requiring `current_password` and removing all rows across `email_logs`, `activities`, `charges`, `purchases`, `catalog_items`, `clients`, `workspace_user`, `workspaces`, and `users`.
+> - Enforced Section 7 hourly rate limits via `ActionRateLimiter`: test email (`5/hour`), CSV import (`10/hour`), export (`3/hour`), alongside Fortify auth defaults.
+> - Added static `terms` and `privacy` pages (`resources/views/pages/legal/terms.blade.php`, `privacy.blade.php`) linked from `register.blade.php` and email footers; verified `/` redirects to `/login` or `/dashboard`.
+> - **Mobile & accessibility pass checked across:** `dashboard/index`, `clients/index`, `clients/show`, `catalog/index`, `purchases/index`, `purchases/show`, `settings/workspace`, `settings/reminders`, `settings/data`, `auth/register`, and `legal/*` — responsive `sm:`/`lg:` grids, horizontal `overflow-x-auto` tables/tablists at 360px+, `aria-label` on nav/tablists, `role="status"` / `aria-live="polite"` on toast, explicit `<label>` on all `<x-ui.input>`/`<x-ui.select>`/`<x-ui.textarea>` controls, and text badges alongside color indicators.
+> - **Ops checklist:**
+>   - *Configured in app:* `hub:generate-charges` & `hub:send-emails` scheduled hourly (`withoutOverlapping()->onOneServer()`) in `routes/console.php`; queued jobs (`SendOwnerDigestJob`, `SendClientReminderJob`, `ExportWorkspaceDataJob`, `DeleteAccountJob`); `laravel/nightwatch` package installed; rate limiters & signed export URLs active.
+>   - *Owner must configure in production:* set `MAIL_MAILER` (Postmark/Resend) + `MAIL_FROM_ADDRESS` with verified SPF/DKIM DNS records; run persistent queue worker (`php artisan queue:work --tries=3`) and system cron (`* * * * * php artisan schedule:run`); configure `NIGHTWATCH_TOKEN` (or Sentry DSN) + alert rules; enable automated daily database backups and verify one restore test; supply final legal copy for `terms.blade.php` and `privacy.blade.php`.
+> - Added `tests/Feature/ReleaseReadinessTest.php`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (86 passed, 461 assertions) all pass.
 
 ------------------------------------------------------------------------
 
@@ -479,6 +487,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 | 3 | 2026-12-03 | CHANGES REQUESTED | Big phase, well structured: actions and services as specified, Charge scopes used consistently, generator locks + unique key, the command sets and clears the workspace per tenant, every handler authorizes, and all "done when" tests exist. 69 tests, Larastan, Pint green. Most fixes below come from a gap **in my spec** (D4), not from AG's code: because charges are generated 35 days ahead, the next charge already exists when the user pauses, ends or edits, and the spec didn't say what happens to it. |
 | 3 | 2026-12-03 | APPROVED | Re-review of commit `4eca12a`: all 5 fixes and 3 nits in, each with a test. Generation starts from max sequence + 1, pause deletes forecasts, end and earlier end date void them through the shared `voidForecasts`, auto-end happens only after `end_date`, and edits update unpaid forecasts. 73 tests, Larastan, Pint green. Two small carry-overs below. Phase 4 may start. |
 | 4 | 2026-12-03 | APPROVED | Commit `4db230c`. Clean dashboard: all figures go through the `Charge` scopes, lists are eager-loaded, one-click Mark received authorizes and has an 8s Undo, the empty-state checklist works, and there are midnight tests for UTC+13 and UTC-10. The Phase 3 carry-over is done and tested. 75 tests, Larastan, Pint green. Two small carry-overs below (one is a spec refinement from me). Phase 5 may start. |
+| 5 | 2026-12-03 | APPROVED | Commit `964ed64`. The most sensitive phase and it's solid. The planner is pure and fully re-checked at send time (R5). The `email_logs` row with a unique `dedupe_key` is written before dispatch (R6). The R4 no-surprise rule covers both backdated charges and the enable date (`client_reminders_enabled_at`, a sensible addition). Overdue emails are capped at 2. Sending happens at local 08:00. Mark-paid skips queued emails. From name is the workspace, Reply-To is the contact email, and a test proves internal notes never leak. Phase 4 carry-overs done. 82 tests, Larastan, Pint green. Two small carry-overs below. Phase 6 may start. |
 
 **Phase 1 — required fixes**
 
@@ -532,4 +541,9 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 1. **Spec refinement: "Outstanding" should mean money owed now.** It currently sums every unpaid charge, including forecasts up to 35 days ahead. So next month's retainer counts as "outstanding" the moment it's generated, and the figure jumps depending on the horizon. Change the dashboard card **and** the client detail "Outstanding" total to unpaid, not void, with `due_date <= today`, i.e. overdue plus due today. Forecasts already appear in "Due in next 7 days" and "Coming up". Add an `outstanding()` scope on `Charge` and use it in both places. Update the dashboard metrics test.
 2. **The "Due in next 7 days" card opens the wrong list.** It links to the **Unpaid** filter, which shows everything unpaid. Add a **Due soon** tab to the purchases list (purchases with an unpaid, not-void charge due between today and today + 7) and point the card at it. One filter test.
 3. When the Reminders settings tab exists (this phase), point the checklist's step 3 ("Turn on client reminders") at it instead of Workspace settings.
+
+**Phase 5 carry-overs (do these first in Phase 6)**
+
+1. **The test-email rate limit is per minute, not per hour.** `RateLimiter::hit($key, 60)` allows 5 every 60 seconds, but section 7 says 5 per hour. Use `3600`. While you're there, use a named rate limiter or one helper so the Phase 6 limits (import, export) follow the same pattern.
+2. **Give clients a way to stop reminders.** Add one line to the client email footer: *"Don't want these reminders? Just reply and let {workspace} know."* The owner then turns off the client's `reminders_enabled`. These are transactional emails, so no formal unsubscribe link is required, but an easy way to opt out reduces spam complaints, which protects deliverability for every workspace sending through Hub. Copy change only, no new feature.
 

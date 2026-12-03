@@ -13,6 +13,7 @@
         @foreach ([
             ['workspace.settings', 'workspace.*', 'Workspace', 'building'],
             ['settings.reminders', 'settings.reminders*', 'Reminders', 'bell'],
+            ['settings.data', 'settings.data*', 'Data', 'database'],
             ['profile.edit', 'profile.*', 'Profile', 'user'],
             ['security.edit', 'security.*', 'Security', 'shield-halved'],
             ['appearance.edit', 'appearance.*', 'Appearance', 'palette'],
