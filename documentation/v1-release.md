@@ -964,7 +964,7 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 
 
 ### Phase 14 — Public About page and in-app feedback
-**Status:** CHANGES REQUESTED
+**Status:** APPROVED
 
 **Why:** the owner wants one public page that explains everything about Hub, and a proper way for businesses to report bugs and request features. Feature requests must come with the business's consent that a request is reviewed first, that there's no guarantee it ships, that it depends on how useful and how often requested it is, and that some features may need a paid plan later. Do this after Phase 13 is approved. Use the Phase 12 design system.
 
@@ -1084,6 +1084,7 @@ This replaces the Phase 13 `mailto:` "Send feedback" link. Keep the `mailto:` on
 | 13 | 2026-12-03 | APPROVED | Re-review of commits `c5861fa` and `f550d50`. **Storage:** export and logo disks are configurable; the ZIP is built in a temp file and `put` to the disk; downloads stream through the signed route; logo URLs come from the disk; prune and account deletion use the same disks; S3 test; checklist and `.env.production.example` updated; `queue:restart` added; `Hub` fallback. **Invoice number:** one shared editor (sheet on mobile, popover on desktop) on the purchase, client and dashboard rows, authorized on every action; next-number suggestion with padding; non-blocking duplicate warning; Undo; amber prompt within 7 days; digest deep link checked against the purchase; optional field on one-time creation. 123 tests, Larastan, Pint green. Three small carry-overs below. **Process:** Status was left at CHANGES REQUESTED; set READY FOR REVIEW when handing over. |
 | 13 carry-overs 1–3 | 2026-12-03 | DONE | Commit `cb200b9`: validation centralized in `SetChargeInvoiceNumber` (Undo tested at 51 chars), `invoice_number_set_at` drives the suggestion, string increment for long numbers, no-op saves skipped. |
 | 14 | 2026-12-03 | CHANGES REQUESTED | Commit `ae250e3`. About page is public, Markdown-driven with config limits, with meta, canonical and `noindex` on app pages. Feedback: bug/feature sheet, server-side `accepted` consent with version and timestamp, 10/hour limit, screenshots validated and served only to the workspace or the admin (MIME detected server-side), admin gate requires the verified admin email **and** 2FA with a 404 fallback, duplicate self-reference refused, status emails only for planned/released/declined, export and deletion covered. 131 tests, Larastan, Pint green. **But carry-overs 4 (security) and 5 (droplet checklist) were not done:** `bootstrap/app.php` still trusts `'*'`, and there's no `TRUSTED_PROXIES` or `forceRootUrl`. Those block launch. Details below. |
+| 14 | 2026-12-03 | APPROVED | Re-review of commit `024c22d`. **Security fixed:** no proxies are trusted by default (`at: []`); `TRUSTED_PROXIES` from env is applied at boot; `X-Forwarded-Host` is no longer trusted; production forces the root URL and HTTPS; tests cover a spoofed `X-Forwarded-For` and a reset link that stays on `APP_URL`; the signed-export test runs with an explicit trusted proxy. The droplet checklist is written (provisioning, SSH/UFW, certbot, managed DB or off-droplet dumps, backups, Supervisor, cron, Postmark API transport, deploy script, monitoring). Feedback events are kept out of the workspace feed; activity labels are human-readable; duplicate cycles are refused. 133 tests, Larastan, Pint green. Two small post-launch items below. **Process (second time):** Status was left at CHANGES REQUESTED; set READY FOR REVIEW on hand-over. |
 
 **Phase 1 — required fixes**
 
@@ -1298,4 +1299,9 @@ After these, set Phase 13 to READY FOR REVIEW and stop.
 - **Activity labels are raw event names.** The feed prints things like "Charge.invoice number set" (from `str_replace` on the event key). Add one map from event key to a human label (e.g. `charge.invoice_number_set` → "Invoice number updated", `charge.paid` → "Payment marked received", `purchase.paused` → "Purchase paused"), with a readable fallback, and use it on the dashboard and purchase activity lists.
 - **Duplicate cycles:** marking A as a duplicate of B when B is already a duplicate of A (or of something that points back to A) is allowed. Refuse it, or always point to the chain's root original, so request counts stay correct. One test.
 - **The test run reports 1 warning.** Find it and fix it (e.g. a deprecated call or a risky test).
+
+**Phase 14 — post-launch nits (not blocking)**
+
+- **The test run still reports 1 warning.** Run `php artisan test -v` (or `--display-warnings`), find the source and fix it.
+- **The reset-link test sets `forceRootUrl` itself** instead of going through `AppServiceProvider`, so it would still pass if the provider stopped forcing the URL. Extract the production URL setup into a small method (e.g. `configureUrls(bool $production)`), call it from `configureDefaults()`, and have the test call that method.
 
