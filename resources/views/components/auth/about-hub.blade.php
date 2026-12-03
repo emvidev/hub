@@ -20,15 +20,15 @@
 
         <div x-show="open" x-collapse x-cloak class="border-t border-border-subtle px-4 pt-3 pb-4">
             <h2 class="text-sm font-semibold tracking-tight text-ink">
-                {{ __('Know who owes you what, and when.') }}
+                {{ __('Track your subscriptions and retainers, and get paid on time.') }}
             </h2>
             <p class="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                {{ __("Hub isn't an invoicing app. Keep invoicing the way you do today. Hub tracks every payment, tells you when it's time to send an invoice, and reminds your clients when one is due.") }}
+                {{ __("One-off projects too, with a deposit and a balance on delivery. Hub isn't an invoicing app — keep invoicing the way you do today.") }}
             </p>
             <ul class="mt-3 space-y-1.5 text-xs text-ink">
                 <li class="flex items-start gap-2">
                     <x-ui.icon name="check" class="mt-0.5 w-3.5 shrink-0 text-ink-muted" />
-                    <span>{{ __('Your clients, and what they bought: one-off jobs or monthly retainers.') }}</span>
+                    <span>{{ __('Your clients, and what they bought: monthly/yearly subscriptions, or one-off jobs.') }}</span>
                 </li>
                 <li class="flex items-start gap-2">
                     <x-ui.icon name="check" class="mt-0.5 w-3.5 shrink-0 text-ink-muted" />
@@ -48,10 +48,10 @@
     <div class="space-y-6">
         <div class="space-y-3">
             <h2 class="text-2xl font-semibold tracking-tight text-white">
-                {{ __('Know who owes you what, and when.') }}
+                {{ __('Track your subscriptions and retainers, and get paid on time.') }}
             </h2>
             <p class="text-sm leading-relaxed text-zinc-300">
-                {{ __("Hub isn't an invoicing app. Keep invoicing the way you do today. Hub tracks every payment, tells you when it's time to send an invoice, and reminds your clients when one is due.") }}
+                {{ __("One-off projects too, with a deposit and a balance on delivery. Hub isn't an invoicing app — keep invoicing the way you do today.") }}
             </p>
         </div>
 
@@ -60,7 +60,7 @@
                 <span class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-indigo-300">
                     <x-ui.icon name="check" class="w-3" />
                 </span>
-                <span>{{ __('Your clients, and what they bought: one-off jobs or monthly retainers.') }}</span>
+                <span>{{ __('Your clients, and what they bought: monthly/yearly subscriptions, or one-off jobs.') }}</span>
             </li>
             <li class="flex items-start gap-3">
                 <span class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-indigo-300">

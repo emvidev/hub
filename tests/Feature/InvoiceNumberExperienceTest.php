@@ -148,7 +148,7 @@ it('shows invoice actions on dashboard and client rows and saves invoice number 
         ->set('title', 'Launch Site')
         ->set('amount', '1500')
         ->set('type', 'one_time')
-        ->set('dueDate', '2025-05-13')
+        ->set('workStatus', 'delivered')
         ->set('invoiceNumber', '  INV-0099  ')
         ->call('savePurchase')
         ->assertHasNoErrors();

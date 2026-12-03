@@ -152,8 +152,8 @@ class Charge extends Model
     public function kindLabel(): ?string
     {
         return match ($this->kind) {
-            self::KIND_DEPOSIT => __('Deposit'),
-            self::KIND_BALANCE => __('Balance'),
+            self::KIND_DEPOSIT => 'Deposit',
+            self::KIND_BALANCE => 'Balance',
             default => null,
         };
     }

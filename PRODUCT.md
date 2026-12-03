@@ -12,9 +12,9 @@ Freelancers and small service businesses (solo owners and small studios) who nee
 
 ## Product Purpose
 
-Hub answers **"who owes me what, and when?"**
+**Track your subscriptions and retainers, and get paid on time.**
 
-Users record clients and what those clients bought (one-time projects or monthly/yearly recurring retainers). Hub tracks each expected payment (charge), surfaces what is due today and overdue, emails the owner a daily morning summary, and optionally sends polite payment reminders to clients. Users mark payments as received manually.
+Users record clients and what those clients bought — monthly or yearly recurring subscriptions and retainers, plus one-off projects with full payment or a deposit and a balance on delivery. Hub tracks each expected payment (charge), surfaces what is due today and overdue, emails the owner a daily morning summary, and optionally sends polite payment reminders to clients. Users mark payments as received manually.
 
 **Success test for every screen:** a non-technical owner can record their first purchase in under a minute, and the dashboard tells them what needs attention today without any explanation.
 

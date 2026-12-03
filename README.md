@@ -1,8 +1,8 @@
 # Hub
 
-Hub answers **"who owes me what, and when?"** for freelancers and small service businesses.
+**Track your subscriptions and retainers, and get paid on time.** One-off projects too, with a deposit and a balance on delivery.
 
-Record your clients and what they bought (one-time projects or monthly/yearly recurring retainers). Hub lays out every expected payment and due date, sends you a daily morning summary, optionally sends polite payment reminders to clients, and lets you mark payments received with one tap. Hub isn't an invoicing or payment-processing app—you keep invoicing the way you do today and add your invoice number in Hub when needed.
+Record your clients and what they bought (monthly/yearly recurring retainers and subscriptions, or one-off projects). Hub lays out every expected payment and due date, sends you a daily morning summary, optionally sends polite payment reminders to clients, and lets you mark payments received with one tap. Hub isn't an invoicing or payment-processing app—you keep invoicing the way you do today and add your invoice number in Hub when needed.
 
 ## Local Setup (Laravel Herd)
 

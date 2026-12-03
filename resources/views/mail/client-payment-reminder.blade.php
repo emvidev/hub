@@ -42,7 +42,6 @@
     <p style="margin: 0 0 14px;">{{ __('Hi :name,', ['name' => $clientName]) }}</p>
 
     <p style="margin: 0 0 22px;">
-        @php $paymentLabel = $message->paymentLabel(); @endphp
         @if ($chargeKind !== \App\Models\Charge::KIND_RECURRING)
             @if ($stage === 'd0')
                 {!! __(':label is due today.', ['label' => '<strong>'.e($paymentLabel).'</strong>']) !!}

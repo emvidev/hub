@@ -128,23 +128,23 @@ it('shows Hub explanation panel on login and register with dynamic free client l
 
     $this->get(route('login'))
         ->assertOk()
-        ->assertSee('Know who owes you what, and when.')
-        ->assertSee("Hub isn't an invoicing app.")
+        ->assertSee('Track your subscriptions and retainers, and get paid on time.')
+        ->assertSee("Hub isn't an invoicing app")
         ->assertSee('Free for up to 42 clients.');
 
     $this->get(route('register'))
         ->assertOk()
-        ->assertSee('Know who owes you what, and when.')
-        ->assertSee("Hub isn't an invoicing app.")
+        ->assertSee('Track your subscriptions and retainers, and get paid on time.')
+        ->assertSee("Hub isn't an invoicing app")
         ->assertSee('Free for up to 42 clients.');
 
     $this->get(route('password.request'))
         ->assertOk()
-        ->assertDontSee("Hub isn't an invoicing app.");
+        ->assertDontSee("Hub isn't an invoicing app");
 
     $this->get(route('terms'))
         ->assertOk()
-        ->assertDontSee("Hub isn't an invoicing app.");
+        ->assertDontSee("Hub isn't an invoicing app");
 });
 
 it('saves trimmed invoice numbers, logs activity, allows paid charges, refuses voided, isolates workspaces, and exports', function () {

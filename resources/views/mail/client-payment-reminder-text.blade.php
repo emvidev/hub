@@ -9,7 +9,6 @@
 @endphp
 {{ __('Hi :name,', ['name' => $clientName]) }}
 
-@php $paymentLabel = $message->paymentLabel(); @endphp
 @if ($chargeKind !== \App\Models\Charge::KIND_RECURRING)
 @if ($stage === 'd0')
 {{ __(':label is due today.', ['label' => $paymentLabel]) }}

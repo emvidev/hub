@@ -41,7 +41,6 @@ it('creates one-time and recurring purchases with snapshots, inline client, and 
         ->set('title', 'Brand Refresh Q2')
         ->set('amount', '1500.00')
         ->set('type', 'one_time')
-        ->set('dueDate', now()->addDays(10)->toDateString())
         ->call('savePurchase')
         ->assertHasNoErrors();
 
@@ -101,7 +100,6 @@ it('rejects foreign workspace clients when creating a purchase', function () {
         ->set('title', 'Attempted Cross-Tenant')
         ->set('amount', '100.00')
         ->set('type', 'one_time')
-        ->set('dueDate', now()->addDays(7)->toDateString())
         ->call('savePurchase')
         ->assertHasErrors(['clientId']);
 
@@ -134,12 +132,13 @@ it('filters purchases on index and enforces active_purchases limit on free plan'
             'title' => "Purchase {$i}",
             'amount_minor' => 10000,
             'type' => 'one_time',
-            'due_date' => $dueDate,
-            'work_status' => $i === 2 ? 'completed' : 'not_started',
+            'work_status' => $i === 2 ? Purchase::WORK_DELIVERED : Purchase::WORK_NOT_STARTED,
         ]);
 
+        $charge = Charge::withoutGlobalScope('workspace')->where('purchase_id', $purchase->id)->firstOrFail();
+        $charge->update(['due_date' => $dueDate]);
+
         if ($i === 2) {
-            $charge = Charge::withoutGlobalScope('workspace')->where('purchase_id', $purchase->id)->firstOrFail();
             app(MarkChargePaid::class)->handle($charge, $user);
         }
     }
@@ -152,7 +151,6 @@ it('filters purchases on index and enforces active_purchases limit on free plan'
         ->set('title', 'Over Limit Purchase')
         ->set('amount', '100.00')
         ->set('type', 'one_time')
-        ->set('dueDate', now()->addDays(7)->toDateString())
         ->call('savePurchase')
         ->assertHasErrors(['title']);
 
@@ -481,15 +479,13 @@ it('updates unpaid and forecast charges on edit, locks paid one-time, refuses vo
         ->test('pages::purchases.show', ['purchase' => $oneTime])
         ->call('openEditModal')
         ->set('amount', '650.00')
-        ->set('dueDate', '2025-01-25')
         ->call('saveEdit')
         ->assertHasNoErrors();
 
     $oneTimeCharge = Charge::withoutGlobalScope('workspace')->where('purchase_id', $oneTime->id)->firstOrFail();
     expect($oneTimeCharge->amount_minor)->toBe(65000);
-    expect(CarbonImmutable::parse($oneTimeCharge->due_date)->toDateString())->toBe('2025-01-25');
 
-    // Mark paid: subsequent edit locks amount & dueDate, and delete surfaces real message
+    // Mark paid: subsequent edit locks amount & payment terms, and delete surfaces real message
     app(MarkChargePaid::class)->handle($oneTimeCharge, $user);
 
     Livewire::actingAs($user)
@@ -497,14 +493,12 @@ it('updates unpaid and forecast charges on edit, locks paid one-time, refuses vo
         ->call('openEditModal')
         ->set('title', 'Logo Design Final')
         ->set('amount', '999.00')
-        ->set('dueDate', '2025-02-10')
         ->call('saveEdit')
         ->assertHasNoErrors()
         ->call('deletePurchase')
         ->assertHasErrors(['delete']);
 
     expect($oneTimeCharge->fresh()->amount_minor)->toBe(65000);
-    expect(CarbonImmutable::parse($oneTimeCharge->fresh()->due_date)->toDateString())->toBe('2025-01-25');
 
     // Recurring edit updates forecast (>= today) while past-due (< today) keeps old amount
     $recurring = app(CreatePurchase::class)->handle($workspace, $user, [

@@ -1,8 +1,8 @@
 Last updated: December 3, 2026
 
-## Know who owes you what, and when.
+## Track your subscriptions and retainers, and get paid on time.
 
-Hub helps freelancers and small service businesses keep track of every payment clients owe them — one-off jobs and monthly retainers — and reminds the right people at the right time.
+Hub helps freelancers and small service businesses keep track of recurring subscriptions and retainers — plus one-off projects with a deposit and a balance on delivery — and reminds the right people at the right time.
 
 ## How it works
 

@@ -38,7 +38,7 @@ test('public about page renders markdown with free limits and meta tags, and aut
 
     $this->get(route('about'))
         ->assertOk()
-        ->assertSee('Know who owes you what, and when.')
+        ->assertSee('Track your subscriptions and retainers, and get paid on time.')
         ->assertSee((string) $limits['clients'])
         ->assertSee((string) $limits['catalog_items'])
         ->assertSee((string) $limits['active_purchases'])

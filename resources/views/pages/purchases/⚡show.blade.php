@@ -148,8 +148,13 @@ new #[Title('Purchase details')] class extends Component
         $unpaid = $charges->filter(fn (Charge $charge): bool => $charge->paid_at === null && $charge->voided_at === null);
 
         if ($unpaid->isNotEmpty()) {
-            $oldestUnpaid = $unpaid->sortBy('due_date')->first();
-            $dueString = $oldestUnpaid?->due_date->toDateString();
+            $datedUnpaid = $unpaid->filter(fn (Charge $charge): bool => $charge->due_date !== null);
+            if ($datedUnpaid->isEmpty()) {
+                return ['label' => __('Due on delivery'), 'color' => 'zinc'];
+            }
+
+            $oldestUnpaid = $datedUnpaid->sortBy('due_date')->first();
+            $dueString = $oldestUnpaid?->due_date?->toDateString();
 
             if ($dueString !== null && $dueString < $today) {
                 return ['label' => __('Overdue'), 'color' => 'red'];

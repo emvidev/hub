@@ -26,6 +26,8 @@ class ClientPaymentReminderMail extends Mailable
 
     public readonly string $overdueShortSubject;
 
+    public readonly string $paymentLabel;
+
     public function __construct(
         public readonly Workspace $workspace,
         public readonly string $reminderType,
@@ -52,6 +54,13 @@ class ClientPaymentReminderMail extends Mailable
             'd-3' => "{$this->workspace->name} · {$this->purchaseTitle}",
             'd0' => "{$this->workspace->name} · ".__('due today'),
             default => "{$this->workspace->name} · ".trans_choice(':count day overdue|:count days overdue', max(1, $this->daysOverdue), ['count' => max(1, $this->daysOverdue)]),
+        };
+
+        $this->paymentLabel = match ($this->chargeKind) {
+            Charge::KIND_DEPOSIT => __('Deposit for :title', ['title' => $this->purchaseTitle]),
+            Charge::KIND_BALANCE => __('Balance for :title, now that the work is delivered', ['title' => $this->purchaseTitle]),
+            Charge::KIND_FULL => __('Payment for :title', ['title' => $this->purchaseTitle]),
+            default => $this->purchaseTitle,
         };
     }
 
@@ -90,16 +99,6 @@ class ClientPaymentReminderMail extends Mailable
             tags: [$this->reminderType],
             metadata: $this->emailLogId !== null ? ['email_log_id' => $this->emailLogId] : [],
         );
-    }
-
-    public function paymentLabel(): string
-    {
-        return match ($this->chargeKind) {
-            Charge::KIND_DEPOSIT => __('Deposit for :title', ['title' => $this->purchaseTitle]),
-            Charge::KIND_BALANCE => __('Balance for :title, now that the work is delivered', ['title' => $this->purchaseTitle]),
-            Charge::KIND_FULL => __('Payment for :title', ['title' => $this->purchaseTitle]),
-            default => $this->purchaseTitle,
-        };
     }
 
     public function content(): Content

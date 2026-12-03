@@ -90,7 +90,7 @@ it('uses confirm-action payloads for pause, resume, mark unpaid, and work status
     Livewire::actingAs($user)
         ->test('pages::purchases.show', ['purchase' => $recurring])
         ->assertDontSee('Work status')
-        ->call('updateWorkStatus', 'completed')
+        ->call('updateWorkStatus', Purchase::WORK_DELIVERED)
         ->assertHasErrors(['workStatus']);
 
     // No native wire:confirm or confirm( in resources/views
@@ -129,7 +129,6 @@ it('opens purchase create form on client page with locked client and redirects t
         ->set('title', 'Website Audit')
         ->set('amount', '250.00')
         ->set('type', 'one_time')
-        ->set('dueDate', now()->addDays(7)->toDateString())
         ->call('savePurchase')
         ->assertHasNoErrors();
 
