@@ -10,6 +10,7 @@ use App\Models\Feedback;
 use App\Models\FeedbackAttachment;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Providers\AppServiceProvider;
 use App\Services\CurrentWorkspace;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Http\Request;
@@ -19,7 +20,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use ZipArchive;
 
@@ -388,8 +388,7 @@ test('spoofed x-forwarded-for is ignored when no trusted proxies are configured 
     $user = User::factory()->create(['email' => 'victim@example.test']);
     $appUrl = 'https://hub.example.com';
     config()->set('app.url', $appUrl);
-    URL::forceRootUrl($appUrl);
-    URL::forceScheme('https');
+    AppServiceProvider::configureUrls(true);
 
     try {
         $this->withHeaders([
@@ -411,8 +410,7 @@ test('spoofed x-forwarded-for is ignored when no trusted proxies are configured 
             },
         );
     } finally {
-        URL::forceRootUrl(null);
-        URL::forceScheme(null);
+        AppServiceProvider::configureUrls(false);
     }
 });
 

@@ -89,6 +89,22 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
+    public static function configureUrls(bool $production): void
+    {
+        if ($production) {
+            $appUrl = config('app.url');
+            if (is_string($appUrl) && $appUrl !== '') {
+                URL::forceRootUrl($appUrl);
+            }
+            URL::forceScheme('https');
+
+            return;
+        }
+
+        URL::forceRootUrl(null);
+        URL::forceScheme(null);
+    }
+
     /**
      * Configure default behaviors for production-ready applications.
      */
@@ -96,13 +112,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Date::use(CarbonImmutable::class);
 
-        if (app()->isProduction()) {
-            $appUrl = config('app.url');
-            if (is_string($appUrl) && $appUrl !== '') {
-                URL::forceRootUrl($appUrl);
-            }
-            URL::forceScheme('https');
-        }
+        static::configureUrls(app()->isProduction());
 
         $trustedProxies = config('hub.trusted_proxies', []);
         if (is_array($trustedProxies) && $trustedProxies !== []) {
