@@ -252,7 +252,7 @@ new #[Title('Feedback Inbox')] class extends Component
                                     &middot; {{ $item->page_url }}
                                 @endif
                             </p>
-                            @if ($item->user_agent || $item->feature_consent_version)
+                            @if ($item->user_agent || $item->feature_consent_version || $item->app_version)
                                 <p class="text-[11px] text-ink-muted">
                                     @if ($item->user_agent)
                                         <span>{{ __('Browser:') }} {{ $item->user_agent }}</span>
@@ -262,6 +262,12 @@ new #[Title('Feedback Inbox')] class extends Component
                                     @endif
                                     @if ($item->feature_consent_version)
                                         <span>{{ __('Consent:') }} {{ $item->feature_consent_version }} ({{ $item->feature_consent_accepted_at?->toDateTimeString() }})</span>
+                                    @endif
+                                    @if ($item->app_version)
+                                        @if ($item->user_agent || $item->feature_consent_version || $item->app_version)
+                                            &middot;
+                                        @endif
+                                        <span>{{ __('Version:') }} {{ $item->app_version }}</span>
                                     @endif
                                 </p>
                             @endif

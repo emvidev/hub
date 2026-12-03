@@ -6,6 +6,7 @@ return [
     'export_disk' => env('HUB_EXPORT_DISK', 'local'),
     'logo_disk' => env('HUB_LOGO_DISK', 'public'),
     'feedback_disk' => env('HUB_FEEDBACK_DISK', 'local'),
+    'version' => '1.0.0',
     'app_version' => env('HUB_APP_VERSION'),
     'trusted_proxies' => array_values(array_filter(
         array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', ''))),

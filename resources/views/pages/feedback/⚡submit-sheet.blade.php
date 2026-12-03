@@ -6,6 +6,7 @@ use App\Models\FeedbackAttachment;
 use App\Models\User;
 use App\Services\CurrentWorkspace;
 use App\Support\ActionRateLimiter;
+use App\Support\HubVersion;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
@@ -111,7 +112,7 @@ new class extends Component
         ]);
 
         $consentVersion = (string) config('hub.feedback.feature_consent.version', '2026-12-feature-v1');
-        $appVersion = config('hub.app_version');
+        $appVersion = HubVersion::versionAndBuild();
         $userAgent = request()->userAgent();
 
         $feedback = Feedback::create([
@@ -123,7 +124,7 @@ new class extends Component
             'status' => Feedback::STATUS_NEW,
             'page_url' => $this->pageUrl !== null && $this->pageUrl !== '' ? Str::limit($this->pageUrl, 500, '') : null,
             'user_agent' => $userAgent !== null && $userAgent !== '' ? Str::limit($userAgent, 500, '') : null,
-            'app_version' => is_string($appVersion) && $appVersion !== '' ? Str::limit($appVersion, 64, '') : null,
+            'app_version' => Str::limit($appVersion, 64, ''),
             'feature_consent_accepted_at' => $this->type === Feedback::TYPE_FEATURE ? now() : null,
             'feature_consent_version' => $this->type === Feedback::TYPE_FEATURE ? $consentVersion : null,
         ]);

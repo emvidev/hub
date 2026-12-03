@@ -25,3 +25,4 @@ yarn-error.log
 /.playwright-mcp/
 /public/fonts-manifest.dev.json
 /storage/app/screenshots/
+/REVISION

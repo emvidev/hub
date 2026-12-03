@@ -89,5 +89,9 @@ class FortifyServiceProvider extends ServiceProvider
                 ($credentialId ?: $request->session()->getId()).'|'.$request->ip(),
             );
         });
+
+        RateLimiter::for('social-auth', function (Request $request) {
+            return Limit::perMinute(20)->by((string) $request->ip());
+        });
     }
 }

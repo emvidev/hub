@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ResendWebhookController;
+use App\Http\Controllers\SocialAuthController;
 use App\Models\Feedback;
 use App\Models\FeedbackAttachment;
 use App\Services\CurrentWorkspace;
@@ -69,5 +70,10 @@ Route::view('about', 'pages.about')->name('about');
 Route::view('terms', 'pages.legal.terms')->name('terms');
 Route::view('privacy', 'pages.legal.privacy')->name('privacy');
 Route::post('webhooks/resend', ResendWebhookController::class)->name('webhooks.resend');
+
+Route::middleware('throttle:social-auth')->group(function (): void {
+    Route::get('auth/{provider}/redirect', [SocialAuthController::class, 'redirect'])->name('auth.social.redirect');
+    Route::match(['get', 'post'], 'auth/{provider}/callback', [SocialAuthController::class, 'callback'])->name('auth.social.callback');
+});
 
 require __DIR__.'/settings.php';

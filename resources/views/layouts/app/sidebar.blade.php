@@ -118,6 +118,7 @@
                             </button>
                         </form>
                     </div>
+                    <p class="mt-2 px-2 text-[11px] text-ink-muted">{{ \App\Support\HubVersion::full() }}</p>
                 </div>
             </aside>
 
@@ -255,6 +256,7 @@
                                 <span>{{ __('Log out') }}</span>
                             </button>
                         </form>
+                        <p class="px-3 pt-2 text-[11px] text-ink-muted">{{ \App\Support\HubVersion::full() }}</p>
                     </div>
                 </div>
             </div>

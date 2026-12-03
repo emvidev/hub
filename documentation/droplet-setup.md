@@ -278,6 +278,7 @@ RELEASE="$APP/releases/$(date +%Y%m%d%H%M%S)"
 echo "→ Cloning into $RELEASE"
 git clone --depth 1 --branch master github-hub:emvidev/hub.git "$RELEASE"
 cd "$RELEASE"
+git rev-parse --short HEAD > REVISION
 
 echo "→ Linking shared .env and storage"
 rm -rf storage

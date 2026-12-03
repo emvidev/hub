@@ -31,6 +31,7 @@ class DeleteAccount
                 $this->deleteWorkspaceData($workspace);
             }
 
+            $user->socialAccounts()->delete();
             DB::table('workspace_user')->where('user_id', $user->id)->delete();
             $user->delete();
         });

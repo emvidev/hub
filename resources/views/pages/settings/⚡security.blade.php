@@ -1,7 +1,13 @@
 <?php
 
 use App\Concerns\PasswordValidationRules;
+use App\Http\Controllers\SocialAuthController;
+use App\Models\SocialAccount;
+use App\Models\User;
+use App\Services\ActivityLogger;
+use App\Services\CurrentWorkspace;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Features;
@@ -163,46 +169,150 @@ new #[Title('Security settings')] class extends Component {
 
         $this->twoFactorEnabled = false;
     }
+
+    public function sendSetPasswordEmail(): void
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        Password::sendResetLink(['email' => $user->email]);
+        $this->dispatch('notify', message: __('We sent a link to :email so you can set a password.', ['email' => $user->email]));
+    }
+
+    public function disconnectSocialAccount(string $provider, ActivityLogger $activities): void
+    {
+        if (! in_array($provider, SocialAccount::PROVIDERS, true)) {
+            return;
+        }
+
+        /** @var User $user */
+        $user = Auth::user();
+        $account = $user->socialAccounts()->where('provider', $provider)->first();
+        if ($account === null) {
+            return;
+        }
+
+        if (! $user->hasPassword() && $user->socialAccounts()->count() <= 1) {
+            $this->addError('social', __("You can't disconnect your only sign-in method. Set a password first or connect another provider."));
+
+            return;
+        }
+
+        $account->delete();
+
+        $workspace = app(CurrentWorkspace::class)->get() ?? $user->workspaces()->first();
+        if ($workspace !== null) {
+            $activities->log(
+                workspace: $workspace,
+                subject: $user,
+                event: 'user.social_unlinked',
+                actor: $user,
+                properties: ['provider' => $provider],
+            );
+        }
+
+        $this->dispatch('notify', message: __('Disconnected :provider.', ['provider' => ucfirst($provider)]));
+    }
 }; ?>
 
 <section class="w-full">
     <x-ui.heading level="2" class="sr-only">{{ __('Security settings') }}</x-ui.heading>
 
     <x-pages::settings.layout :heading="__('Update password')" :subheading="__('Ensure your account is using a long, random password to stay secure')">
-        <form method="POST" wire:submit="updatePassword" class="space-y-6">
-            <x-ui.input
-                wire:model="current_password"
-                :label="__('Current password')"
-                type="password"
-                required
-                autocomplete="current-password"
-                viewable
-            />
-            <x-ui.input
-                wire:model="password"
-                :label="__('New password')"
-                type="password"
-                required
-                autocomplete="new-password"
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                viewable
-            />
-            <x-ui.input
-                wire:model="password_confirmation"
-                :label="__('Confirm password')"
-                type="password"
-                required
-                autocomplete="new-password"
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                viewable
-            />
-
-            <div class="flex items-center gap-4">
-                <x-ui.button variant="primary" type="submit" icon="floppy-disk" data-test="update-password-button">
-                    {{ __('Save') }}
+        @if (! auth()->user()->hasPassword())
+            <div class="space-y-3 rounded-xl border border-border-subtle bg-surface-subtle p-4">
+                <p class="text-sm font-medium text-ink">{{ __('Set a password first') }}</p>
+                <p class="text-xs leading-relaxed text-ink-muted">
+                    {{ __('Your account signs in with Google or Apple and does not have a password yet.') }}
+                </p>
+                <x-ui.button type="button" variant="primary" wire:click="sendSetPasswordEmail">
+                    {{ __('Email me a set-password link') }}
                 </x-ui.button>
             </div>
-        </form>
+        @else
+            <form method="POST" wire:submit="updatePassword" class="space-y-6">
+                <x-ui.input
+                    wire:model="current_password"
+                    :label="__('Current password')"
+                    type="password"
+                    required
+                    autocomplete="current-password"
+                    viewable
+                />
+                <x-ui.input
+                    wire:model="password"
+                    :label="__('New password')"
+                    type="password"
+                    required
+                    autocomplete="new-password"
+                    passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
+                    viewable
+                />
+                <x-ui.input
+                    wire:model="password_confirmation"
+                    :label="__('Confirm password')"
+                    type="password"
+                    required
+                    autocomplete="new-password"
+                    passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
+                    viewable
+                />
+
+                <div class="flex items-center gap-4">
+                    <x-ui.button variant="primary" type="submit" icon="floppy-disk" data-test="update-password-button">
+                        {{ __('Save') }}
+                    </x-ui.button>
+                </div>
+            </form>
+        @endif
+
+        <section class="mt-12 space-y-4">
+            <div>
+                <x-ui.heading>{{ __('Sign-in methods') }}</x-ui.heading>
+                <x-ui.text>{{ __('Connect Google or Apple to sign in without a password.') }}</x-ui.text>
+            </div>
+
+            @if (session('status'))
+                <p class="text-xs font-medium text-emerald-700 dark:text-emerald-400">{{ session('status') }}</p>
+            @endif
+            @error('social')
+                <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+            @enderror
+
+            @php
+                $connectedAccounts = auth()->user()->socialAccounts()->get()->keyBy('provider');
+            @endphp
+            <div class="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-surface">
+                @foreach ([\App\Models\SocialAccount::PROVIDER_GOOGLE => 'Google', \App\Models\SocialAccount::PROVIDER_APPLE => 'Apple'] as $providerKey => $providerLabel)
+                    @php
+                        $linked = $connectedAccounts->get($providerKey);
+                        $configured = \App\Http\Controllers\SocialAuthController::isProviderConfigured($providerKey);
+                    @endphp
+                    <div class="flex items-center justify-between gap-4 px-4 py-3.5">
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-ink">{{ $providerLabel }}</p>
+                            <p class="truncate text-xs text-ink-muted">
+                                @if ($linked)
+                                    {{ __('Connected') }}@if ($linked->email) · {{ $linked->email }}@endif
+                                @else
+                                    {{ __('Not connected') }}
+                                @endif
+                            </p>
+                        </div>
+                        @if ($linked)
+                            <x-ui.button type="button" size="sm" variant="secondary" wire:click="disconnectSocialAccount('{{ $providerKey }}')">
+                                {{ __('Disconnect') }}
+                            </x-ui.button>
+                        @elseif ($configured)
+                            <a href="{{ route('auth.social.redirect', $providerKey) }}" class="inline-flex min-h-9 items-center rounded-xl border border-border-subtle bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-subtle">
+                                {{ __('Connect') }}
+                            </a>
+                        @else
+                            <span class="text-xs text-ink-muted">{{ __('Unavailable') }}</span>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </section>
 
         @if ($canManageTwoFactor)
             <section class="mt-12">

@@ -7,6 +7,7 @@ use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
 use App\Support\ActionRateLimiter;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -37,11 +38,29 @@ new #[Title('Data & account')] class extends Component
         $this->dispatch('notify', message: __('Your export is being prepared. We will email a download link to :email shortly.', ['email' => $user->email]));
     }
 
+    public function sendSetPasswordEmail(): void
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        Password::sendResetLink(['email' => $user->email]);
+        $this->showDeleteModal = false;
+        $this->dispatch('notify', message: __('We sent a link to :email so you can set a password.', ['email' => $user->email]));
+    }
+
     public function deleteAccount(): void
     {
         $user = Auth::user();
         if (! $user instanceof User) {
             abort(403);
+        }
+
+        if (! $user->hasPassword()) {
+            $this->addError('password', __('Set a password first before deleting your account.'));
+
+            return;
         }
 
         $this->validate([
@@ -108,21 +127,34 @@ new #[Title('Data & account')] class extends Component
         </div>
 
         <x-ui.modal wire:model="showDeleteModal" :flush="true" class="max-w-md">
-            <form wire:submit="deleteAccount" class="flex min-h-0 flex-1 flex-col">
-                <div class="shrink-0 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
-                    <x-ui.heading size="lg">{{ __('Delete your account') }}</x-ui.heading>
-                    <x-ui.text class="mt-0.5">{{ __('Enter your password to permanently delete your workspace and account.') }}</x-ui.text>
+            @if (! auth()->user()?->hasPassword())
+                <div class="flex min-h-0 flex-1 flex-col">
+                    <div class="shrink-0 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
+                        <x-ui.heading size="lg">{{ __('Set a password first') }}</x-ui.heading>
+                        <x-ui.text class="mt-0.5">{{ __('You need a password to confirm account deletion.') }}</x-ui.text>
+                    </div>
+                    <div class="flex shrink-0 items-center justify-end gap-2 border-t border-zinc-200 px-6 py-4 dark:border-zinc-800">
+                        <x-ui.button type="button" variant="ghost" x-on:click="open = false">{{ __('Cancel') }}</x-ui.button>
+                        <x-ui.button type="button" variant="primary" wire:click="sendSetPasswordEmail">{{ __('Email me a set-password link') }}</x-ui.button>
+                    </div>
                 </div>
+            @else
+                <form wire:submit="deleteAccount" class="flex min-h-0 flex-1 flex-col">
+                    <div class="shrink-0 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
+                        <x-ui.heading size="lg">{{ __('Delete your account') }}</x-ui.heading>
+                        <x-ui.text class="mt-0.5">{{ __('Enter your password to permanently delete your workspace and account.') }}</x-ui.text>
+                    </div>
 
-                <div class="flex-1 space-y-4 px-6 py-5">
-                    <x-ui.input name="password" wire:model="password" type="password" :label="__('Current password')" required autofocus />
-                </div>
+                    <div class="flex-1 space-y-4 px-6 py-5">
+                        <x-ui.input name="password" wire:model="password" type="password" :label="__('Current password')" required autofocus />
+                    </div>
 
-                <div class="flex shrink-0 items-center justify-end gap-2 border-t border-zinc-200 px-6 py-4 dark:border-zinc-800">
-                    <x-ui.button type="button" variant="ghost" x-on:click="open = false">{{ __('Cancel') }}</x-ui.button>
-                    <x-ui.button type="submit" variant="danger">{{ __('Permanently delete') }}</x-ui.button>
-                </div>
-            </form>
+                    <div class="flex shrink-0 items-center justify-end gap-2 border-t border-zinc-200 px-6 py-4 dark:border-zinc-800">
+                        <x-ui.button type="button" variant="ghost" x-on:click="open = false">{{ __('Cancel') }}</x-ui.button>
+                        <x-ui.button type="submit" variant="danger">{{ __('Permanently delete') }}</x-ui.button>
+                    </div>
+                </form>
+            @endif
         </x-ui.modal>
     </x-pages::settings.layout>
 </section>

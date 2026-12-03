@@ -63,6 +63,8 @@ class Activity extends Model
             'email.sent' => __('Reminder email sent'),
             'email.bounced' => __('Email bounced'),
             'email.complained' => __('Email marked as spam'),
+            'user.social_linked' => __('Sign-in method connected'),
+            'user.social_unlinked' => __('Sign-in method disconnected'),
             default => __(ucfirst(str_replace(['.', '_'], ' ', $this->event))),
         };
     }

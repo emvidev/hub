@@ -11,10 +11,13 @@ use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use SocialiteProviders\Apple\AppleExtendSocialite;
+use SocialiteProviders\Manager\SocialiteWasCalled;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,6 +37,8 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
         $this->configureAuthEmails();
         $this->configureGates();
+
+        Event::listen(SocialiteWasCalled::class, AppleExtendSocialite::class.'@handle');
     }
 
     protected function configureGates(): void

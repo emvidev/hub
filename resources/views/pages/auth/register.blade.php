@@ -1,11 +1,16 @@
+@php
+    $freeClients = config('plans.free.clients');
+@endphp
 <x-layouts::auth.split :title="__('Register')">
-    <div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-5">
         <x-auth-header :title="__('Create an account')" :description="__('Enter your details below to create your account')" />
 
         <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
+        <x-auth.social-buttons />
+
+        <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-4">
             @csrf
             <x-ui.input
                 name="name"
@@ -23,6 +28,7 @@
                 :label="__('Email address')"
                 :value="old('email')"
                 type="email"
+                inputmode="email"
                 required
                 autocomplete="email"
                 placeholder="email@example.com"
@@ -50,23 +56,26 @@
                 viewable
             />
 
-            <div class="flex items-center justify-end">
-                <x-ui.button type="submit" variant="primary" icon="user-plus" class="w-full" data-test="register-user-button">
+            <div class="flex items-center justify-end pt-1">
+                <x-ui.button type="submit" variant="primary" icon="user-plus" class="min-h-11 w-full" data-test="register-user-button">
                     {{ __('Create account') }}
                 </x-ui.button>
             </div>
         </form>
 
-        <div class="text-center text-xs text-zinc-500 dark:text-zinc-400">
-            {{ __('By creating an account, you agree to our') }}
-            <a href="{{ route('terms') }}" class="underline hover:text-zinc-700 dark:hover:text-zinc-200">{{ __('Terms') }}</a>
-            {{ __('and') }}
-            <a href="{{ route('privacy') }}" class="underline hover:text-zinc-700 dark:hover:text-zinc-200">{{ __('Privacy Policy') }}</a>.
+        <div class="space-y-1.5 text-center text-xs text-ink-muted">
+            <p>{{ __('Free plan: up to :count clients. No card needed.', ['count' => $freeClients]) }}</p>
+            <p>
+                {{ __('By continuing, you agree to our') }}
+                <a href="{{ route('terms') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Terms') }}</a>
+                {{ __('and') }}
+                <a href="{{ route('privacy') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Privacy Policy') }}</a>.
+            </p>
         </div>
 
-        <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-zinc-600 dark:text-zinc-400">
+        <div class="space-x-1 text-center text-sm text-ink-muted rtl:space-x-reverse">
             <span>{{ __('Already have an account?') }}</span>
-            <a href="{{ route('login') }}" class="font-medium text-indigo-600 hover:underline dark:text-indigo-400" wire:navigate>{{ __('Log in') }}</a>
+            <a href="{{ route('login') }}" class="inline-flex min-h-11 items-center font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink" wire:navigate>{{ __('Log in') }}</a>
         </div>
     </div>
 </x-layouts::auth.split>

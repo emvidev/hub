@@ -78,7 +78,7 @@
             </main>
 
             <footer class="flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle pt-6 text-xs text-ink-muted">
-                <span>{{ config('app.name', 'Hub') }}</span>
+                <span>{{ \App\Support\HubVersion::publicLabel() }}</span>
                 <div class="flex items-center gap-4">
                     <a href="{{ route('terms') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Terms') }}</a>
                     <a href="{{ route('privacy') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Privacy') }}</a>

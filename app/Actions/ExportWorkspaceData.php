@@ -40,6 +40,7 @@ class ExportWorkspaceData
             $zip->addFromString('purchases.csv', $this->purchasesCsv($workspace));
             $zip->addFromString('charges.csv', $this->chargesCsv($workspace));
             $zip->addFromString('feedback.csv', $this->feedbackCsv($workspace));
+            $zip->addFromString('social_accounts.csv', $this->socialAccountsCsv($workspace));
 
             $zip->close();
 
@@ -204,6 +205,25 @@ class ExportWorkspaceData
 
         return $this->buildCsv(
             ['id', 'type', 'title', 'description', 'status', 'page_url', 'admin_note', 'created_at', 'status_changed_at'],
+            $rows,
+        );
+    }
+
+    private function socialAccountsCsv(Workspace $workspace): string
+    {
+        $rows = [];
+        foreach ($workspace->users()->with('socialAccounts')->get() as $user) {
+            foreach ($user->socialAccounts as $account) {
+                $rows[] = [
+                    $account->provider,
+                    $account->email,
+                    $this->formatDateTime($account->created_at),
+                ];
+            }
+        }
+
+        return $this->buildCsv(
+            ['provider', 'email', 'connected_at'],
             $rows,
         );
     }

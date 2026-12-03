@@ -194,6 +194,7 @@ new #[Title('Dashboard')] class extends Component
         return Activity::query()
             ->with(['actor', 'subject'])
             ->where('event', 'not like', 'feedback.%')
+            ->where('event', 'not like', 'user.social_%')
             ->latest('created_at')
             ->limit(10)
             ->get();
