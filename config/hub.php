@@ -13,7 +13,7 @@ return [
     )),
     'feedback' => [
         'feature_consent' => [
-            'version' => '2026-12-feature-v1',
+            'version' => '2026-12-feature-v2',
             'text' => 'I understand that feature requests are reviewed before being considered, with no guarantee they will be built. Decisions depend on usefulness and demand, and some features may be part of a paid plan in the future.',
         ],
     ],
