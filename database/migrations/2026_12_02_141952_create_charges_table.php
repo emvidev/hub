@@ -13,9 +13,10 @@ return new class extends Migration
             $table->foreignUlid('workspace_id')->constrained()->cascadeOnDelete();
             $table->foreignUlid('purchase_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('sequence')->default(0);
+            $table->string('kind', 20)->default('recurring');
             $table->unsignedBigInteger('amount_minor');
             $table->char('currency', 3);
-            $table->date('due_date');
+            $table->date('due_date')->nullable();
             $table->date('period_start')->nullable();
             $table->date('period_end')->nullable();
             $table->timestamp('paid_at')->nullable();

@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Models\Charge;
 use App\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
@@ -38,6 +39,7 @@ class ClientPaymentReminderMail extends Mailable
         public readonly ?string $periodFormatted = null,
         public readonly ?string $emailLogId = null,
         public readonly ?string $invoiceNumber = null,
+        public readonly string $chargeKind = Charge::KIND_RECURRING,
     ) {
         $localizedDue = $dueDate->toMutable();
         $localizedDue->locale(app()->getLocale());
@@ -88,6 +90,16 @@ class ClientPaymentReminderMail extends Mailable
             tags: [$this->reminderType],
             metadata: $this->emailLogId !== null ? ['email_log_id' => $this->emailLogId] : [],
         );
+    }
+
+    public function paymentLabel(): string
+    {
+        return match ($this->chargeKind) {
+            Charge::KIND_DEPOSIT => __('Deposit for :title', ['title' => $this->purchaseTitle]),
+            Charge::KIND_BALANCE => __('Balance for :title, now that the work is delivered', ['title' => $this->purchaseTitle]),
+            Charge::KIND_FULL => __('Payment for :title', ['title' => $this->purchaseTitle]),
+            default => $this->purchaseTitle,
+        };
     }
 
     public function content(): Content

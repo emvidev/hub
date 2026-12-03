@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('title');
             $table->text('description')->nullable();
             $table->string('type');
+            $table->string('payment_terms', 20)->nullable();
             $table->unsignedBigInteger('amount_minor');
             $table->char('currency', 3);
             $table->string('status')->default('active');

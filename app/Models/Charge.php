@@ -17,10 +17,19 @@ class Charge extends Model
     /** @use HasFactory<ChargeFactory> */
     use BelongsToWorkspace, HasFactory, HasUlids;
 
+    public const KIND_RECURRING = 'recurring';
+
+    public const KIND_FULL = 'full';
+
+    public const KIND_DEPOSIT = 'deposit';
+
+    public const KIND_BALANCE = 'balance';
+
     protected $fillable = [
         'workspace_id',
         'purchase_id',
         'sequence',
+        'kind',
         'amount_minor',
         'currency',
         'due_date',
@@ -36,6 +45,7 @@ class Charge extends Model
 
     protected $attributes = [
         'sequence' => 0,
+        'kind' => self::KIND_RECURRING,
     ];
 
     protected static function booted(): void
@@ -96,6 +106,7 @@ class Charge extends Model
     {
         return $query->unpaid()
             ->notVoid()
+            ->whereNotNull('due_date')
             ->whereDate('due_date', '<', $workspace->today()->toDateString());
     }
 
@@ -107,7 +118,19 @@ class Charge extends Model
     {
         return $query->unpaid()
             ->notVoid()
+            ->whereNotNull('due_date')
             ->whereDate('due_date', '<=', $workspace->today()->toDateString());
+    }
+
+    /**
+     * @param  Builder<Charge>  $query
+     * @return Builder<Charge>
+     */
+    public function scopeAwaitingDelivery(Builder $query): Builder
+    {
+        return $query->unpaid()
+            ->notVoid()
+            ->whereNull('due_date');
     }
 
     /**
@@ -121,8 +144,23 @@ class Charge extends Model
 
         return $query->unpaid()
             ->notVoid()
+            ->whereNotNull('due_date')
             ->whereDate('due_date', '>=', $startDate)
             ->whereDate('due_date', '<=', $endDate);
+    }
+
+    public function kindLabel(): ?string
+    {
+        return match ($this->kind) {
+            self::KIND_DEPOSIT => __('Deposit'),
+            self::KIND_BALANCE => __('Balance'),
+            default => null,
+        };
+    }
+
+    public function isDueOnDelivery(): bool
+    {
+        return $this->due_date === null;
     }
 
     /**

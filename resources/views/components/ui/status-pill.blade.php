@@ -8,7 +8,7 @@
         'upcoming', 'blue', 'active' => 'upcoming',
         'due_today', 'amber', 'paused' => 'due_today',
         'overdue', 'red' => 'overdue',
-        'received', 'paid', 'green', 'completed' => 'received',
+        'received', 'paid', 'green', 'delivered' => 'received',
         default => 'neutral',
     };
 

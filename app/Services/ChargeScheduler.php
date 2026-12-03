@@ -10,7 +10,7 @@ class ChargeScheduler
     /**
      * Compute all charge dates for a purchase up to the given horizon (inclusive).
      *
-     * @return list<array{sequence: int, due_date: CarbonImmutable, period_start: ?CarbonImmutable, period_end: ?CarbonImmutable}>
+     * @return list<array{sequence: int, due_date: ?CarbonImmutable, period_start: ?CarbonImmutable, period_end: ?CarbonImmutable}>
      */
     public function scheduleFor(
         Purchase $purchase,
@@ -21,11 +21,9 @@ class ChargeScheduler
         $timezone = $purchase->workspace->timezone;
 
         if ($purchase->type === 'one_time') {
-            $dueDate = $oneTimeDueDate ?? $purchase->workspace->today()->addDays(14);
-
             return [[
                 'sequence' => 0,
-                'due_date' => $dueDate->startOfDay(),
+                'due_date' => $oneTimeDueDate?->startOfDay(),
                 'period_start' => null,
                 'period_end' => null,
             ]];

@@ -58,7 +58,7 @@ class DatabaseSeeder extends Seeder
             'client_id' => $clientOne->id,
             'title' => 'Brand Identity Refresh',
             'amount_minor' => 240000,
-            'work_status' => 'completed',
+            'work_status' => Purchase::WORK_DELIVERED,
             'created_by' => $owner->id,
         ]);
         Charge::factory()->paid()->create([

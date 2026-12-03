@@ -234,6 +234,7 @@ new #[Title('Security settings')] class extends Component {
                     wire:model="current_password"
                     :label="__('Current password')"
                     type="password"
+                    placeholder="••••••••"
                     required
                     autocomplete="current-password"
                     viewable
@@ -242,6 +243,7 @@ new #[Title('Security settings')] class extends Component {
                     wire:model="password"
                     :label="__('New password')"
                     type="password"
+                    placeholder="••••••••"
                     required
                     autocomplete="new-password"
                     passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
@@ -251,6 +253,7 @@ new #[Title('Security settings')] class extends Component {
                     wire:model="password_confirmation"
                     :label="__('Confirm password')"
                     type="password"
+                    placeholder="••••••••"
                     required
                     autocomplete="new-password"
                     passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"

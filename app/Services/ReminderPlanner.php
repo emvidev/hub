@@ -27,8 +27,10 @@ class ReminderPlanner
 
         $daysFromDue = (int) $dueDay->diffInDays($todayDay, false);
 
+        $isOneTimeKind = in_array($charge->kind, [Charge::KIND_FULL, Charge::KIND_DEPOSIT, Charge::KIND_BALANCE], true);
+
         $match = match ($daysFromDue) {
-            -3 => ['type' => 'client_due_soon', 'stage' => 'd-3'],
+            -3 => $isOneTimeKind ? null : ['type' => 'client_due_soon', 'stage' => 'd-3'],
             0 => ['type' => 'client_due_today', 'stage' => 'd0'],
             3 => ['type' => 'client_overdue', 'stage' => 'o3'],
             10 => ['type' => 'client_overdue', 'stage' => 'o10'],
@@ -65,7 +67,7 @@ class ReminderPlanner
             return false;
         }
 
-        if ($charge->paid_at !== null || $charge->voided_at !== null) {
+        if ($charge->paid_at !== null || $charge->voided_at !== null || $charge->due_date === null) {
             return false;
         }
 
@@ -86,9 +88,11 @@ class ReminderPlanner
         }
 
         $dueDay = CarbonImmutable::parse($charge->due_date, $workspace->timezone)->startOfDay();
+        $isDeliveryDriven = in_array($charge->kind, [Charge::KIND_FULL, Charge::KIND_BALANCE], true);
 
-        // R4: backdated charges created after their due date never trigger client reminders.
-        if ($charge->created_at !== null) {
+        // R4: backdated charges created after their due date never trigger client reminders
+        // (does not apply to delivery-driven full/balance charges whose due date is set on delivery).
+        if (! $isDeliveryDriven && $charge->created_at !== null) {
             $createdDay = CarbonImmutable::parse($charge->created_at)->timezone($workspace->timezone)->startOfDay();
             if ($dueDay->lt($createdDay)) {
                 return false;

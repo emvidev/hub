@@ -166,6 +166,7 @@ class ExportWorkspaceData
                 $charge->id,
                 $charge->purchase_id,
                 (string) $charge->sequence,
+                $charge->kind,
                 (string) $charge->amount_minor,
                 $charge->currency,
                 $this->formatDate($charge->due_date),
@@ -181,7 +182,7 @@ class ExportWorkspaceData
         }
 
         return $this->buildCsv(
-            ['id', 'purchase_id', 'sequence', 'amount_minor', 'currency', 'due_date', 'period_start', 'period_end', 'paid_at', 'paid_by', 'voided_at', 'notes', 'invoice_number', 'created_at'],
+            ['id', 'purchase_id', 'sequence', 'kind', 'amount_minor', 'currency', 'due_date', 'period_start', 'period_end', 'paid_at', 'paid_by', 'voided_at', 'notes', 'invoice_number', 'created_at'],
             $rows,
         );
     }

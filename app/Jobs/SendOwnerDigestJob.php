@@ -89,7 +89,7 @@ class SendOwnerDigestJob implements ShouldQueue
                 ->with('client')
                 ->where('type', 'one_time')
                 ->where('status', 'active')
-                ->where('work_status', '!=', 'completed')
+                ->where('work_status', '!=', Purchase::WORK_DELIVERED)
                 ->whereNotNull('deadline')
                 ->whereDate('deadline', '>=', $todayDate)
                 ->whereDate('deadline', '<=', $today->addDays(3)->toDateString())

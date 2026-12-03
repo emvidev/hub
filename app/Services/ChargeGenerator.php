@@ -54,9 +54,10 @@ class ChargeGenerator
                     ],
                     [
                         'workspace_id' => $workspace->id,
+                        'kind' => $lockedPurchase->type === 'recurring' ? Charge::KIND_RECURRING : Charge::KIND_FULL,
                         'amount_minor' => $lockedPurchase->amount_minor,
                         'currency' => $lockedPurchase->currency,
-                        'due_date' => $entry['due_date']->toDateString(),
+                        'due_date' => $entry['due_date']?->toDateString(),
                         'period_start' => $entry['period_start']?->toDateString(),
                         'period_end' => $entry['period_end']?->toDateString(),
                     ],
@@ -67,7 +68,7 @@ class ChargeGenerator
                     $this->activities->log($workspace, $lockedPurchase, 'charge.generated', $actor, [
                         'charge_id' => $charge->id,
                         'sequence' => $charge->sequence,
-                        'due_date' => CarbonImmutable::parse($charge->due_date)->toDateString(),
+                        'due_date' => $charge->due_date !== null ? CarbonImmutable::parse($charge->due_date)->toDateString() : null,
                     ]);
                 }
             }

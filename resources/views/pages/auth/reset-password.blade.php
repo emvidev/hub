@@ -16,6 +16,7 @@
                 value="{{ request('email') }}"
                 :label="__('Email')"
                 type="email"
+                placeholder="email@example.com"
                 required
                 autocomplete="email"
             />

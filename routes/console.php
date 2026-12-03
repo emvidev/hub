@@ -43,15 +43,19 @@ Artisan::command('hub:send-emails', function (EmailDispatcher $dispatcher, Curre
     Workspace::query()->each(function (Workspace $workspace) use ($dispatcher, $currentWorkspace, &$queued): void {
         $localNow = CarbonImmutable::now($workspace->timezone);
 
-        if ($localNow->hour !== 8) {
+        if ($localNow->hour < 8) {
             return;
         }
 
         $currentWorkspace->set($workspace);
 
         try {
-            $result = $dispatcher->dispatchForWorkspace($workspace, $localNow);
-            $queued += $result['digest_queued'] + $result['reminders_queued'];
+            if ($localNow->hour === 8) {
+                $result = $dispatcher->dispatchForWorkspace($workspace, $localNow);
+                $queued += $result['digest_queued'] + $result['reminders_queued'];
+            } else {
+                $queued += $dispatcher->dispatchDeliveryDueTodayForWorkspace($workspace, $localNow);
+            }
         } finally {
             $currentWorkspace->clear();
         }

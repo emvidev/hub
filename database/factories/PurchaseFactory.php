@@ -22,6 +22,7 @@ class PurchaseFactory extends Factory
             'title' => fake()->words(3, true),
             'description' => fake()->sentence(),
             'type' => 'one_time',
+            'payment_terms' => Purchase::TERMS_FULL,
             'amount_minor' => 50000,
             'currency' => 'USD',
             'status' => 'active',
@@ -43,6 +44,7 @@ class PurchaseFactory extends Factory
     {
         return $this->state(fn (): array => [
             'type' => 'recurring',
+            'payment_terms' => null,
             'work_status' => null,
             'frequency' => $frequency,
             'anchor_date' => now()->toDateString(),

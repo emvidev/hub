@@ -11,6 +11,7 @@
         && $invoiceRemindersEnabled
         && $charge->paid_at === null
         && $today !== null
+        && $charge->due_date !== null
         && $charge->due_date->lte($today->addDays(7));
 @endphp
 

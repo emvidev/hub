@@ -67,6 +67,7 @@
                                 name="recovery_code"
                                 x-ref="recovery_code"
                                 x-bind:required="showRecoveryInput"
+                                placeholder="xxxxx-xxxxx"
                                 autocomplete="one-time-code"
                                 x-model="recovery_code"
                             />

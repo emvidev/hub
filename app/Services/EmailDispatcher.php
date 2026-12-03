@@ -58,6 +58,7 @@ class EmailDispatcher
                 ->where('workspace_id', $workspace->id)
                 ->whereNull('paid_at')
                 ->whereNull('voided_at')
+                ->whereNotNull('due_date')
                 ->whereDate('due_date', '>=', $today->subDays(10)->toDateString())
                 ->whereDate('due_date', '<=', $today->addDays(3)->toDateString())
                 ->get();
@@ -97,6 +98,56 @@ class EmailDispatcher
             'digest_queued' => $digestQueued,
             'reminders_queued' => $remindersQueued,
         ];
+    }
+
+    public function dispatchDeliveryDueTodayForWorkspace(Workspace $workspace, CarbonImmutable $localNow): int
+    {
+        if (! $workspace->client_reminders_enabled) {
+            return 0;
+        }
+
+        $today = $localNow->startOfDay();
+        $todayDate = $today->toDateString();
+        $remindersQueued = 0;
+
+        $charges = Charge::withoutGlobalScope('workspace')
+            ->with([
+                'workspace',
+                'purchase' => fn ($query) => $query->withoutGlobalScope('workspace'),
+                'purchase.client' => fn ($query) => $query->withoutGlobalScope('workspace'),
+            ])
+            ->where('workspace_id', $workspace->id)
+            ->whereIn('kind', [Charge::KIND_FULL, Charge::KIND_BALANCE])
+            ->whereNull('paid_at')
+            ->whereNull('voided_at')
+            ->whereDate('due_date', $todayDate)
+            ->get();
+
+        foreach ($charges as $charge) {
+            $plan = $this->planner->planForCharge($charge, $today, 0);
+
+            if ($plan === null || $plan['stage'] !== 'd0') {
+                continue;
+            }
+
+            $client = $charge->purchase->client;
+            $log = $this->createLogOnce([
+                'workspace_id' => $workspace->id,
+                'type' => $plan['type'],
+                'charge_id' => $charge->id,
+                'client_id' => $client->id,
+                'recipient_email' => (string) $client->email,
+                'dedupe_key' => $plan['dedupe_key'],
+                'status' => 'queued',
+            ]);
+
+            if ($log !== null) {
+                SendClientReminderJob::dispatch($log->id);
+                $remindersQueued++;
+            }
+        }
+
+        return $remindersQueued;
     }
 
     /**

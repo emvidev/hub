@@ -18,29 +18,31 @@
                     name="name"
                     wire:model.live.debounce.300ms="name"
                     :label="__('Business name')"
+                    :placeholder="__('e.g. Kestrel Coffee')"
                     required
                     autofocus
                 />
-                <x-ui.input name="address" wire:model="address" :label="__('Address')" />
+                <x-ui.input name="address" wire:model="address" :label="__('Address')" :placeholder="__('Jl. Kemang Raya No. 12, Jakarta')" />
             </div>
 
             <div class="space-y-3 border-t border-border-subtle pt-4">
                 <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">{{ __('Person in charge') }}</h3>
                 <div class="grid gap-3 sm:grid-cols-2">
-                    <x-ui.input name="contactName" wire:model="contactName" :label="__('Name')" class="sm:col-span-2" />
+                    <x-ui.input name="contactName" wire:model="contactName" :label="__('Name')" :placeholder="__('e.g. Avery Chen')" class="sm:col-span-2" />
                     <x-ui.input
                         name="email"
                         wire:model.live.debounce.300ms="email"
                         :label="__('Email')"
                         :hint="__('Payment reminders are sent here.')"
+                        placeholder="avery@kestrel.test"
                         type="email"
                     />
-                    <x-ui.input name="phone" wire:model="phone" :label="__('Phone')" type="tel" />
+                    <x-ui.input name="phone" wire:model="phone" :label="__('Phone')" placeholder="+62 812 3456 7890" type="tel" />
                 </div>
             </div>
 
             <div class="space-y-4 border-t border-border-subtle pt-4">
-                <x-ui.textarea name="notes" wire:model="notes" :label="__('Internal notes')" rows="3" />
+                <x-ui.textarea name="notes" wire:model="notes" :label="__('Internal notes')" :placeholder="__('Context only visible to your team...')" rows="3" />
                 <x-ui.switch wire:model="remindersEnabled" :label="__('Allow email reminders')" :description="__('Send payment reminders to this client when workspace client reminders are enabled.')" />
             </div>
         </div>

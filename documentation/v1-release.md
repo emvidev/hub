@@ -1541,7 +1541,7 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 - [ ] **Safety net:** the daily prune command (alongside `hub:prune-exports`) deletes anything in `outgoing-invoices` older than 24 hours.
 - [ ] After a successful send:
   - set `invoice_sent_at`;
-  - log the activity "Invoice {file name} sent to {email}" (kept out of the workspace feed only if it contains the client's email address; otherwise show it);
+  - log the activity "Invoice {file name} sent to {PIC name or email}", shown in the workspace's activity feed;
   - toast "Invoice sent to Sari".
 
 #### D. The invoice email (`ClientInvoiceMail`)

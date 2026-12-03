@@ -44,7 +44,7 @@
 @php
     $days = max(1, (int) $charge->due_date->diffInDays($localToday));
 @endphp
-- {{ $charge->purchase->title }} ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ trans_choice(':count day overdue|:count days overdue', $days, ['count' => $days]) }}
+- {{ $charge->purchase->title }}@if ($charge->kindLabel()) ({{ $charge->kindLabel() }})@endif ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ trans_choice(':count day overdue|:count days overdue', $days, ['count' => $days]) }}
 @endforeach
 @if ($overdueCount > 10)
 {{ __('and :count more', ['count' => $overdueCount - 10]) }}: {{ route('purchases.index', ['filter' => 'overdue']) }}
@@ -54,7 +54,7 @@
 @if ($dueTodayCount > 0)
 {{ __('Due today') }} ({{ $dueTodayCount }})
 @foreach ($sections['due_today']->take(10) as $charge)
-- {{ $charge->purchase->title }} ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }}
+- {{ $charge->purchase->title }}@if ($charge->kindLabel()) ({{ $charge->kindLabel() }})@endif ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }}
 @endforeach
 @if ($dueTodayCount > 10)
 {{ __('and :count more', ['count' => $dueTodayCount - 10]) }}: {{ route('purchases.index', ['filter' => 'unpaid']) }}
@@ -67,7 +67,7 @@
 @php
     $needsInvoice = $workspace->invoice_reminders_enabled && ($charge->invoice_number === null || $charge->invoice_number === '');
 @endphp
-- {{ $charge->purchase->title }} ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due :date', ['date' => $formatShortDate($charge->due_date)]) }}@if ($needsInvoice) · {{ __('No invoice no. yet') }} ({{ route('purchases.show', ['purchase' => $charge->purchase, 'invoice' => $charge->id]) }})@endif
+- {{ $charge->purchase->title }}@if ($charge->kindLabel()) ({{ $charge->kindLabel() }})@endif ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due :date', ['date' => $formatShortDate($charge->due_date)]) }}@if ($needsInvoice) · {{ __('No invoice no. yet') }} ({{ route('purchases.show', ['purchase' => $charge->purchase, 'invoice' => $charge->id]) }})@endif
 
 @endforeach
 @if ($dueSoonCount > 10)
@@ -85,7 +85,7 @@
 @if ($generatedCount > 0)
 {{ __('Newly scheduled payments') }} ({{ $generatedCount }})
 @foreach ($sections['generated_yesterday']->take(10) as $charge)
-- {{ $charge->purchase->title }} ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due :date', ['date' => $formatShortDate($charge->due_date)]) }}
+- {{ $charge->purchase->title }}@if ($charge->kindLabel()) ({{ $charge->kindLabel() }})@endif ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due :date', ['date' => $formatShortDate($charge->due_date)]) }}
 @endforeach
 
 @endif

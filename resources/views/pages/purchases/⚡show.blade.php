@@ -7,6 +7,7 @@ use App\Actions\MarkChargePaid;
 use App\Actions\MarkChargeUnpaid;
 use App\Actions\PausePurchase;
 use App\Actions\ResumePurchase;
+use App\Actions\UpdatePurchaseWorkStatus;
 use App\Models\Activity;
 use App\Models\Charge;
 use App\Models\EmailLog;
@@ -48,7 +49,11 @@ new #[Title('Purchase details')] class extends Component
 
     public string $endDate = '';
 
-    public string $dueDate = '';
+    public string $paymentTerms = Purchase::TERMS_FULL;
+
+    public string $depositAmount = '';
+
+    public string $depositDueDate = '';
 
     #[Url]
     public ?string $invoice = null;
@@ -202,7 +207,7 @@ new #[Title('Purchase details')] class extends Component
         $this->refreshPurchase();
     }
 
-    public function updateWorkStatus(string $status, ActivityLogger $activityLogger): void
+    public function updateWorkStatus(string $status, UpdatePurchaseWorkStatus $action): void
     {
         Gate::authorize('update', $this->purchase);
 
@@ -212,28 +217,12 @@ new #[Title('Purchase details')] class extends Component
             ]);
         }
 
-        if (! in_array($status, ['not_started', 'in_progress', 'completed'], true)) {
+        if (! in_array($status, [Purchase::WORK_NOT_STARTED, Purchase::WORK_IN_PROGRESS, Purchase::WORK_DELIVERED], true)) {
             return;
         }
-
-        $previous = $this->purchase->work_status;
-        if ($previous === $status) {
-            return;
-        }
-
-        $this->purchase->forceFill(['work_status' => $status])->save();
 
         $actor = Auth::user();
-        $activityLogger->log(
-            workspace: $this->workspace(),
-            subject: $this->purchase,
-            event: 'purchase.work_status_changed',
-            actor: $actor instanceof User ? $actor : null,
-            properties: [
-                'from' => $previous,
-                'to' => $status,
-            ],
-        );
+        $action->handle($this->purchase, $status, $actor instanceof User ? $actor : null);
 
         $this->refreshPurchase();
         $this->dispatch('notify', message: __('Work status updated.'));
@@ -287,7 +276,11 @@ new #[Title('Purchase details')] class extends Component
         }
 
         if ($this->purchase->type === 'one_time' && ! $oneTimeLocked) {
-            $rules['dueDate'] = ['required', 'date'];
+            $rules['paymentTerms'] = ['required', Rule::in([Purchase::TERMS_FULL, Purchase::TERMS_DEPOSIT])];
+            if ($this->paymentTerms === Purchase::TERMS_DEPOSIT) {
+                $rules['depositAmount'] = ['required', 'numeric', 'gt:0', 'decimal:0,'.Currency::fractionDigits($this->purchase->currency)];
+                $rules['depositDueDate'] = ['required', 'date'];
+            }
         }
 
         if ($this->purchase->type === 'recurring' && ! $this->hasCharges) {
@@ -300,7 +293,18 @@ new #[Title('Purchase details')] class extends Component
         $actor = Auth::user();
         $actorUser = $actor instanceof User ? $actor : null;
 
-        DB::transaction(function () use ($validated, $workspace, $oneTimeLocked, $activityLogger, $generator, $actorUser): void {
+        $depositMinor = null;
+        if ($this->purchase->type === 'one_time' && ! $oneTimeLocked && ($validated['paymentTerms'] ?? Purchase::TERMS_FULL) === Purchase::TERMS_DEPOSIT) {
+            $totalMinor = Currency::toMinor((string) $validated['amount'], $this->purchase->currency);
+            $depositMinor = Currency::toMinor((string) $validated['depositAmount'], $this->purchase->currency);
+            if ($depositMinor <= 0 || $depositMinor >= $totalMinor) {
+                $this->addError('depositAmount', __('Deposit must be greater than 0 and less than the total amount.'));
+
+                return;
+            }
+        }
+
+        DB::transaction(function () use ($validated, $workspace, $oneTimeLocked, $depositMinor, $activityLogger, $generator, $actorUser): void {
             $oldAmountMinor = $this->purchase->amount_minor;
             $newAmountMinor = $oneTimeLocked
                 ? $oldAmountMinor
@@ -321,16 +325,54 @@ new #[Title('Purchase details')] class extends Component
                 $updates['anchor_date'] = $validated['anchorDate'];
             }
 
+            if ($this->purchase->type === 'one_time' && ! $oneTimeLocked) {
+                $newTerms = (string) ($validated['paymentTerms'] ?? Purchase::TERMS_FULL);
+                $updates['payment_terms'] = $newTerms;
+            }
+
             $this->purchase->forceFill($updates)->save();
 
             if ($this->purchase->type === 'one_time' && ! $oneTimeLocked) {
+                $newTerms = (string) ($validated['paymentTerms'] ?? Purchase::TERMS_FULL);
+                $deliveryDueDate = $this->purchase->work_status === Purchase::WORK_DELIVERED
+                    ? $workspace->today()->toDateString()
+                    : null;
+
                 $this->purchase->charges()
                     ->whereNull('paid_at')
                     ->whereNull('voided_at')
-                    ->update([
-                        'amount_minor' => $newAmountMinor,
-                        'due_date' => $validated['dueDate'],
+                    ->delete();
+
+                if ($newTerms === Purchase::TERMS_DEPOSIT && $depositMinor !== null) {
+                    Charge::withoutGlobalScope('workspace')->create([
+                        'workspace_id' => $workspace->id,
+                        'purchase_id' => $this->purchase->id,
+                        'sequence' => 0,
+                        'kind' => Charge::KIND_DEPOSIT,
+                        'amount_minor' => $depositMinor,
+                        'currency' => $this->purchase->currency,
+                        'due_date' => $validated['depositDueDate'],
                     ]);
+                    Charge::withoutGlobalScope('workspace')->create([
+                        'workspace_id' => $workspace->id,
+                        'purchase_id' => $this->purchase->id,
+                        'sequence' => 1,
+                        'kind' => Charge::KIND_BALANCE,
+                        'amount_minor' => $newAmountMinor - $depositMinor,
+                        'currency' => $this->purchase->currency,
+                        'due_date' => $deliveryDueDate,
+                    ]);
+                } else {
+                    Charge::withoutGlobalScope('workspace')->create([
+                        'workspace_id' => $workspace->id,
+                        'purchase_id' => $this->purchase->id,
+                        'sequence' => 0,
+                        'kind' => Charge::KIND_FULL,
+                        'amount_minor' => $newAmountMinor,
+                        'currency' => $this->purchase->currency,
+                        'due_date' => $deliveryDueDate,
+                    ]);
+                }
             }
 
             if ($this->purchase->type === 'recurring') {
@@ -438,13 +480,15 @@ new #[Title('Purchase details')] class extends Component
         $this->title = $this->purchase->title;
         $this->description = $this->purchase->description ?? '';
         $this->amount = Currency::fromMinor($this->purchase->amount_minor, $this->purchase->currency);
+        $this->paymentTerms = $this->purchase->payment_terms ?? Purchase::TERMS_FULL;
+        $depositCharge = $this->purchase->charges()->where('kind', Charge::KIND_DEPOSIT)->first();
+        $this->depositAmount = $depositCharge !== null
+            ? Currency::fromMinor($depositCharge->amount_minor, $this->purchase->currency)
+            : '';
+        $this->depositDueDate = $depositCharge?->due_date?->toDateString() ?? $this->workspace()->today()->toDateString();
         $this->frequency = $this->purchase->frequency ?? 'monthly';
         $this->anchorDate = $this->purchase->anchor_date?->toDateString() ?? $this->workspace()->today()->toDateString();
         $this->endDate = $this->purchase->end_date?->toDateString() ?? '';
-        $firstCharge = $this->purchase->charges()->orderBy('sequence')->first();
-        $this->dueDate = $firstCharge !== null
-            ? CarbonImmutable::parse($firstCharge->due_date)->toDateString()
-            : $this->workspace()->today()->toDateString();
         $this->deadline = $this->purchase->deadline?->toDateString() ?? '';
         $this->internalNotes = $this->purchase->internal_notes ?? '';
         $this->clientRemindersEnabled = $this->purchase->client_reminders_enabled;
@@ -475,13 +519,13 @@ new #[Title('Purchase details')] class extends Component
             default => 'neutral',
         };
         $workStatusKey = match ($purchase->work_status) {
-            'completed' => 'received',
-            'in_progress' => 'upcoming',
+            \App\Models\Purchase::WORK_DELIVERED => 'received',
+            \App\Models\Purchase::WORK_IN_PROGRESS => 'upcoming',
             default => 'neutral',
         };
         $workLabel = match ($purchase->work_status) {
-            'completed' => __('Work done'),
-            'in_progress' => __('In progress'),
+            \App\Models\Purchase::WORK_DELIVERED => __('Delivered'),
+            \App\Models\Purchase::WORK_IN_PROGRESS => __('In progress'),
             default => __('Not started'),
         };
         $paymentPillStatus = match ($this->paymentState['color'] ?? 'zinc') {
@@ -525,7 +569,10 @@ new #[Title('Purchase details')] class extends Component
                     </span>
                     @if ($nextUnpaidCharge !== null)
                         <span class="text-sm tabular-nums text-ink-muted">
-                            {{ __('Next due:') }} <strong class="font-medium text-ink">{{ $nextUnpaidCharge->due_date->format('M j, Y') }}</strong>
+                            {{ __('Next due:') }}
+                            <strong class="font-medium text-ink">
+                                {{ $nextUnpaidCharge->due_date !== null ? $nextUnpaidCharge->due_date->format('M j, Y') : __('Due on delivery') }}
+                            </strong>
                         </span>
                     @endif
                     @if ($purchase->deadline)
@@ -761,12 +808,13 @@ new #[Title('Purchase details')] class extends Component
                             @php
                                 $isPaid = $charge->paid_at !== null;
                                 $isVoided = $charge->voided_at !== null;
-                                $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() < $today;
-                                $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() === $today;
+                                $isDueOnDelivery = ! $isPaid && ! $isVoided && $charge->due_date === null;
+                                $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date !== null && $charge->due_date->toDateString() < $today;
+                                $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date !== null && $charge->due_date->toDateString() === $today;
                                 $overdueDays = $isOverdue ? max(1, (int) $charge->due_date->diffInDays($this->workspace()->today())) : 0;
                                 $chargeStatus = match (true) {
                                     $isPaid => 'received',
-                                    $isVoided => 'neutral',
+                                    $isVoided, $isDueOnDelivery => 'neutral',
                                     $isOverdue => 'overdue',
                                     $isDueToday => 'due_today',
                                     default => 'upcoming',
@@ -774,11 +822,13 @@ new #[Title('Purchase details')] class extends Component
                                 $chargeLabel = match (true) {
                                     $isPaid => __('Received'),
                                     $isVoided => __('Voided'),
+                                    $isDueOnDelivery => __('Due on delivery'),
                                     $isOverdue => trans_choice(':count day overdue|:count days overdue', $overdueDays, ['count' => $overdueDays]),
                                     $isDueToday => __('Due today'),
                                     default => __('Upcoming'),
                                 };
                                 $subtitleParts = array_filter([
+                                    $charge->kindLabel(),
                                     $charge->period_start && $charge->period_end
                                         ? $charge->period_start->format('M j').' – '.$charge->period_end->format('M j, Y')
                                         : null,
@@ -787,7 +837,7 @@ new #[Title('Purchase details')] class extends Component
                             @endphp
                             <x-ui.list-row
                                 wire:key="charge-mobile-{{ $charge->id }}"
-                                :title="$charge->due_date->format('M j, Y')"
+                                :title="$charge->due_date !== null ? $charge->due_date->format('M j, Y') : __('Due on delivery')"
                                 :subtitle="implode(' · ', $subtitleParts) ?: null"
                                 :amount-minor="$charge->amount_minor"
                                 :currency="$charge->currency"
@@ -844,13 +894,17 @@ new #[Title('Purchase details')] class extends Component
                                     @php
                                         $isPaid = $charge->paid_at !== null;
                                         $isVoided = $charge->voided_at !== null;
-                                        $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() < $today;
-                                        $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() === $today;
+                                        $isDueOnDelivery = ! $isPaid && ! $isVoided && $charge->due_date === null;
+                                        $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date !== null && $charge->due_date->toDateString() < $today;
+                                        $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date !== null && $charge->due_date->toDateString() === $today;
                                         $overdueDays = $isOverdue ? max(1, (int) $charge->due_date->diffInDays($this->workspace()->today())) : 0;
                                     @endphp
                                     <tr wire:key="charge-{{ $charge->id }}">
                                         <td class="px-5 py-3.5 text-sm font-medium text-ink">
-                                            {{ $charge->due_date->format('M j, Y') }}
+                                            <span>{{ $charge->due_date !== null ? $charge->due_date->format('M j, Y') : __('Due on delivery') }}</span>
+                                            @if ($charge->kindLabel())
+                                                <span class="ml-1.5 inline-flex items-center rounded-md bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-ink-muted">{{ $charge->kindLabel() }}</span>
+                                            @endif
                                         </td>
                                         <td class="px-5 py-3.5 text-xs text-ink-muted">
                                             @if ($charge->period_start && $charge->period_end)
@@ -880,6 +934,8 @@ new #[Title('Purchase details')] class extends Component
                                                 </div>
                                             @elseif ($isVoided)
                                                 <x-ui.status-pill status="neutral" :label="__('Voided')" />
+                                            @elseif ($isDueOnDelivery)
+                                                <x-ui.status-pill status="neutral" :label="__('Due on delivery')" />
                                             @elseif ($isOverdue)
                                                 <x-ui.status-pill status="overdue" :label="trans_choice(':count day overdue|:count days overdue', $overdueDays, ['count' => $overdueDays])" />
                                             @elseif ($isDueToday)
@@ -980,9 +1036,9 @@ new #[Title('Purchase details')] class extends Component
                     <x-ui.heading size="lg">{{ __('Work status') }}</x-ui.heading>
                     <div class="grid grid-cols-1 gap-2">
                         @foreach ([
-                            'not_started' => __('Not started'),
-                            'in_progress' => __('In progress'),
-                            'completed' => __('Done'),
+                            \App\Models\Purchase::WORK_NOT_STARTED => __('Not started'),
+                            \App\Models\Purchase::WORK_IN_PROGRESS => __('In progress'),
+                            \App\Models\Purchase::WORK_DELIVERED => __('Delivered'),
                         ] as $value => $label)
                             <button
                                 type="button"
@@ -1074,12 +1130,12 @@ new #[Title('Purchase details')] class extends Component
             </div>
 
             <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-                <x-ui.input name="title" wire:model="title" :label="__('Title')" type="text" required />
+                <x-ui.input name="title" wire:model="title" :label="__('Title')" type="text" placeholder="Website Redesign" required />
 
                 @php $oneTimeLocked = $purchase->type === 'one_time' && $this->hasPaidCharges; @endphp
 
                 <div>
-                    <x-ui.input name="amount" wire:model="amount" :label="__('Amount') . ' (' . $purchase->currency . ')'" type="number" :step="Currency::step($purchase->currency)" min="0" :disabled="$oneTimeLocked" required />
+                    <x-ui.input name="amount" wire:model="amount" :label="__('Amount') . ' (' . $purchase->currency . ')'" type="number" placeholder="1500" :step="Currency::step($purchase->currency)" min="0" :disabled="$oneTimeLocked" required />
                     @if ($purchase->type === 'recurring')
                         <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                             {{ __('Changes apply to upcoming unpaid payments. Past payments keep their amount.') }}
@@ -1092,7 +1148,55 @@ new #[Title('Purchase details')] class extends Component
                 </div>
 
                 @if ($purchase->type === 'one_time')
-                    <x-ui.input name="dueDate" wire:model="dueDate" :label="__('Payment due date')" type="date" :disabled="$oneTimeLocked" required />
+                    <div class="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-800/40">
+                        <div class="grid gap-2">
+                            <span class="text-sm font-medium text-zinc-800 dark:text-zinc-200">{{ __('How is it paid?') }}</span>
+                            <div class="inline-flex w-fit rounded-lg bg-zinc-200/70 p-1 dark:bg-zinc-900" role="radiogroup">
+                                @foreach ([\App\Models\Purchase::TERMS_FULL => __('Full payment'), \App\Models\Purchase::TERMS_DEPOSIT => __('Deposit + balance')] as $termsKey => $termsLabel)
+                                    <button
+                                        type="button"
+                                        @if (! $oneTimeLocked) wire:click="$set('paymentTerms', '{{ $termsKey }}')" @endif
+                                        @disabled($oneTimeLocked)
+                                        @class([
+                                            'rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
+                                            'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white' => $paymentTerms === $termsKey,
+                                            'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white' => $paymentTerms !== $termsKey,
+                                        ])
+                                    >{{ $termsLabel }}</button>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        @if ($paymentTerms === \App\Models\Purchase::TERMS_DEPOSIT)
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <x-ui.input
+                                    name="depositAmount"
+                                    wire:model="depositAmount"
+                                    :label="__('Deposit amount') . ' (' . $purchase->currency . ')'"
+                                    type="number"
+                                    placeholder="500"
+                                    :step="Currency::step($purchase->currency)"
+                                    min="0"
+                                    :disabled="$oneTimeLocked"
+                                    required
+                                />
+                                <x-ui.input
+                                    name="depositDueDate"
+                                    wire:model="depositDueDate"
+                                    :label="__('Deposit due date')"
+                                    type="date"
+                                    :disabled="$oneTimeLocked"
+                                    required
+                                />
+                            </div>
+                        @endif
+
+                        @if ($oneTimeLocked)
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                                {{ __('Payment terms and deposit amount are locked because a payment has been received.') }}
+                            </p>
+                        @endif
+                    </div>
                 @endif
 
                 @if ($purchase->type === 'recurring')
@@ -1120,9 +1224,9 @@ new #[Title('Purchase details')] class extends Component
 
                 <x-ui.input name="deadline" wire:model="deadline" :label="__('Deadline (optional)')" type="date" />
 
-                <x-ui.textarea name="description" wire:model="description" :label="__('Description')" rows="2" />
+                <x-ui.textarea name="description" wire:model="description" :label="__('Description')" :placeholder="__('Scope, deliverables, or billing period...')" rows="2" />
 
-                <x-ui.textarea name="internalNotes" wire:model="internalNotes" :label="__('Internal notes')" rows="2" />
+                <x-ui.textarea name="internalNotes" wire:model="internalNotes" :label="__('Internal notes')" :placeholder="__('Private notes for your team...')" rows="2" />
 
                 <label class="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
                     <input type="checkbox" wire:model="clientRemindersEnabled" class="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900" />

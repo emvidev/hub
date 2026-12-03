@@ -98,7 +98,7 @@
                 <tr>
                     <td class="mail-divider" style="padding: 12px 16px;{{ $index > 0 ? ' border-top: 1px solid #f4f4f5;' : '' }}">
                         <a href="{{ route('purchases.show', $charge->purchase) }}" class="mail-ink" style="font-size: 14px; font-weight: 600; color: #18181b; text-decoration: none;">
-                            {{ $charge->purchase->title }}
+                            {{ $charge->purchase->title }}@if ($charge->kindLabel()) · {{ $charge->kindLabel() }}@endif
                         </a>
                         <div class="mail-muted" style="margin-top: 2px; font-size: 12px; color: #71717a;">
                             {{ $charge->purchase->client->displayName() }}
@@ -130,7 +130,7 @@
                 <tr>
                     <td class="mail-divider" style="padding: 12px 16px;{{ $index > 0 ? ' border-top: 1px solid #f4f4f5;' : '' }}">
                         <a href="{{ route('purchases.show', $charge->purchase) }}" class="mail-ink" style="font-size: 14px; font-weight: 600; color: #18181b; text-decoration: none;">
-                            {{ $charge->purchase->title }}
+                            {{ $charge->purchase->title }}@if ($charge->kindLabel()) · {{ $charge->kindLabel() }}@endif
                         </a>
                         <div class="mail-muted" style="margin-top: 2px; font-size: 12px; color: #71717a;">
                             {{ $charge->purchase->client->displayName() }}
@@ -165,7 +165,7 @@
                 <tr>
                     <td class="mail-divider" style="padding: 12px 16px;{{ $index > 0 ? ' border-top: 1px solid #f4f4f5;' : '' }}">
                         <a href="{{ $needsInvoice ? route('purchases.show', ['purchase' => $charge->purchase, 'invoice' => $charge->id]) : route('purchases.show', $charge->purchase) }}" class="mail-ink" style="font-size: 14px; font-weight: 600; color: #18181b; text-decoration: none;">
-                            {{ $charge->purchase->title }}
+                            {{ $charge->purchase->title }}@if ($charge->kindLabel()) · {{ $charge->kindLabel() }}@endif
                         </a>
                         <div class="mail-muted" style="margin-top: 2px; font-size: 12px; color: #71717a;">
                             {{ $charge->purchase->client->displayName() }}
@@ -220,7 +220,7 @@
                 <tr>
                     <td class="mail-divider" style="padding: 12px 16px;{{ $index > 0 ? ' border-top: 1px solid #f4f4f5;' : '' }}">
                         <a href="{{ route('purchases.show', $charge->purchase) }}" class="mail-ink" style="font-size: 14px; font-weight: 600; color: #18181b; text-decoration: none;">
-                            {{ $charge->purchase->title }}
+                            {{ $charge->purchase->title }}@if ($charge->kindLabel()) · {{ $charge->kindLabel() }}@endif
                         </a>
                         <div class="mail-muted" style="margin-top: 2px; font-size: 12px; color: #71717a;">
                             {{ $charge->purchase->client->displayName() }}

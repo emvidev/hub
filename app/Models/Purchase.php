@@ -17,6 +17,16 @@ class Purchase extends Model
     /** @use HasFactory<PurchaseFactory> */
     use BelongsToWorkspace, HasFactory, HasUlids;
 
+    public const TERMS_FULL = 'full';
+
+    public const TERMS_DEPOSIT = 'deposit';
+
+    public const WORK_NOT_STARTED = 'not_started';
+
+    public const WORK_IN_PROGRESS = 'in_progress';
+
+    public const WORK_DELIVERED = 'delivered';
+
     protected $fillable = [
         'workspace_id',
         'client_id',
@@ -24,6 +34,7 @@ class Purchase extends Model
         'title',
         'description',
         'type',
+        'payment_terms',
         'amount_minor',
         'currency',
         'status',

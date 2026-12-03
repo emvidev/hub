@@ -19,6 +19,7 @@ class ChargeFactory extends Factory
             'workspace_id' => Workspace::factory(),
             'purchase_id' => Purchase::factory(),
             'sequence' => 0,
+            'kind' => Charge::KIND_FULL,
             'amount_minor' => 50000,
             'currency' => 'USD',
             'due_date' => now()->addDays(14)->toDateString(),

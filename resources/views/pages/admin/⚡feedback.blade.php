@@ -330,6 +330,7 @@ new #[Title('Feedback Inbox')] class extends Component
                             <x-ui.textarea
                                 wire:model="editAdminNote"
                                 :label="__('Admin note (shown to user)')"
+                                :placeholder="__('Optional update shown to the submitter...')"
                                 rows="3"
                                 :error="$errors->first('editAdminNote')"
                             />

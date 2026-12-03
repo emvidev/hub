@@ -157,7 +157,7 @@ new class extends Component
 
         return [
             'title' => $match->purchase->title,
-            'dueDate' => $match->due_date->format('M j, Y'),
+            'dueDate' => $match->due_date?->format('M j, Y') ?? __('Due on delivery'),
         ];
     }
 
@@ -171,7 +171,7 @@ new class extends Component
             $charge->purchase->title,
             $charge->purchase->client->displayName(),
             Currency::format($charge->amount_minor, $charge->currency),
-            __('Due').' '.$charge->due_date->format('M j, Y'),
+            $charge->due_date !== null ? __('Due').' '.$charge->due_date->format('M j, Y') : __('Due on delivery'),
         ]);
         unset($this->suggestedNumber, $this->duplicateMatch);
     }

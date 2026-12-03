@@ -171,7 +171,7 @@ new #[Title('Workspace settings')] class extends Component
 <section class="w-full">
     <x-pages::settings.layout :heading="__('Workspace')" :subheading="__('Set the business name, currency, timezone, and contact email used in this workspace.')">
         <form wire:submit="updateWorkspaceSettings" class="space-y-6">
-            <x-ui.input name="name" wire:model="name" :label="__('Business name')" autocomplete="organization" required />
+            <x-ui.input name="name" wire:model="name" :label="__('Business name')" :placeholder="__('e.g. Northstar Studio')" autocomplete="organization" required />
 
             <div class="grid gap-1.5">
                 <x-ui.input name="contactEmail" wire:model="contactEmail" type="email" :label="__('Contact email')" placeholder="billing@yourstudio.com" :required="$this->workspace()->client_reminders_enabled" />

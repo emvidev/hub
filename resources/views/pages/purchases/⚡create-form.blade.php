@@ -51,11 +51,15 @@ new class extends Component
 
     public string $amount = '0.00';
 
-    public string $type = 'one_time';
+    public string $type = 'recurring';
 
-    public string $dueDate = '';
+    public string $paymentTerms = Purchase::TERMS_FULL;
 
-    public string $workStatus = 'not_started';
+    public string $depositAmount = '';
+
+    public string $depositDueDate = '';
+
+    public string $workStatus = Purchase::WORK_NOT_STARTED;
 
     public string $deadline = '';
 
@@ -214,6 +218,42 @@ new class extends Component
         }
     }
 
+    public function setDepositPercentage(int $percent): void
+    {
+        if (! is_numeric($this->amount) || (float) $this->amount <= 0) {
+            return;
+        }
+
+        $currency = $this->currency;
+        $totalMinor = Currency::toMinor((string) $this->amount, $currency);
+        $depositMinor = (int) round(($totalMinor * $percent) / 100);
+        $digits = Currency::fractionDigits($currency);
+        $divisor = 10 ** $digits;
+
+        $this->depositAmount = $digits === 0
+            ? (string) $depositMinor
+            : number_format($depositMinor / $divisor, $digits, '.', '');
+    }
+
+    #[Computed]
+    public function balanceFormatted(): ?string
+    {
+        if (! is_numeric($this->amount) || ! is_numeric($this->depositAmount)) {
+            return null;
+        }
+
+        $currency = $this->currency;
+        $totalMinor = Currency::toMinor((string) $this->amount, $currency);
+        $depositMinor = Currency::toMinor((string) $this->depositAmount, $currency);
+        $balanceMinor = $totalMinor - $depositMinor;
+
+        if ($balanceMinor <= 0) {
+            return null;
+        }
+
+        return Currency::format($balanceMinor, $currency);
+    }
+
     public function savePurchase(CreatePurchase $action, PlanEntitlements $entitlements): void
     {
         Gate::authorize('create', Purchase::class);
@@ -240,8 +280,12 @@ new class extends Component
             'title' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'min:0', 'max:9999999999', 'decimal:0,'.Currency::fractionDigits($workspace->currency)],
             'type' => ['required', Rule::in(['one_time', 'recurring'])],
-            'dueDate' => ['nullable', 'required_if:type,one_time', 'date'],
-            'workStatus' => ['nullable', 'required_if:type,one_time', Rule::in(['not_started', 'in_progress', 'completed'])],
+            'paymentTerms' => ['nullable', 'required_if:type,one_time', Rule::in([Purchase::TERMS_FULL, Purchase::TERMS_DEPOSIT])],
+            'depositAmount' => $this->type === 'one_time' && $this->paymentTerms === Purchase::TERMS_DEPOSIT
+                ? ['required', 'numeric', 'gt:0', 'decimal:0,'.Currency::fractionDigits($workspace->currency)]
+                : ['nullable'],
+            'depositDueDate' => ['nullable', 'date'],
+            'workStatus' => ['nullable', 'required_if:type,one_time', Rule::in([Purchase::WORK_NOT_STARTED, Purchase::WORK_IN_PROGRESS, Purchase::WORK_DELIVERED])],
             'invoiceNumber' => ['nullable', 'string', 'max:50'],
             'deadline' => ['nullable', 'date'],
             'frequency' => ['nullable', 'required_if:type,recurring', Rule::in(['monthly', 'yearly'])],
@@ -261,6 +305,17 @@ new class extends Component
             abort(403);
         }
 
+        $totalMinor = Currency::toMinor((string) $validated['amount'], $workspace->currency);
+        $depositMinor = ($validated['type'] === 'one_time' && $validated['paymentTerms'] === Purchase::TERMS_DEPOSIT)
+            ? Currency::toMinor((string) $validated['depositAmount'], $workspace->currency)
+            : null;
+
+        if ($depositMinor !== null && ($depositMinor <= 0 || $depositMinor >= $totalMinor)) {
+            $this->addError('depositAmount', __('Deposit must be greater than 0 and less than the total amount.'));
+
+            return;
+        }
+
         $purchase = $action->handle($workspace, $actor, [
             'client_id' => $inline ? null : $effectiveClientId,
             'inline_client' => $inline ? [
@@ -272,9 +327,11 @@ new class extends Component
             'title' => $validated['title'],
             'description' => $validated['description'] ?: null,
             'type' => $validated['type'],
-            'amount_minor' => Currency::toMinor((string) $validated['amount'], $workspace->currency),
+            'payment_terms' => $validated['type'] === 'one_time' ? $validated['paymentTerms'] : null,
+            'deposit_amount_minor' => $depositMinor,
+            'deposit_due_date' => $validated['type'] === 'one_time' && $validated['paymentTerms'] === Purchase::TERMS_DEPOSIT ? ($validated['depositDueDate'] ?: null) : null,
+            'amount_minor' => $totalMinor,
             'work_status' => $validated['type'] === 'one_time' ? $validated['workStatus'] : null,
-            'due_date' => $validated['type'] === 'one_time' ? $validated['dueDate'] : null,
             'invoice_number' => $validated['type'] === 'one_time' ? (trim((string) ($validated['invoiceNumber'] ?? '')) ?: null) : null,
             'deadline' => $validated['type'] === 'one_time' ? ($validated['deadline'] ?: null) : null,
             'frequency' => $validated['type'] === 'recurring' ? $validated['frequency'] : null,
@@ -307,9 +364,11 @@ new class extends Component
         ]);
         $this->clientId = $this->lockedClientId ?? $this->initialClientId;
         $this->amount = '';
-        $this->type = 'one_time';
-        $this->dueDate = $today->addDays(14)->toDateString();
-        $this->workStatus = 'not_started';
+        $this->type = 'recurring';
+        $this->paymentTerms = Purchase::TERMS_FULL;
+        $this->depositAmount = '';
+        $this->depositDueDate = $today->toDateString();
+        $this->workStatus = Purchase::WORK_NOT_STARTED;
         $this->frequency = 'monthly';
         $this->anchorDate = $today->toDateString();
         $this->clientRemindersEnabled = true;
@@ -355,9 +414,9 @@ new class extends Component
 
                     @if ($creatingInlineClient)
                         <div class="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 sm:grid-cols-2 dark:border-zinc-800 dark:bg-zinc-800/40">
-                            <x-ui.input name="inlineClientName" wire:model="inlineClientName" :label="__('Business name')" required />
-                            <x-ui.input name="inlineClientContactName" wire:model="inlineClientContactName" :label="__('Person in charge (optional)')" />
-                            <x-ui.input name="inlineClientEmail" wire:model="inlineClientEmail" type="email" :label="__('Email (optional)')" class="sm:col-span-2" />
+                            <x-ui.input name="inlineClientName" wire:model="inlineClientName" :label="__('Business name')" :placeholder="__('e.g. Kestrel Coffee')" required />
+                            <x-ui.input name="inlineClientContactName" wire:model="inlineClientContactName" :label="__('Person in charge (optional)')" :placeholder="__('e.g. Avery Chen')" />
+                            <x-ui.input name="inlineClientEmail" wire:model="inlineClientEmail" type="email" :label="__('Email (optional)')" placeholder="avery@kestrel.test" class="sm:col-span-2" />
                         </div>
                     @else
                         <x-ui.select name="clientId" wire:model.live="clientId" :searchable="$this->clients->count() > 10" required>
@@ -387,7 +446,7 @@ new class extends Component
             <div class="grid gap-2">
                 <span class="text-sm font-medium text-zinc-800 dark:text-zinc-200">{{ __('Type') }}</span>
                 <div class="inline-flex w-fit rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800" role="radiogroup">
-                    @foreach (['one_time' => __('One-time'), 'recurring' => __('Recurring')] as $typeKey => $typeLabel)
+                    @foreach (['recurring' => __('Recurring'), 'one_time' => __('One-time')] as $typeKey => $typeLabel)
                         <button
                             type="button"
                             wire:click="$set('type', '{{ $typeKey }}')"
@@ -402,14 +461,62 @@ new class extends Component
             </div>
 
             @if ($type === 'one_time')
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <x-ui.date-picker name="dueDate" wire:model="dueDate" :label="__('Payment due date')" required />
-                    <x-ui.select name="workStatus" wire:model="workStatus" :label="__('Work status')">
-                        <option value="not_started">{{ __('Not started') }}</option>
-                        <option value="in_progress">{{ __('In progress') }}</option>
-                        <option value="completed">{{ __('Completed') }}</option>
-                    </x-ui.select>
+                <div class="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-800/40">
+                    <div class="grid gap-2">
+                        <span class="text-sm font-medium text-zinc-800 dark:text-zinc-200">{{ __('How is it paid?') }}</span>
+                        <div class="inline-flex w-fit rounded-lg bg-zinc-200/70 p-1 dark:bg-zinc-900" role="radiogroup">
+                            @foreach ([\App\Models\Purchase::TERMS_FULL => __('Full payment'), \App\Models\Purchase::TERMS_DEPOSIT => __('Deposit + balance')] as $termsKey => $termsLabel)
+                                <button
+                                    type="button"
+                                    wire:click="$set('paymentTerms', '{{ $termsKey }}')"
+                                    @class([
+                                        'rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-150',
+                                        'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white' => $paymentTerms === $termsKey,
+                                        'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white' => $paymentTerms !== $termsKey,
+                                    ])
+                                >{{ $termsLabel }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    @if ($paymentTerms === \App\Models\Purchase::TERMS_FULL)
+                        <p class="text-xs text-ink-muted">{{ __('One full payment, due when the work is marked Delivered.') }}</p>
+                    @else
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <div class="space-y-2">
+                                <x-ui.input
+                                    name="depositAmount"
+                                    wire:model.live="depositAmount"
+                                    :label="__('Deposit amount (:currency)', ['currency' => $this->currency])"
+                                    type="number"
+                                    inputmode="decimal"
+                                    placeholder="500"
+                                    min="0"
+                                    max="9999999999"
+                                    :step="\App\Support\Currency::step($this->currency)"
+                                    required
+                                />
+                                <div class="flex items-center gap-2">
+                                    <button type="button" wire:click="setDepositPercentage(30)" class="inline-flex min-h-7 items-center rounded-full border border-border-subtle bg-surface px-2.5 text-xs font-medium text-ink hover:bg-surface-subtle">30%</button>
+                                    <button type="button" wire:click="setDepositPercentage(50)" class="inline-flex min-h-7 items-center rounded-full border border-border-subtle bg-surface px-2.5 text-xs font-medium text-ink hover:bg-surface-subtle">50%</button>
+                                </div>
+                            </div>
+                            <x-ui.date-picker name="depositDueDate" wire:model="depositDueDate" :label="__('Deposit due date')" required />
+                        </div>
+
+                        @if ($this->balanceFormatted !== null)
+                            <p class="text-xs text-ink-muted">
+                                {{ __('Balance (due on delivery):') }} <strong class="font-medium tabular-nums text-ink">{{ $this->balanceFormatted }}</strong>
+                            </p>
+                        @endif
+                    @endif
                 </div>
+
+                <x-ui.select name="workStatus" wire:model="workStatus" :label="__('Work status')">
+                    <option value="not_started">{{ __('Not started') }}</option>
+                    <option value="in_progress">{{ __('In progress') }}</option>
+                    <option value="delivered">{{ __('Delivered') }}</option>
+                </x-ui.select>
 
                 <div class="space-y-2">
                     <x-ui.input
@@ -454,8 +561,8 @@ new class extends Component
                         @if ($type === 'one_time')
                             <x-ui.date-picker name="deadline" wire:model="deadline" :label="__('Project deadline (optional)')" />
                         @endif
-                        <x-ui.textarea name="description" wire:model="description" :label="__('Description')" rows="2" />
-                        <x-ui.textarea name="internalNotes" wire:model="internalNotes" :label="__('Internal notes')" rows="2" />
+                        <x-ui.textarea name="description" wire:model="description" :label="__('Description')" :placeholder="__('Scope, deliverables, or billing period...')" rows="2" />
+                        <x-ui.textarea name="internalNotes" wire:model="internalNotes" :label="__('Internal notes')" :placeholder="__('Private notes for your team...')" rows="2" />
                         @if ($this->showClientReminderToggle)
                             <x-ui.switch wire:model="clientRemindersEnabled" :label="__('Send this client email reminders')" :description="__('Clients only receive reminders when workspace client reminders are turned on.')" />
                         @endif

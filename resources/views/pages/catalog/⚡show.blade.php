@@ -325,9 +325,9 @@ new #[Title('Catalog item')] class extends Component
             </div>
 
             <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-                <x-ui.input name="name" wire:model="name" :label="__('Name')" required />
-                <x-ui.textarea name="description" wire:model="description" :label="__('Description (optional)')" rows="2" />
-                <x-ui.input name="defaultPrice" wire:model="defaultPrice" :label="__('Default price (:currency)', ['currency' => $this->currency])" type="number" inputmode="decimal" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
+                <x-ui.input name="name" wire:model="name" :label="__('Name')" :placeholder="__('e.g. Website Care Retainer')" required />
+                <x-ui.textarea name="description" wire:model="description" :label="__('Description (optional)')" :placeholder="__('What is included in this service or item...')" rows="2" />
+                <x-ui.input name="defaultPrice" wire:model="defaultPrice" :label="__('Default price (:currency)', ['currency' => $this->currency])" type="number" inputmode="decimal" placeholder="1500" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-ui.select name="defaultType" wire:model.live="defaultType" :label="__('Default type')">

@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Models\CatalogItem;
+use App\Models\Charge;
 use App\Models\Client;
 use App\Models\Purchase;
 use App\Models\User;
@@ -31,6 +32,9 @@ class CreatePurchase
      *   title: string,
      *   description?: ?string,
      *   type: 'one_time'|'recurring',
+     *   payment_terms?: ?string,
+     *   deposit_amount_minor?: ?int,
+     *   deposit_due_date?: ?string,
      *   amount_minor: int,
      *   work_status?: ?string,
      *   due_date?: ?string,
@@ -90,6 +94,20 @@ class CreatePurchase
             }
 
             $isOneTime = $data['type'] === 'one_time';
+            $paymentTerms = $isOneTime
+                ? (($data['payment_terms'] ?? Purchase::TERMS_FULL) === Purchase::TERMS_DEPOSIT ? Purchase::TERMS_DEPOSIT : Purchase::TERMS_FULL)
+                : null;
+            $workStatus = $isOneTime ? ($data['work_status'] ?? Purchase::WORK_NOT_STARTED) : null;
+
+            $depositAmountMinor = null;
+            if ($isOneTime && $paymentTerms === Purchase::TERMS_DEPOSIT) {
+                $depositAmountMinor = (int) ($data['deposit_amount_minor'] ?? 0);
+                if ($depositAmountMinor <= 0 || $depositAmountMinor >= $data['amount_minor']) {
+                    throw ValidationException::withMessages([
+                        'depositAmount' => __('Deposit must be greater than 0 and less than the total amount.'),
+                    ]);
+                }
+            }
 
             $purchase = Purchase::withoutGlobalScope('workspace')->create([
                 'workspace_id' => $workspace->id,
@@ -98,10 +116,11 @@ class CreatePurchase
                 'title' => $data['title'],
                 'description' => $data['description'] ?? null,
                 'type' => $data['type'],
+                'payment_terms' => $paymentTerms,
                 'amount_minor' => $data['amount_minor'],
                 'currency' => $workspace->currency,
                 'status' => 'active',
-                'work_status' => $isOneTime ? ($data['work_status'] ?? 'not_started') : null,
+                'work_status' => $workStatus,
                 'deadline' => $isOneTime ? ($data['deadline'] ?? null) : null,
                 'frequency' => $isOneTime ? null : ($data['frequency'] ?? 'monthly'),
                 'anchor_date' => $isOneTime ? null : ($data['anchor_date'] ?? null),
@@ -116,11 +135,65 @@ class CreatePurchase
                 'amount_minor' => $purchase->amount_minor,
             ]);
 
-            $oneTimeDueDate = $isOneTime && ! empty($data['due_date'])
-                ? CarbonImmutable::parse($data['due_date'], $workspace->timezone)->startOfDay()
-                : null;
+            if ($isOneTime) {
+                $today = $workspace->today()->toDateString();
+                $deliveryDueDate = $workStatus === Purchase::WORK_DELIVERED ? $today : null;
 
-            $this->generator->generateForPurchase($purchase, oneTimeDueDate: $oneTimeDueDate, actor: $actor);
+                if ($paymentTerms === Purchase::TERMS_DEPOSIT && $depositAmountMinor !== null) {
+                    $depositDueDate = ! empty($data['deposit_due_date'])
+                        ? CarbonImmutable::parse($data['deposit_due_date'], $workspace->timezone)->toDateString()
+                        : $today;
+
+                    $depositCharge = Charge::withoutGlobalScope('workspace')->create([
+                        'workspace_id' => $workspace->id,
+                        'purchase_id' => $purchase->id,
+                        'sequence' => 0,
+                        'kind' => Charge::KIND_DEPOSIT,
+                        'amount_minor' => $depositAmountMinor,
+                        'currency' => $workspace->currency,
+                        'due_date' => $depositDueDate,
+                    ]);
+
+                    $balanceCharge = Charge::withoutGlobalScope('workspace')->create([
+                        'workspace_id' => $workspace->id,
+                        'purchase_id' => $purchase->id,
+                        'sequence' => 1,
+                        'kind' => Charge::KIND_BALANCE,
+                        'amount_minor' => $purchase->amount_minor - $depositAmountMinor,
+                        'currency' => $workspace->currency,
+                        'due_date' => $deliveryDueDate,
+                    ]);
+
+                    $this->activities->log($workspace, $purchase, 'charge.generated', $actor, [
+                        'charge_id' => $depositCharge->id,
+                        'sequence' => 0,
+                        'due_date' => $depositDueDate,
+                    ]);
+                    $this->activities->log($workspace, $purchase, 'charge.generated', $actor, [
+                        'charge_id' => $balanceCharge->id,
+                        'sequence' => 1,
+                        'due_date' => $deliveryDueDate,
+                    ]);
+                } else {
+                    $fullCharge = Charge::withoutGlobalScope('workspace')->create([
+                        'workspace_id' => $workspace->id,
+                        'purchase_id' => $purchase->id,
+                        'sequence' => 0,
+                        'kind' => Charge::KIND_FULL,
+                        'amount_minor' => $purchase->amount_minor,
+                        'currency' => $workspace->currency,
+                        'due_date' => $deliveryDueDate,
+                    ]);
+
+                    $this->activities->log($workspace, $purchase, 'charge.generated', $actor, [
+                        'charge_id' => $fullCharge->id,
+                        'sequence' => 0,
+                        'due_date' => $deliveryDueDate,
+                    ]);
+                }
+            } else {
+                $this->generator->generateForPurchase($purchase, actor: $actor);
+            }
 
             if ($isOneTime && isset($data['invoice_number']) && trim((string) $data['invoice_number']) !== '') {
                 $charge = $purchase->charges()->first();

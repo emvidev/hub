@@ -42,7 +42,23 @@
     <p style="margin: 0 0 14px;">{{ __('Hi :name,', ['name' => $clientName]) }}</p>
 
     <p style="margin: 0 0 22px;">
-        @if ($stage === 'd-3')
+        @php $paymentLabel = $message->paymentLabel(); @endphp
+        @if ($chargeKind !== \App\Models\Charge::KIND_RECURRING)
+            @if ($stage === 'd0')
+                {!! __(':label is due today.', ['label' => '<strong>'.e($paymentLabel).'</strong>']) !!}
+            @elseif ($isSecondOverdue)
+                {!! __('Following up on our earlier reminder: :label was due on :date, :days ago.', [
+                    'label' => '<strong>'.e($paymentLabel).'</strong>',
+                    'date' => '<strong>'.e($dueLongSentence).'</strong>',
+                    'days' => trans_choice(':count day|:count days', $overdueDays, ['count' => $overdueDays]),
+                ]) !!}
+            @else
+                {!! __("Our records show that :label, due on :date, hasn't been received yet.", [
+                    'label' => '<strong>'.e($paymentLabel).'</strong>',
+                    'date' => '<strong>'.e($dueLongSentence).'</strong>',
+                ]) !!}
+            @endif
+        @elseif ($stage === 'd-3')
             {!! __('Just a reminder that your payment for :title is due on :date.', [
                 'title' => '<strong>'.e($purchaseTitle).'</strong>',
                 'date' => '<strong>'.e($dueLongSentence).'</strong>',

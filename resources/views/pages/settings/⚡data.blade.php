@@ -146,7 +146,7 @@ new #[Title('Data & account')] class extends Component
                     </div>
 
                     <div class="flex-1 space-y-4 px-6 py-5">
-                        <x-ui.input name="password" wire:model="password" type="password" :label="__('Current password')" required autofocus />
+                        <x-ui.input name="password" wire:model="password" type="password" :label="__('Current password')" placeholder="••••••••" required autofocus />
                     </div>
 
                     <div class="flex shrink-0 items-center justify-end gap-2 border-t border-zinc-200 px-6 py-4 dark:border-zinc-800">

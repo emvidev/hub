@@ -151,8 +151,8 @@ new #[Title('Purchases')] class extends Component
             'title' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'min:0', 'max:9999999999', 'decimal:0,'.Currency::fractionDigits($workspace->currency)],
             'type' => ['required', Rule::in(['one_time', 'recurring'])],
-            'dueDate' => ['nullable', 'required_if:type,one_time', 'date'],
-            'workStatus' => ['nullable', 'required_if:type,one_time', Rule::in(['not_started', 'in_progress', 'completed'])],
+            'dueDate' => ['nullable', 'date'],
+            'workStatus' => ['nullable', 'required_if:type,one_time', Rule::in([Purchase::WORK_NOT_STARTED, Purchase::WORK_IN_PROGRESS, Purchase::WORK_DELIVERED])],
             'deadline' => ['nullable', 'date'],
             'frequency' => ['nullable', 'required_if:type,recurring', Rule::in(['monthly', 'yearly'])],
             'anchorDate' => ['nullable', 'required_if:type,recurring', 'date'],
@@ -216,9 +216,13 @@ new #[Title('Purchases')] class extends Component
             ->when($this->filter === 'one_time', fn (Builder $query): Builder => $query->where('type', 'one_time'))
             ->when($this->filter === 'done', fn (Builder $query): Builder => $query
                 ->where('type', 'one_time')
-                ->where('work_status', 'completed')
+                ->where('work_status', Purchase::WORK_DELIVERED)
                 ->whereHas('charges', fn (Builder $q) => $q->paid())
                 ->whereDoesntHave('charges', fn (Builder $q) => $q->unpaid()->notVoid()))
+            ->when($this->filter === 'awaiting_delivery', fn (Builder $query): Builder => $query
+                ->where('type', 'one_time')
+                ->where('work_status', '!=', Purchase::WORK_DELIVERED)
+                ->whereHas('charges', fn (Builder $q) => $q->awaitingDelivery()))
             ->when($this->filter === 'cancelled', fn (Builder $query): Builder => $query->whereIn('status', ['cancelled', 'ended']))
             ->latest('updated_at')
             ->paginate($this->perPage);
@@ -429,15 +433,17 @@ new #[Title('Purchases')] class extends Component
                             $today = $purchase->workspace->today();
                             $nextUnpaid = $purchase->charges->first(fn ($c) => $c->paid_at === null && $c->voided_at === null);
                             $isDone = $purchase->type === 'one_time'
-                                && $purchase->work_status === 'completed'
+                                && $purchase->work_status === \App\Models\Purchase::WORK_DELIVERED
                                 && $nextUnpaid === null
                                 && $purchase->charges->contains(fn ($c) => $c->paid_at !== null);
-                            $isOverdue = $nextUnpaid !== null && $nextUnpaid->due_date->lt($today);
-                            $isDueToday = $nextUnpaid !== null && $nextUnpaid->due_date->isSameDay($today);
+                            $isDueOnDelivery = $nextUnpaid !== null && $nextUnpaid->due_date === null;
+                            $isOverdue = $nextUnpaid !== null && $nextUnpaid->due_date !== null && $nextUnpaid->due_date->lt($today);
+                            $isDueToday = $nextUnpaid !== null && $nextUnpaid->due_date !== null && $nextUnpaid->due_date->isSameDay($today);
 
                             $rowStatus = match (true) {
                                 $isDone => 'received',
                                 $purchase->status !== 'active' => 'neutral',
+                                $isDueOnDelivery => 'neutral',
                                 $isOverdue => 'overdue',
                                 $isDueToday => 'due_today',
                                 $nextUnpaid !== null => 'upcoming',
@@ -446,13 +452,14 @@ new #[Title('Purchases')] class extends Component
                             $rowStatusLabel = match (true) {
                                 $isDone => __('Done'),
                                 $purchase->status !== 'active' => ucfirst($purchase->status),
+                                $isDueOnDelivery => __('Due on delivery'),
                                 $isOverdue => __('Overdue'),
                                 $isDueToday => __('Due today'),
                                 $nextUnpaid !== null => __('Upcoming'),
                                 default => __('Active'),
                             };
                             $subtitle = $purchase->client->displayName()
-                                .($nextUnpaid ? ' · '.__('Due').' '.$nextUnpaid->due_date->format('M j, Y') : '');
+                                .($nextUnpaid ? ' · '.($nextUnpaid->due_date !== null ? __('Due').' '.$nextUnpaid->due_date->format('M j, Y') : __('Due on delivery')) : '');
                         @endphp
                         <x-ui.list-row
                             wire:key="purchase-mobile-{{ $purchase->id }}"
@@ -487,10 +494,11 @@ new #[Title('Purchases')] class extends Component
                                     $today = $purchase->workspace->today();
                                     $nextUnpaid = $purchase->charges->first(fn ($c) => $c->paid_at === null && $c->voided_at === null);
                                     $isDone = $purchase->type === 'one_time'
-                                        && $purchase->work_status === 'completed'
+                                        && $purchase->work_status === \App\Models\Purchase::WORK_DELIVERED
                                         && $nextUnpaid === null
                                         && $purchase->charges->contains(fn ($c) => $c->paid_at !== null);
-                                    $isOverdue = $nextUnpaid !== null && $nextUnpaid->due_date->lt($today);
+                                    $isDueOnDelivery = $nextUnpaid !== null && $nextUnpaid->due_date === null;
+                                    $isOverdue = $nextUnpaid !== null && $nextUnpaid->due_date !== null && $nextUnpaid->due_date->lt($today);
                                 @endphp
                                 <tr wire:key="purchase-{{ $purchase->id }}" class="transition-colors duration-150 hover:bg-surface-subtle/60">
                                     <td class="px-6 py-4">
@@ -520,11 +528,15 @@ new #[Title('Purchases')] class extends Component
                                     </td>
                                     <td class="px-6 py-4 tabular-nums">
                                         @if ($nextUnpaid !== null)
-                                            <span class="{{ $isOverdue ? 'font-medium text-status-overdue-text' : 'text-ink-muted' }}">
-                                                {{ $nextUnpaid->due_date->format('M j, Y') }}
-                                            </span>
-                                            @if ($isOverdue)
-                                                <x-ui.status-pill status="overdue" class="ml-1.5" />
+                                            @if ($isDueOnDelivery)
+                                                <x-ui.status-pill status="neutral" :label="__('Due on delivery')" />
+                                            @else
+                                                <span class="{{ $isOverdue ? 'font-medium text-status-overdue-text' : 'text-ink-muted' }}">
+                                                    {{ $nextUnpaid->due_date->format('M j, Y') }}
+                                                </span>
+                                                @if ($isOverdue)
+                                                    <x-ui.status-pill status="overdue" class="ml-1.5" />
+                                                @endif
                                             @endif
                                         @else
                                             <span class="text-ink-muted">—</span>

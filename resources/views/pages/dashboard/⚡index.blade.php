@@ -57,6 +57,9 @@ new #[Title('Dashboard')] class extends Component
      *   outstanding_minor: int,
      *   active_recurring_count: int,
      *   monthly_equivalent_minor: int,
+     *   monthly_recurring_by_currency: array<string, int>,
+     *   awaiting_delivery_by_currency: array<string, int>,
+     *   awaiting_delivery_jobs: int,
      *   currency: string,
      * }
      */
@@ -91,14 +94,29 @@ new #[Title('Dashboard')] class extends Component
         $activeRecurring = Purchase::query()
             ->where('type', 'recurring')
             ->where('status', 'active')
-            ->get(['id', 'frequency', 'amount_minor']);
+            ->get(['id', 'frequency', 'amount_minor', 'currency']);
 
         $monthlyEquivalentMinor = 0;
+        /** @var array<string, int> $monthlyByCurrency */
+        $monthlyByCurrency = [];
         foreach ($activeRecurring as $purchase) {
-            $monthlyEquivalentMinor += $purchase->frequency === 'yearly'
+            $monthlyMinor = $purchase->frequency === 'yearly'
                 ? (int) round($purchase->amount_minor / 12)
                 : $purchase->amount_minor;
+            $monthlyEquivalentMinor += $monthlyMinor;
+            $monthlyByCurrency[$purchase->currency] = ($monthlyByCurrency[$purchase->currency] ?? 0) + $monthlyMinor;
         }
+
+        $awaitingDeliveryCharges = Charge::query()
+            ->awaitingDelivery()
+            ->get(['purchase_id', 'amount_minor', 'currency']);
+
+        /** @var array<string, int> $awaitingByCurrency */
+        $awaitingByCurrency = [];
+        foreach ($awaitingDeliveryCharges as $charge) {
+            $awaitingByCurrency[$charge->currency] = ($awaitingByCurrency[$charge->currency] ?? 0) + $charge->amount_minor;
+        }
+        $awaitingDeliveryJobs = $awaitingDeliveryCharges->pluck('purchase_id')->unique()->count();
 
         return [
             'overdue_minor' => $overdueMinor,
@@ -110,6 +128,9 @@ new #[Title('Dashboard')] class extends Component
             'outstanding_minor' => $outstandingMinor,
             'active_recurring_count' => $activeRecurring->count(),
             'monthly_equivalent_minor' => $monthlyEquivalentMinor,
+            'monthly_recurring_by_currency' => $monthlyByCurrency,
+            'awaiting_delivery_by_currency' => $awaitingByCurrency,
+            'awaiting_delivery_jobs' => $awaitingDeliveryJobs,
             'currency' => $workspace->currency,
         ];
     }
@@ -177,7 +198,7 @@ new #[Title('Dashboard')] class extends Component
             ->with('client')
             ->where('type', 'one_time')
             ->where('status', 'active')
-            ->where('work_status', '!=', 'completed')
+            ->where('work_status', '!=', Purchase::WORK_DELIVERED)
             ->whereNotNull('deadline')
             ->whereDate('deadline', '<=', $horizon)
             ->orderBy('deadline')
@@ -328,6 +349,34 @@ new #[Title('Dashboard')] class extends Component
         </x-ui.card>
     @endif
 
+    {{-- Monthly recurring income headline card --}}
+    <x-ui.card>
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <p class="text-xs font-medium uppercase tracking-wide text-ink-muted">{{ __('Monthly recurring income') }}</p>
+                <div class="mt-1 space-y-0.5">
+                    @if ($this->metrics['monthly_recurring_by_currency'] === [])
+                        <p class="text-2xl font-bold tracking-tight tabular-nums text-ink">
+                            {{ Currency::format(0, $this->metrics['currency']) }}
+                        </p>
+                    @else
+                        @foreach ($this->metrics['monthly_recurring_by_currency'] as $curr => $minor)
+                            <p class="text-2xl font-bold tracking-tight tabular-nums text-ink">
+                                {{ Currency::format($minor, $curr) }}
+                            </p>
+                        @endforeach
+                    @endif
+                </div>
+                <p class="mt-1 text-xs text-ink-muted">
+                    {{ trans_choice(':count active subscription|:count active subscriptions', $this->metrics['active_recurring_count'], ['count' => $this->metrics['active_recurring_count']]) }}
+                </p>
+            </div>
+            <a href="{{ route('purchases.index', ['filter' => 'recurring']) }}" wire:navigate class="text-xs font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
+                {{ __('View subscriptions') }}
+            </a>
+        </div>
+    </x-ui.card>
+
     {{-- KPI strip: 2 columns on mobile (Overdue spans 2 when > 0), 4 columns in one row on desktop --}}
     <section aria-label="{{ __('Summary metrics') }}" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <x-ui.kpi
@@ -366,6 +415,23 @@ new #[Title('Dashboard')] class extends Component
             @class(['col-span-2 lg:col-span-1' => $hasOverdue])
         />
     </section>
+
+    @if ($this->metrics['awaiting_delivery_jobs'] > 0)
+        @php
+            $awaitingParts = [];
+            foreach ($this->metrics['awaiting_delivery_by_currency'] as $curr => $minor) {
+                $awaitingParts[] = Currency::format($minor, $curr);
+            }
+        @endphp
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle/60 px-4 py-2.5 text-xs text-ink-muted">
+            <a href="{{ route('purchases.index', ['filter' => 'awaiting_delivery']) }}" wire:navigate class="hover:text-ink">
+                {{ implode(' + ', $awaitingParts) }} {{ __('awaiting delivery') }} · {{ trans_choice(':count job|:count jobs', $this->metrics['awaiting_delivery_jobs'], ['count' => $this->metrics['awaiting_delivery_jobs']]) }}
+            </a>
+            <a href="{{ route('purchases.index', ['filter' => 'awaiting_delivery']) }}" wire:navigate class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
+                {{ __('View') }}
+            </a>
+        </div>
+    @endif
 
     <div class="grid gap-6 lg:grid-cols-12">
         @if ($this->needsActionCharges->isEmpty() && $this->comingUpCharges->isEmpty())

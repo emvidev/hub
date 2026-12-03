@@ -355,12 +355,13 @@ new #[Title('Client details')] class extends Component
                             @php
                                 $isPaid = $charge->paid_at !== null;
                                 $isVoided = $charge->voided_at !== null;
-                                $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() < $today;
-                                $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() === $today;
+                                $isDueOnDelivery = ! $isPaid && ! $isVoided && $charge->due_date === null;
+                                $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date !== null && $charge->due_date->toDateString() < $today;
+                                $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date !== null && $charge->due_date->toDateString() === $today;
                                 $overdueDays = $isOverdue ? max(1, (int) $charge->due_date->diffInDays($this->workspace()->today())) : 0;
                                 $chargeStatus = match (true) {
                                     $isPaid => 'received',
-                                    $isVoided => 'neutral',
+                                    $isVoided, $isDueOnDelivery => 'neutral',
                                     $isOverdue => 'overdue',
                                     $isDueToday => 'due_today',
                                     default => 'upcoming',
@@ -368,11 +369,13 @@ new #[Title('Client details')] class extends Component
                                 $chargeLabel = match (true) {
                                     $isPaid => __('Received'),
                                     $isVoided => __('Voided'),
+                                    $isDueOnDelivery => __('Due on delivery'),
                                     $isOverdue => trans_choice(':count day overdue|:count days overdue', $overdueDays, ['count' => $overdueDays]),
                                     $isDueToday => __('Due today'),
                                     default => __('Upcoming'),
                                 };
-                                $subtitle = __('Due').' '.$charge->due_date->format('M j, Y')
+                                $subtitle = ($charge->kindLabel() ? $charge->kindLabel().' · ' : '')
+                                    .($charge->due_date !== null ? __('Due').' '.$charge->due_date->format('M j, Y') : __('Due on delivery'))
                                     .($isPaid && $charge->paid_at ? ' · '.__('Received').' '.$charge->paid_at->format('M j, Y') : '');
                             @endphp
                             <x-ui.list-row

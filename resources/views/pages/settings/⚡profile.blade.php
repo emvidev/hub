@@ -78,10 +78,10 @@ new #[Title('Profile settings')] class extends Component {
 
     <x-pages::settings.layout :heading="__('Profile')" :subheading="__('Update your name and email address')">
         <form wire:submit="updateProfileInformation" class="w-full space-y-6">
-            <x-ui.input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
+            <x-ui.input wire:model="name" :label="__('Name')" type="text" :placeholder="__('Full name')" required autofocus autocomplete="name" />
 
             <div>
-                <x-ui.input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                <x-ui.input wire:model="email" :label="__('Email')" type="email" placeholder="email@example.com" required autocomplete="email" />
 
                 @if ($this->hasUnverifiedEmail)
                     <div>
