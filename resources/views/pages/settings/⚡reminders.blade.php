@@ -202,8 +202,12 @@ new #[Title('Reminder settings')] class extends Component
                     @endforeach
                 </div>
 
-                <div class="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800">
-                    {!! $this->previewHtml !!}
+                <div class="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-950">
+                    <iframe
+                        title="{{ __('Client email preview') }}"
+                        srcdoc="{{ $this->previewHtml }}"
+                        class="h-[540px] w-full border-0"
+                    ></iframe>
                 </div>
             </div>
         </div>
