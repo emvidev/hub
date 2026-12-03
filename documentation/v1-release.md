@@ -1433,6 +1433,84 @@ Hub isn't live and the production database will be rebuilt, so **edit the existi
   - returns 404 for an app owner without 2FA, and for a customer **even when their email equals `HUB_ADMIN_EMAIL`**.
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
 
+### Phase 21 — Recurring first; one-time jobs paid by deposit + balance, due on delivery
+**Status:** NOT STARTED
+
+**Why (owner decisions):**
+- **Hub's highlight is recurring payments** (subscriptions and retainers). One-time jobs are still supported, but second.
+- **One-time jobs** are often paid as a **deposit, then the balance on delivery**. Today a one-time purchase is a single charge, due on a guessed date (default today + 14 days), and its reminders ignore the work status. So Hub can remind a client to pay for work that isn't delivered yet.
+
+Hub isn't live and the production database will be rebuilt, so **edit the existing migrations directly** (no new migrations, no data conversion).
+
+**Words:** use **"Deposit"** and **"Balance"** everywhere in the UI, emails, CSV export and docs. Never "DP", "down payment" or "pelunasan". A single payment for the whole job is **"Full payment"**.
+
+**No new packages.**
+
+#### A. Data model
+- [ ] `purchases.payment_terms`: string, nullable. For one-time purchases, `full` or `deposit`; null for recurring.
+- [ ] `charges.kind`: string, not null: `recurring`, `full`, `deposit` or `balance`. Shown as a small label wherever a charge is listed ("Deposit", "Balance"; nothing extra for `recurring` and `full`).
+- [ ] `charges.due_date` becomes **nullable**. **Null means "due on delivery"**: the work isn't delivered yet, so nothing is due. Every query, list, total and reminder that uses `due_date` must handle null; see C.
+- [ ] Work status: rename the value `completed` → **`delivered`** everywhere (enum or constants, validation, views, tests), with the UI label **"Delivered"**. The three statuses are Not started, In progress, Delivered.
+
+#### B. Creating a one-time purchase
+- [ ] Below the type switch: **"How is it paid?"** with two options:
+  - **Full payment:** one charge (`kind=full`), the whole amount, due on delivery.
+  - **Deposit + balance:** a **Deposit amount** field, with quick buttons **30%** and **50%** that fill it from the total. Validate it's more than 0 and less than the total.
+    - **Deposit due date:** defaults to the purchase's creation date; the user can change it. It creates a `deposit` charge with that due date.
+    - **Balance** is shown read-only as total − deposit. It creates a `balance` charge, due on delivery.
+- [ ] **Remove the one-time "Due date" field and the +14-day default.** The full payment or the balance is always due on delivery. Keep the optional **Project deadline**: it's planning info only and never drives payments.
+- [ ] **Editing:** the payment terms and the deposit amount can be changed **only while no charge of the purchase is paid**. After that they're read-only, with a short explanation.
+
+#### C. Delivery drives the due date
+- [ ] When work status changes to **Delivered**, the purchase's unpaid `full` or `balance` charge gets `due_date` = **the delivery day** (the workspace's today). Log an activity, "Work delivered — balance due" (or "— payment due").
+- [ ] **Moving back** from Delivered to another status: if that charge is still unpaid, set its `due_date` back to null. Any reminders already sent stay in the email log; no new ones are planned.
+- [ ] Creating a purchase already marked **Delivered** sets the due date to the creation day straight away.
+- [ ] **Charges with a null due date:**
+  - Not in Upcoming, Due today or Overdue on the dashboard, and not in those lists in the digest.
+  - In totals, they count as **"Awaiting delivery"**: show a quiet line on the dashboard, e.g. "IDR 7.500.000 awaiting delivery · 2 jobs", linking to the purchases list filtered to one-time jobs in progress.
+  - The purchase page shows **"Due on delivery"** in the due-date column.
+  - The status pill for these uses the **neutral** status (Phase 12's five-status system): no new colour.
+  - The CSV export writes an empty due date and the kind.
+  - The invoice-number nudge (Phase 13) only applies once a charge has a due date.
+
+#### D. Reminders
+- [ ] **Recurring charges: unchanged** (3 days before, on the day, 3 and 10 days late).
+- [ ] **One-time charges (`full`, `deposit`, `balance`): no "due soon" reminder.** The planner skips the `d-3` stage for them. They get **"due today"** on the due date, then the overdue reminders at +3 and +10, with the existing cap of 2.
+  - For a full payment or balance, the due date **is** the delivery day, so the client's first email arrives the day the work is marked Delivered. This must work even when the work is marked Delivered later in the day than the usual reminder run: send it on the next hourly `hub:send-emails` run, deduplicated as today.
+  - The R4 rule (backdated charges never trigger reminders) **must not** block a balance whose due date is set to today by delivery. Add a test.
+- [ ] **Email wording:** the client reminder says which payment it is:
+  - **Deposit:** "Deposit for {purchase}";
+  - **Balance:** "Balance for {purchase}, now that the work is delivered";
+  - **Full payment:** "Payment for {purchase}".
+  Also in plain text. The owner digest uses the same labels.
+
+#### E. Recurring first (positioning and defaults)
+- [ ] **New purchase form:** default type is **Recurring**, and the switch order is Recurring | One-time.
+- [ ] **Dashboard:** a headline card **"Monthly recurring income"**:
+  - the sum of active (not paused or cancelled) recurring purchases, with monthly at full amount and yearly ÷ 12, per currency (one line per currency if there are several);
+  - a muted sub-line: "{n} active subscriptions";
+  - it sits first, above the Upcoming, Due and Overdue lists.
+- [ ] **Copy:** lead with recurring, then mention one-time jobs as also supported, on:
+  - the About page (`resources/content/about.md`);
+  - the login/register "What is Hub" panel;
+  - `PRODUCT.md`;
+  - the README intro.
+  Suggested headline: **"Track your subscriptions and retainers, and get paid on time."** Supporting line: "One-off projects too, with a deposit and a balance on delivery." Keep the "Hub isn't an invoicing app" message.
+
+#### F. Tests
+- [ ] **Create:** a full-payment job makes one `full` charge with a null due date; a deposit + balance job makes `deposit` (with the chosen date, default today) and `balance` (null). Deposit validation: 0, equal to the total, and more than the total all fail. The 30% and 50% buttons fill the right amounts.
+- [ ] **Delivery:** marking Delivered sets the balance or full payment's due date to today; moving back clears it while unpaid. The terms are locked once any charge is paid.
+- [ ] **Reminders:**
+  - no `d-3` for one-time charges, `d-3` still sent for recurring;
+  - a balance gets "due today" on the delivery day even if delivery happens after that day's first run;
+  - overdue at +3 and +10;
+  - nothing at all while the due date is null.
+- [ ] Null due dates are excluded from the dashboard and digest due lists, and counted under "awaiting delivery". The export has the kind and an empty date.
+- [ ] Monthly recurring income: monthly + yearly ÷ 12, paused and cancelled excluded, several currencies.
+- [ ] The `completed` → `delivered` rename doesn't break any existing test.
+- [ ] Playwright screenshots of the one-time create form (both options) and the dashboard card, at 390 px and desktop, light and dark.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
