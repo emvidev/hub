@@ -13,6 +13,7 @@
         "fortify-development",
         "laravel-best-practices",
         "testing-best-practices",
+        "configure-nightwatch",
         "livewire-development",
         "tailwindcss-development"
     ]
