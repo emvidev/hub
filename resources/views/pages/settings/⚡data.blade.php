@@ -77,7 +77,7 @@ new #[Title('Data & account')] class extends Component
                     <div>
                         <x-ui.heading size="lg">{{ __('Export workspace data') }}</x-ui.heading>
                         <x-ui.text class="mt-1">
-                            {{ __('Download a ZIP archive containing CSV files for your clients, catalog items, purchases, and charges. A signed 24-hour download link will be emailed to you.') }}
+                            {{ __('Download a ZIP archive containing CSV files for your clients, catalog items, purchases, and payments. A 24-hour download link will be emailed to you.') }}
                         </x-ui.text>
                     </div>
                     <x-ui.button type="button" variant="outline" icon="download" wire:click="requestExport" class="shrink-0">
@@ -97,7 +97,7 @@ new #[Title('Data & account')] class extends Component
                     <div>
                         <x-ui.heading size="lg" class="text-red-600 dark:text-red-400">{{ __('Delete account') }}</x-ui.heading>
                         <x-ui.text class="mt-1">
-                            {{ __('Permanently delete your workspace, clients, purchases, charges, and user account. This action cannot be undone.') }}
+                            {{ __('Permanently delete your workspace, clients, purchases, payments, and user account. This action cannot be undone.') }}
                         </x-ui.text>
                     </div>
                     <x-ui.button type="button" variant="danger" icon="trash" wire:click="$set('showDeleteModal', true)" class="shrink-0">

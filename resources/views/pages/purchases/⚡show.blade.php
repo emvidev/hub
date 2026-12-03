@@ -125,21 +125,28 @@ new #[Title('Purchase details')] class extends Component
         $charges = $this->charges;
 
         if ($charges->isEmpty()) {
-            return ['label' => __('No charges yet'), 'color' => 'zinc'];
+            return ['label' => __('No payments yet'), 'color' => 'zinc'];
         }
 
         $unpaid = $charges->filter(fn (Charge $charge): bool => $charge->paid_at === null && $charge->voided_at === null);
 
-        if ($unpaid->contains(fn (Charge $charge): bool => $charge->due_date->toDateString() < $today)) {
-            return ['label' => __('Overdue'), 'color' => 'red'];
-        }
-
         if ($unpaid->isNotEmpty()) {
-            return ['label' => __('Unpaid'), 'color' => 'amber'];
+            $oldestUnpaid = $unpaid->sortBy('due_date')->first();
+            $dueString = $oldestUnpaid?->due_date->toDateString();
+
+            if ($dueString !== null && $dueString < $today) {
+                return ['label' => __('Overdue'), 'color' => 'red'];
+            }
+
+            if ($dueString === $today) {
+                return ['label' => __('Due today'), 'color' => 'amber'];
+            }
+
+            return ['label' => __('Upcoming'), 'color' => 'blue'];
         }
 
         if ($charges->contains(fn (Charge $charge): bool => $charge->paid_at !== null)) {
-            return ['label' => __('Paid'), 'color' => 'green'];
+            return ['label' => __('Received'), 'color' => 'green'];
         }
 
         return ['label' => __('Voided'), 'color' => 'zinc'];
@@ -158,7 +165,7 @@ new #[Title('Purchase details')] class extends Component
         $action->handle($charge, $actor);
         $this->refreshPurchase();
 
-        $this->dispatch('notify', message: __('Charge marked as received.'));
+        $this->dispatch('notify', message: __('Payment marked as received.'));
     }
 
     public function markUnpaid(string $chargeId, MarkChargeUnpaid $action): void
@@ -184,7 +191,7 @@ new #[Title('Purchase details')] class extends Component
         $charge = $this->purchase->charges()->findOrFail($chargeId);
         if ($charge->voided_at !== null) {
             throw ValidationException::withMessages([
-                'invoiceNumberInput' => __('Voided charges cannot have an invoice number.'),
+                'invoiceNumberInput' => __('Voided payments cannot have an invoice number.'),
             ]);
         }
 
@@ -211,7 +218,7 @@ new #[Title('Purchase details')] class extends Component
         $charge = $this->purchase->charges()->findOrFail($this->editingInvoiceChargeId);
         if ($charge->voided_at !== null) {
             throw ValidationException::withMessages([
-                'invoiceNumberInput' => __('Voided charges cannot have an invoice number.'),
+                'invoiceNumberInput' => __('Voided payments cannot have an invoice number.'),
             ]);
         }
 
@@ -552,7 +559,7 @@ new #[Title('Purchase details')] class extends Component
             <div class="min-w-0 space-y-2.5">
                 <div class="flex flex-wrap items-center gap-2">
                     <x-ui.heading size="xl" level="1">{{ $purchase->title }}</x-ui.heading>
-                    <x-ui.status-pill :status="$purchase->type === 'recurring' ? 'upcoming' : 'neutral'" :label="$purchase->type === 'recurring' ? ucfirst($purchase->frequency ?? 'recurring') : __('One-time')" />
+                    <x-ui.status-pill status="neutral" :label="$purchase->type === 'recurring' ? ucfirst($purchase->frequency ?? 'recurring') : __('One-time')" />
                     <x-ui.status-pill :status="$lifecycleStatus" :label="ucfirst($purchase->status)" />
                     @if ($purchase->type === 'one_time' && $purchase->work_status)
                         <x-ui.status-pill :status="$workStatusKey" :label="$workLabel" />
@@ -786,7 +793,7 @@ new #[Title('Purchase details')] class extends Component
             <x-ui.card :flush="true">
                 <div class="flex items-center justify-between border-b border-border-subtle px-4 py-4 sm:px-5">
                     <div>
-                        <x-ui.heading size="lg">{{ __('Charges') }}</x-ui.heading>
+                        <x-ui.heading size="lg">{{ __('Payments') }}</x-ui.heading>
                         <x-ui.text class="text-xs text-ink-muted">
                             {{ __('Mark payments as received when the client pays.') }}
                         </x-ui.text>
@@ -798,7 +805,7 @@ new #[Title('Purchase details')] class extends Component
                         <x-ui.empty-state
                             icon="calendar"
                             :title="__('No payments yet')"
-                            :description="__('No charges have been generated for this purchase yet.')"
+                            :description="__('No payments have been generated for this purchase yet.')"
                         />
                     </div>
                 @else
@@ -810,6 +817,7 @@ new #[Title('Purchase details')] class extends Component
                                 $isVoided = $charge->voided_at !== null;
                                 $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() < $today;
                                 $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() === $today;
+                                $overdueDays = $isOverdue ? max(1, (int) $charge->due_date->diffInDays($this->workspace()->today())) : 0;
                                 $chargeStatus = match (true) {
                                     $isPaid => 'received',
                                     $isVoided => 'neutral',
@@ -818,11 +826,11 @@ new #[Title('Purchase details')] class extends Component
                                     default => 'upcoming',
                                 };
                                 $chargeLabel = match (true) {
-                                    $isPaid => __('Paid'),
+                                    $isPaid => __('Received'),
                                     $isVoided => __('Voided'),
-                                    $isOverdue => __('Overdue'),
+                                    $isOverdue => trans_choice(':count day overdue|:count days overdue', $overdueDays, ['count' => $overdueDays]),
                                     $isDueToday => __('Due today'),
-                                    default => __('Unpaid'),
+                                    default => __('Upcoming'),
                                 };
                                 $subtitleParts = array_filter([
                                     $charge->period_start && $charge->period_end
@@ -861,7 +869,7 @@ new #[Title('Purchase details')] class extends Component
                                                 'params' => [$charge->id],
                                             ])"
                                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
-                                        >{{ __('Undo') }}</x-ui.button>
+                                        >{{ __('Mark unpaid') }}</x-ui.button>
                                     @elseif (! $isVoided)
                                         <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
                                             {{ __('Mark received') }}
@@ -905,6 +913,7 @@ new #[Title('Purchase details')] class extends Component
                                         $isVoided = $charge->voided_at !== null;
                                         $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() < $today;
                                         $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() === $today;
+                                        $overdueDays = $isOverdue ? max(1, (int) $charge->due_date->diffInDays($this->workspace()->today())) : 0;
                                     @endphp
                                     <tr wire:key="charge-{{ $charge->id }}">
                                         <td class="px-5 py-3.5 text-sm font-medium text-ink">
@@ -951,7 +960,7 @@ new #[Title('Purchase details')] class extends Component
                                         </td>
                                         <td class="px-5 py-3.5">
                                             @if ($isPaid)
-                                                <x-ui.status-pill status="received" :label="__('Paid')" />
+                                                <x-ui.status-pill status="received" :label="__('Received')" />
                                                 <div class="mt-1 text-xs text-ink-muted">
                                                     {{ $charge->paid_at->format('M j, Y') }}
                                                     @if ($charge->paidBy)
@@ -961,11 +970,11 @@ new #[Title('Purchase details')] class extends Component
                                             @elseif ($isVoided)
                                                 <x-ui.status-pill status="neutral" :label="__('Voided')" />
                                             @elseif ($isOverdue)
-                                                <x-ui.status-pill status="overdue" :label="__('Overdue')" />
+                                                <x-ui.status-pill status="overdue" :label="trans_choice(':count day overdue|:count days overdue', $overdueDays, ['count' => $overdueDays])" />
                                             @elseif ($isDueToday)
                                                 <x-ui.status-pill status="due_today" :label="__('Due today')" />
                                             @else
-                                                <x-ui.status-pill status="upcoming" :label="__('Unpaid')" />
+                                                <x-ui.status-pill status="upcoming" :label="__('Upcoming')" />
                                             @endif
                                         </td>
                                         <td class="px-5 py-3.5 text-right">
@@ -984,7 +993,7 @@ new #[Title('Purchase details')] class extends Component
                                                     ])"
                                                     x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                                                 >
-                                                    {{ __('Undo') }}
+                                                    {{ __('Mark unpaid') }}
                                                 </x-ui.button>
                                             @elseif (! $isVoided)
                                                 <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
@@ -1183,14 +1192,14 @@ new #[Title('Purchase details')] class extends Component
                                 <option value="yearly">{{ __('Yearly') }}</option>
                             </x-ui.select>
                             @if ($this->hasCharges)
-                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Cannot change after charges exist.') }}</p>
+                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Cannot change after payments exist.') }}</p>
                             @endif
                         </div>
 
                         <div>
                             <x-ui.input name="anchorDate" wire:model="anchorDate" :label="__('Anchor date')" type="date" :disabled="$this->hasCharges" />
                             @if ($this->hasCharges)
-                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Cannot change after charges exist.') }}</p>
+                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Cannot change after payments exist.') }}</p>
                             @endif
                         </div>
                     </div>

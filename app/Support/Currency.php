@@ -66,8 +66,12 @@ final class Currency
     public static function format(int $amountMinor, string $currency, ?string $locale = null): string
     {
         $digits = self::fractionDigits($currency);
+        $displayDigits = ($currency === 'IDR' && $digits > 0 && ($amountMinor % (10 ** $digits)) === 0)
+            ? 0
+            : $digits;
+
         $formatter = new NumberFormatter($locale ?? app()->getLocale(), NumberFormatter::CURRENCY);
-        $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, $digits);
+        $formatter->setAttribute(NumberFormatter::FRACTION_DIGITS, $displayDigits);
 
         $formatted = $formatter->formatCurrency((float) self::fromMinor($amountMinor, $currency), $currency);
 

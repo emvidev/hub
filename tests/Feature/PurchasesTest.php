@@ -263,7 +263,7 @@ it('shows purchases and payments history on client show and allows mark paid and
         ->test('pages::clients.show', ['client' => $client])
         ->assertSee('Website Audit')
         ->call('markPaid', $charge->id)
-        ->assertSee('Undo')
+        ->assertSee('Mark unpaid')
         ->call('markUnpaid', $charge->id)
         ->assertSee('Mark received');
 });

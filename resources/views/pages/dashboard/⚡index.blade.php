@@ -213,7 +213,7 @@ new #[Title('Dashboard')] class extends Component
 
         $this->dispatch(
             'notify',
-            message: __('Charge marked as received.'),
+            message: __('Payment marked as received.'),
             undoLabel: __('Undo'),
             undoComponentId: $this->getId(),
             undoMethod: 'markUnpaid',
@@ -359,95 +359,108 @@ new #[Title('Dashboard')] class extends Component
     </section>
 
     <div class="grid gap-6 lg:grid-cols-12">
-        {{-- Needs action (Overdue + Due today, oldest first) --}}
-        <x-ui.card :flush="true" class="lg:col-span-7">
-            <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
-                <div class="flex items-center gap-2">
-                    <x-ui.heading size="lg">{{ __('Needs action') }}</x-ui.heading>
-                    @if ($this->needsActionCharges->isNotEmpty())
-                        <x-ui.status-pill :status="$hasOverdue ? 'overdue' : 'due_today'" :label="(string) $this->needsActionCharges->count()" />
-                    @endif
+        @if ($this->needsActionCharges->isEmpty() && $this->comingUpCharges->isEmpty())
+            <x-ui.card :flush="true" class="lg:col-span-12">
+                <div class="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+                    <div class="flex items-center gap-3">
+                        <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-received-bg text-status-received-text">
+                            <x-ui.icon name="check" class="text-xs" />
+                        </span>
+                        <div>
+                            <p class="text-sm font-semibold text-ink">{{ __('All caught up') }}</p>
+                            <p class="text-xs text-ink-muted">{{ __('No overdue, due-today, or upcoming payments in the next 14 days.') }}</p>
+                        </div>
+                    </div>
+                    <a href="{{ route('purchases.index') }}" wire:navigate class="shrink-0 text-xs font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
+                        {{ __('View all') }}
+                    </a>
                 </div>
-                <a href="{{ route('purchases.index', ['filter' => 'overdue']) }}" wire:navigate class="text-xs font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
-                    {{ __('View all') }}
-                </a>
-            </div>
+            </x-ui.card>
+        @else
+            {{-- Needs action (Overdue + Due today, oldest first) --}}
+            <x-ui.card :flush="true" class="lg:col-span-7">
+                <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
+                    <div class="flex items-center gap-2">
+                        <x-ui.heading size="lg">{{ __('Needs action') }}</x-ui.heading>
+                        @if ($this->needsActionCharges->isNotEmpty())
+                            <x-ui.status-pill :status="$hasOverdue ? 'overdue' : 'due_today'" :label="(string) $this->needsActionCharges->count()" />
+                        @endif
+                    </div>
+                    <a href="{{ route('purchases.index', ['filter' => 'overdue']) }}" wire:navigate class="text-xs font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
+                        {{ __('View all') }}
+                    </a>
+                </div>
 
-            @if ($this->needsActionCharges->isEmpty())
-                <div class="p-4 sm:p-5">
-                    <x-ui.empty-state
-                        icon="check"
-                        :title="__('All caught up')"
-                        :description="__('No overdue or due-today payments right now.')"
-                    />
-                </div>
-            @else
-                <div class="divide-y divide-border-subtle">
-                    @foreach ($this->needsActionCharges as $charge)
-                        @php
-                            $isOverdue = $charge->due_date->toDateString() < $todayString;
-                        @endphp
-                        <x-ui.list-row
-                            wire:key="needs-action-{{ $charge->id }}"
-                            :title="$charge->purchase->title"
-                            :subtitle="$charge->purchase->client->displayName().' · '.__('Due').' '.$charge->due_date->format('M j, Y')"
-                            :href="route('purchases.show', $charge->purchase)"
-                            :amount-minor="$charge->amount_minor"
-                            :currency="$charge->currency"
-                            :status="$isOverdue ? 'overdue' : 'due_today'"
-                            :settled="$justSettledId === $charge->id"
-                        >
-                            <x-slot:actions>
-                                <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
-                                    {{ __('Mark received') }}
-                                </x-ui.button>
-                            </x-slot:actions>
-                        </x-ui.list-row>
-                    @endforeach
-                </div>
-            @endif
-        </x-ui.card>
+                @if ($this->needsActionCharges->isEmpty())
+                    <div class="flex items-center gap-3 px-4 py-3.5 text-sm text-ink-muted sm:px-5">
+                        <x-ui.icon name="check" class="text-xs" />
+                        <span>{{ __('No overdue or due-today payments right now.') }}</span>
+                    </div>
+                @else
+                    <div class="divide-y divide-border-subtle">
+                        @foreach ($this->needsActionCharges as $charge)
+                            @php
+                                $isOverdue = $charge->due_date->toDateString() < $todayString;
+                            @endphp
+                            <x-ui.list-row
+                                wire:key="needs-action-{{ $charge->id }}"
+                                :title="$charge->purchase->title"
+                                :subtitle="$charge->purchase->client->displayName().' · '.__('Due').' '.$charge->due_date->format('M j, Y')"
+                                :href="route('purchases.show', $charge->purchase)"
+                                :amount-minor="$charge->amount_minor"
+                                :currency="$charge->currency"
+                                :status="$isOverdue ? 'overdue' : 'due_today'"
+                                :settled="$justSettledId === $charge->id"
+                            >
+                                <x-slot:actions>
+                                    <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
+                                        {{ __('Mark received') }}
+                                    </x-ui.button>
+                                </x-slot:actions>
+                            </x-ui.list-row>
+                        @endforeach
+                    </div>
+                @endif
+            </x-ui.card>
 
-        {{-- Coming up (next 14 days) --}}
-        <x-ui.card :flush="true" class="lg:col-span-5">
-            <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
-                <x-ui.heading size="lg">{{ __('Coming up (14 days)') }}</x-ui.heading>
-                <a href="{{ route('purchases.index', ['filter' => 'unpaid']) }}" wire:navigate class="text-xs font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
-                    {{ __('View all') }}
-                </a>
-            </div>
+            {{-- Coming up (next 14 days) --}}
+            <x-ui.card :flush="true" class="lg:col-span-5">
+                <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
+                    <x-ui.heading size="lg">{{ __('Coming up (14 days)') }}</x-ui.heading>
+                    <a href="{{ route('purchases.index', ['filter' => 'unpaid']) }}" wire:navigate class="text-xs font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
+                        {{ __('View all') }}
+                    </a>
+                </div>
 
-            @if ($this->comingUpCharges->isEmpty())
-                <div class="p-4 sm:p-5">
-                    <x-ui.empty-state
-                        icon="calendar"
-                        :title="__('Nothing scheduled')"
-                        :description="__('No payments due in the next 14 days.')"
-                    />
-                </div>
-            @else
-                <div class="divide-y divide-border-subtle">
-                    @foreach ($this->comingUpCharges as $charge)
-                        <x-ui.list-row
-                            wire:key="coming-up-{{ $charge->id }}"
-                            :title="$charge->purchase->title"
-                            :subtitle="$charge->purchase->client->displayName().' · '.__('Due').' '.$charge->due_date->format('M j, Y')"
-                            :href="route('purchases.show', $charge->purchase)"
-                            :amount-minor="$charge->amount_minor"
-                            :currency="$charge->currency"
-                            status="upcoming"
-                            :settled="$justSettledId === $charge->id"
-                        >
-                            <x-slot:actions>
-                                <x-ui.button size="sm" variant="outline" wire:click="markPaid('{{ $charge->id }}')">
-                                    {{ __('Mark received') }}
-                                </x-ui.button>
-                            </x-slot:actions>
-                        </x-ui.list-row>
-                    @endforeach
-                </div>
-            @endif
-        </x-ui.card>
+                @if ($this->comingUpCharges->isEmpty())
+                    <div class="flex items-center gap-3 px-4 py-3.5 text-sm text-ink-muted sm:px-5">
+                        <x-ui.icon name="calendar" class="text-xs" />
+                        <span>{{ __('No payments due in the next 14 days.') }}</span>
+                    </div>
+                @else
+                    <div class="divide-y divide-border-subtle">
+                        @foreach ($this->comingUpCharges as $charge)
+                            <x-ui.list-row
+                                wire:key="coming-up-{{ $charge->id }}"
+                                :title="$charge->purchase->title"
+                                :subtitle="$charge->purchase->client->displayName().' · '.__('Due').' '.$charge->due_date->format('M j, Y')"
+                                :href="route('purchases.show', $charge->purchase)"
+                                :amount-minor="$charge->amount_minor"
+                                :currency="$charge->currency"
+                                status="upcoming"
+                                :settled="$justSettledId === $charge->id"
+                            >
+                                <x-slot:actions>
+                                    <x-ui.button size="sm" variant="outline" wire:click="markPaid('{{ $charge->id }}')">
+                                        {{ __('Mark received') }}
+                                    </x-ui.button>
+                                </x-slot:actions>
+                            </x-ui.list-row>
+                        @endforeach
+                    </div>
+                @endif
+            </x-ui.card>
+        @endif
 
         {{-- Project deadlines (14 days) --}}
         <x-ui.card :flush="true" class="lg:col-span-6">
@@ -456,12 +469,9 @@ new #[Title('Dashboard')] class extends Component
             </div>
 
             @if ($this->upcomingDeadlines->isEmpty())
-                <div class="p-4 sm:p-5">
-                    <x-ui.empty-state
-                        icon="folder-open"
-                        :title="__('No upcoming deadlines')"
-                        :description="__('One-time projects with deadlines in the next 14 days appear here.')"
-                    />
+                <div class="flex items-center gap-3 px-4 py-3.5 text-sm text-ink-muted sm:px-5">
+                    <x-ui.icon name="folder-open" class="text-xs" />
+                    <span>{{ __('No upcoming project deadlines.') }}</span>
                 </div>
             @else
                 <div class="divide-y divide-border-subtle">

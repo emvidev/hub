@@ -50,7 +50,7 @@ new #[Title('Client details')] class extends Component
         $action->handle($charge, $actor);
         unset($this->totals, $this->charges, $this->purchases);
 
-        $this->dispatch('notify', message: __('Charge marked as received.'));
+        $this->dispatch('notify', message: __('Payment marked as received.'));
     }
 
     public function markUnpaid(string $chargeId, MarkChargeUnpaid $action): void
@@ -318,7 +318,7 @@ new #[Title('Client details')] class extends Component
                         <x-ui.empty-state
                             icon="calendar"
                             :title="__('No payments recorded')"
-                            :description="__('No charges recorded for this client yet.')"
+                            :description="__('No payments recorded for this client yet.')"
                         />
                     </div>
                 @else
@@ -330,6 +330,7 @@ new #[Title('Client details')] class extends Component
                                 $isVoided = $charge->voided_at !== null;
                                 $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() < $today;
                                 $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date->toDateString() === $today;
+                                $overdueDays = $isOverdue ? max(1, (int) $charge->due_date->diffInDays($this->workspace()->today())) : 0;
                                 $chargeStatus = match (true) {
                                     $isPaid => 'received',
                                     $isVoided => 'neutral',
@@ -338,14 +339,14 @@ new #[Title('Client details')] class extends Component
                                     default => 'upcoming',
                                 };
                                 $chargeLabel = match (true) {
-                                    $isPaid => __('Paid'),
+                                    $isPaid => __('Received'),
                                     $isVoided => __('Voided'),
-                                    $isOverdue => __('Overdue'),
+                                    $isOverdue => trans_choice(':count day overdue|:count days overdue', $overdueDays, ['count' => $overdueDays]),
                                     $isDueToday => __('Due today'),
-                                    default => __('Unpaid'),
+                                    default => __('Upcoming'),
                                 };
                                 $subtitle = __('Due').' '.$charge->due_date->format('M j, Y')
-                                    .($isPaid && $charge->paid_at ? ' · '.__('Paid').' '.$charge->paid_at->format('M j, Y') : '');
+                                    .($isPaid && $charge->paid_at ? ' · '.__('Received').' '.$charge->paid_at->format('M j, Y') : '');
                             @endphp
                             <x-ui.list-row
                                 wire:key="client-charge-{{ $charge->id }}"
@@ -372,7 +373,7 @@ new #[Title('Client details')] class extends Component
                                                 'params' => [$charge->id],
                                             ])"
                                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
-                                        >{{ __('Undo') }}</x-ui.button>
+                                        >{{ __('Mark unpaid') }}</x-ui.button>
                                     @elseif (! $isVoided)
                                         <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
                                             {{ __('Mark received') }}

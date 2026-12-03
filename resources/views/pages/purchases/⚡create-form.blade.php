@@ -282,7 +282,7 @@ new class extends Component
             'showMoreOptions',
         ]);
         $this->clientId = $this->lockedClientId ?? $this->initialClientId;
-        $this->amount = Currency::fromMinor(0, $this->currency);
+        $this->amount = '';
         $this->type = 'one_time';
         $this->dueDate = $today->addDays(14)->toDateString();
         $this->workStatus = 'not_started';
@@ -356,7 +356,7 @@ new class extends Component
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-ui.input name="title" wire:model="title" :label="__('Title')" placeholder="Website Redesign" required />
-                <x-ui.input name="amount" wire:model="amount" :label="__('Amount (:currency)', ['currency' => $this->currency])" type="number" inputmode="decimal" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
+                <x-ui.input name="amount" wire:model="amount" :label="__('Amount (:currency)', ['currency' => $this->currency])" type="number" inputmode="decimal" placeholder="1500" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
             </div>
 
             <div class="grid gap-2">

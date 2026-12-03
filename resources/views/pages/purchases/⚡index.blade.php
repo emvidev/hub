@@ -78,7 +78,7 @@ new #[Title('Purchases')] class extends Component
         $today = $this->workspace()->today();
         $this->dueDate = $today->addDays(14)->toDateString();
         $this->anchorDate = $today->toDateString();
-        $this->amount = Currency::fromMinor(0, $this->currency);
+        $this->amount = '';
 
         if ($this->client !== '') {
             $matched = Client::query()->whereNull('archived_at')->whereKey($this->client)->first();
@@ -296,7 +296,7 @@ new #[Title('Purchases')] class extends Component
             'internalNotes',
             'showMoreOptions',
         ]);
-        $this->amount = Currency::fromMinor(0, $this->currency);
+        $this->amount = '';
         $this->type = 'one_time';
         $this->dueDate = $today->addDays(14)->toDateString();
         $this->workStatus = 'not_started';
