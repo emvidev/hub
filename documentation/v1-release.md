@@ -1091,7 +1091,7 @@ Use `search-docs` for Laravel's Resend mailer, and check Resend's current webhoo
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
 
 ### Phase 16 — Backups with spatie/laravel-backup
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** the owner wants each app to back itself up with **`spatie/laravel-backup`**, not a server shell script. Hub runs on a shared DigitalOcean droplet (Singapore) with MySQL on the droplet. Backups go **off the droplet** to a DigitalOcean Space, `emvi-backups` in `sgp1`, shared by all EMVI apps with one folder per app. DigitalOcean droplet backups are a separate second layer that the owner enables.
 
@@ -1147,7 +1147,7 @@ Use `search-docs` for Laravel's Resend mailer, and check Resend's current webhoo
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
 
 ### Phase 17 — Sign in with Google and Apple, version in the app footer, mobile-first login and register
-**Status:** READY FOR REVIEW
+**Status:** CHANGES REQUESTED
 
 **Why:** owner request.
 - Fewer abandoned sign-ups: let people sign in with **Google** and **Apple**, no new password.
@@ -1243,6 +1243,26 @@ The owner wants the usual business model, like "business address vs billing addr
 Do this after Phase 17. Use the Phase 12 design system.
 
 **No new packages.**
+
+**Phase 17 — required fixes (do these first, before Phase 18)**
+
+1. **Apple sign-in will always fail in production.**
+   - **Why:** Apple returns with a cross-site **POST** (`form_post`), and the session cookie is `SameSite=lax` (`config/session.php`), so the browser doesn't send it with that POST. Socialite can't find the `state` it saved in the session, `user()` throws `InvalidStateException`, and the controller shows "Could not sign in with Apple". The test mocks Socialite, so it can't catch this.
+   - **Fix:** use `->stateless()` for the **Apple** driver in both `redirect()` and `callback()`, and keep Google stateful. Leave `SameSite` at `lax`; don't weaken it for the whole app. Login itself still works, because the callback response sets a fresh session cookie.
+   - **Test:** an Apple callback POST with **no session at all** (no `state` in the session) completes, with Socialite's `stateless()` path asserted on the mock.
+2. **Account pre-hijacking through an unverified account.**
+   - **Today:** when someone signs in with Google or Apple and a Hub user with that email exists but is **unverified**, the controller marks it verified and links it. An attacker can register `victim@gmail.com` with a password they know and never verify it. When the real owner later clicks "Continue with Google", they land in the attacker's account, which the attacker can still open with that password.
+   - **Fix:** when linking to an existing user whose `email_verified_at` is null, inside the same transaction:
+     - set `password` to null;
+     - delete that user's passkeys and any `social_accounts` for other providers;
+     - reset two-factor (secret, recovery codes, confirmed_at);
+     - rotate `remember_token`;
+     - delete their rows from `sessions`.
+     Then link and mark verified. The user can set a new password through "Set a password first". Verified existing users are linked exactly as now.
+   - **Test:** an unverified user with a password, signed in once with that password (a session row exists), then a Google sign-in with the same verified email. Afterwards the old password no longer logs in, the old session row is gone, and the Google user is logged in.
+3. **Owner note in `documentation/droplet-setup.md`, step 9:** the live server's `~/deploy-hub.sh` was created before the `REVISION` line. Tell the owner to add `git rev-parse --short HEAD > REVISION` right after `cd "$RELEASE"`.
+
+Set Phase 17 to READY FOR REVIEW after these, then continue with Phase 18.
 
 #### A0. First: consolidate all migrations (owner decision: Hub isn't live; prod will be rebuilt from scratch)
 Do this **before anything else in this phase**, and only after Phases 16 and 17 are committed.
@@ -1368,6 +1388,8 @@ Do this **before anything else in this phase**, and only after Phases 16 and 17 
 | 14 | 2026-12-03 | CHANGES REQUESTED | Commit `ae250e3`. About page is public, Markdown-driven with config limits, with meta, canonical and `noindex` on app pages. Feedback: bug/feature sheet, server-side `accepted` consent with version and timestamp, 10/hour limit, screenshots validated and served only to the workspace or the admin (MIME detected server-side), admin gate requires the verified admin email **and** 2FA with a 404 fallback, duplicate self-reference refused, status emails only for planned/released/declined, export and deletion covered. 131 tests, Larastan, Pint green. **But carry-overs 4 (security) and 5 (droplet checklist) were not done:** `bootstrap/app.php` still trusts `'*'`, and there's no `TRUSTED_PROXIES` or `forceRootUrl`. Those block launch. Details below. |
 | 14 | 2026-12-03 | APPROVED | Re-review of commit `024c22d`. **Security fixed:** no proxies are trusted by default (`at: []`); `TRUSTED_PROXIES` from env is applied at boot; `X-Forwarded-Host` is no longer trusted; production forces the root URL and HTTPS; tests cover a spoofed `X-Forwarded-For` and a reset link that stays on `APP_URL`; the signed-export test runs with an explicit trusted proxy. The droplet checklist is written (provisioning, SSH/UFW, certbot, managed DB or off-droplet dumps, backups, Supervisor, cron, Postmark API transport, deploy script, monitoring). Feedback events are kept out of the workspace feed; activity labels are human-readable; duplicate cycles are refused. 133 tests, Larastan, Pint green. Two small post-launch items below. **Process (second time):** Status was left at CHANGES REQUESTED; set READY FOR REVIEW on hand-over. |
 | 15 | 2026-12-03 | APPROVED | Commit `03e100d`. Sends through Resend's API (`resend/resend-php` added, Postmark mailer removed). `StoreResendMessageId` listens to `MessageSent` and saves `X-Resend-Email-ID` into `email_logs.provider_message_id` (auto-discovered; `event:list` confirms). `ResendWebhookController` verifies the Svix signature on the raw body (several `v1,` signatures accepted, `hash_equals`, 5-minute window), returns 404 without a secret and 401 for a bad or stale signature, maps a permanent `email.bounced` to bounced and `email.complained` to complained, and keeps every earlier safety rule (row locks, no-op on repeat, late bounce for an old address ignored). Docs and env template updated. 133 tests, Larastan, Pint green. Reviewer fixed the last "Postmark" mention in `PRODUCT.md`. Owner to do: in Resend, verify the domain, create a sending-only API key, and add the webhook for `email.bounced` and `email.complained` once the site is live. |
+| 16 | 2026-12-03 | APPROVED | Commit `b7280be`. The `backups` disk has its own `BACKUP_SPACES_*` keys and root `hub`. Only `public/logos` and `private/feedback` plus the MySQL dump (single transaction) are backed up; spatie skips folders that don't exist yet. AES-256 archive password. Retention 7 / 30 / 8w / 6m, capped at 5000 MB. Clean, run and monitor are scheduled at 02:00, 02:30 and 03:00 UTC, production only. Alerts go to `HUB_ADMIN_EMAIL` on problems only (`BackupNotifiable` returns no recipient when it's empty). Docs updated. 143 tests, Larastan, Pint green. Owner: `BACKUP_ARCHIVE_PASSWORD` **must** be set in prod; if it's empty, archives are silently unencrypted. |
+| 17 | 2026-12-03 | CHANGES REQUESTED | Commit `b675e49`. Good: provider whitelist plus "configured" check (404 otherwise), Apple callback CSRF-exempt, verified-email rule, 2FA hand-off through `login.id` and `TwoFactorAuthenticationChallenged`, password-less users can't log in with an empty password, the last sign-in method can't be removed, export and deletion covered, version and build via `REVISION`, form-first mobile layout. **Two blocking issues**, see "Phase 17 — required fixes". |
 
 **Phase 1 — required fixes**
 
