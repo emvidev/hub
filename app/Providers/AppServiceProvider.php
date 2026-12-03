@@ -44,16 +44,9 @@ class AppServiceProvider extends ServiceProvider
     protected function configureGates(): void
     {
         Gate::define('admin-feedback', function (User $user): bool {
-            $adminEmail = config('hub.admin_email');
-            if (! is_string($adminEmail) || $adminEmail === '') {
-                return false;
-            }
-
-            if (! $user->hasVerifiedEmail() || $user->two_factor_confirmed_at === null) {
-                return false;
-            }
-
-            return hash_equals(strtolower($adminEmail), strtolower($user->email));
+            return $user->isAppOwner()
+                && $user->hasVerifiedEmail()
+                && $user->two_factor_confirmed_at !== null;
         });
     }
 

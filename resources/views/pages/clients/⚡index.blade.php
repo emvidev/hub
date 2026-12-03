@@ -52,7 +52,7 @@ new #[Title('Clients')] class extends Component
 
     public mixed $csvFile = null;
 
-    /** @var array{preview: list<array{line: int, type: string, name: string, legal_name: string, contact_name: string, email: string, phone: string, error: ?string, duplicate: bool}>, total_rows: int, valid_count: int, invalid_count: int, duplicate_count: int}|null */
+    /** @var array{preview: list<array{line: int, name: string, contact_name: string, email: string, phone: string, error: ?string, duplicate: bool}>, total_rows: int, valid_count: int, invalid_count: int, duplicate_count: int}|null */
     public ?array $importPreview = null;
 
     public function loadMore(): void

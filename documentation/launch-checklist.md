@@ -41,7 +41,8 @@ Ordered checklist for deploying and verifying Hub on a **DigitalOcean Droplet** 
 - [ ] Verify your sending domain in Resend (SPF, DKIM, and optionally DMARC).
 - [ ] Create a Resend API key with **sending access** only and set `RESEND_API_KEY`.
 - [ ] Add a Resend webhook to `https://your-domain/webhooks/resend` for `email.bounced` and `email.complained`, and copy its signing secret (`whsec_...`) into `RESEND_WEBHOOK_SECRET`.
-- [ ] Set `SUPPORT_EMAIL` (shown on `/about` and at free-plan limits) and `HUB_ADMIN_EMAIL` (admin feedback notifications and weekly Monday 08:00 `hub:stats` summary).
+- [ ] Set `SUPPORT_EMAIL` (shown on `/about` and at free-plan limits) and `HUB_ADMIN_EMAIL` (inbox for new feedback, weekly Monday 08:00 `hub:stats` summary, and backup failure alerts).
+- [ ] After signing up on production, promote your account to app owner from `/var/www/hub/current` (`php artisan hub:app-owner you@example.com`) and turn on two-factor authentication.
 - [ ] Configure Nightwatch (`NIGHTWATCH_TOKEN`), daily log rotation (`LOG_CHANNEL=daily`, keep 14 days), and DigitalOcean monitoring alerts for CPU, memory, and disk above 80%.
 - [ ] Replace the placeholder copy in `resources/legal/terms.md`, `resources/legal/privacy.md`, and `resources/content/about.md`, and update their `Last updated:` lines.
 - [ ] **Google Sign-In (optional):** in Google Cloud Console, create a Web OAuth client with redirect `https://hub.emvi.dev/auth/google/callback`, configure the consent screen (app name, logo, Privacy & Terms links), and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\UserType;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -20,6 +21,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
  * @property string $id
+ * @property UserType $type
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -37,6 +39,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasUlids, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'type' => UserType::Customer->value,
+    ];
 
     /**
      * @return BelongsToMany<Workspace, $this, WorkspaceUser>
@@ -57,6 +64,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasMany(SocialAccount::class);
     }
 
+    public function isAppOwner(): bool
+    {
+        return $this->type === UserType::AppOwner;
+    }
+
     public function hasPassword(): bool
     {
         return is_string($this->password) && $this->password !== '';
@@ -70,6 +82,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected function casts(): array
     {
         return [
+            'type' => UserType::class,
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];

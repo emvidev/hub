@@ -62,7 +62,7 @@ test('bug report saves page url, user agent, screenshots on feedback disk, and r
 
     [$user, $workspace] = createFeedbackWorkspaceOwner();
     [$otherUser] = createFeedbackWorkspaceOwner();
-    $admin = User::factory()->create([
+    $admin = User::factory()->appOwner()->create([
         'email' => 'admin@hub.test',
         'email_verified_at' => now(),
         'two_factor_confirmed_at' => now(),
@@ -233,7 +233,7 @@ test('admin feedback page requires verified admin email with 2fa and supports st
     config()->set('hub.admin_email', 'owner@hub.test');
 
     [$regularUser, $workspace] = createFeedbackWorkspaceOwner(['email' => 'someone@example.com']);
-    $admin = User::factory()->create([
+    $admin = User::factory()->appOwner()->create([
         'email' => 'owner@hub.test',
         'email_verified_at' => now(),
         'two_factor_confirmed_at' => null,
@@ -418,7 +418,7 @@ test('admin feedback prevents duplicate cycles and dashboard activity feed hides
     config()->set('hub.admin_email', 'owner@hub.test');
 
     [$user, $workspace] = createFeedbackWorkspaceOwner();
-    $admin = User::factory()->create([
+    $admin = User::factory()->appOwner()->create([
         'email' => 'owner@hub.test',
         'email_verified_at' => now(),
         'two_factor_confirmed_at' => now(),

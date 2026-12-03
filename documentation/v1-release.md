@@ -1403,35 +1403,35 @@ Hub isn't live and the production database will be rebuilt, so **edit the existi
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push**: the owner pushes and deploys on their own call.
 
 ### Phase 20 — User type: app owner account
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
 **Why:** the owner wants a **user type** so Hub knows which account is the **app owner** (EMVI), the person who runs Hub itself. That's different from a business's own "owner" role in a workspace. An app-owner dashboard comes in **v2**; this phase only adds the field and uses it where Hub already has app-owner features (the admin feedback page). Hub isn't live and prod will be rebuilt, so **edit the existing `create_users_table` migration directly**.
 
 **No new packages.**
 
 #### A. Data model
-- [ ] `users.type`: string, not null, default **`customer`**. Add a backed enum `App\Enums\UserType` with cases `Customer = 'customer'` and `AppOwner = 'app_owner'`. Cast it on `User`, and add `User::isAppOwner()`.
-- [ ] **Never mass-assignable:** keep it out of `#[Fillable]`. Registration, the Google/Apple sign-in and profile updates can't set it. Test that a request trying to set `type` is ignored.
+- [x] `users.type`: string, not null, default **`customer`**. Add a backed enum `App\Enums\UserType` with cases `Customer = 'customer'` and `AppOwner = 'app_owner'`. Cast it on `User`, and add `User::isAppOwner()`.
+- [x] **Never mass-assignable:** keep it out of `#[Fillable]`. Registration, the Google/Apple sign-in and profile updates can't set it. Test that a request trying to set `type` is ignored.
 
 #### B. Making someone the app owner (no UI)
-- [ ] An Artisan command: `php artisan hub:app-owner {email}` sets the type to `app_owner`, and `--revoke` sets it back to `customer`. It prints the result, and errors clearly if no such user exists.
-- [ ] The local `DatabaseSeeder` makes its seeded test user an app owner, so the admin page works locally.
+- [x] An Artisan command: `php artisan hub:app-owner {email}` sets the type to `app_owner`, and `--revoke` sets it back to `customer`. It prints the result, and errors clearly if no such user exists.
+- [x] The local `DatabaseSeeder` makes its seeded test user an app owner, so the admin page works locally.
 
 #### C. Use it
-- [ ] The `admin-feedback` gate becomes: `isAppOwner()` **and** a verified email **and** two-factor confirmed. It no longer compares against `HUB_ADMIN_EMAIL`. Keep the 404 fallback.
-- [ ] `HUB_ADMIN_EMAIL` stays only as the **inbox** for app-owner emails (new feedback, the weekly stats, backup failures). Reviewer's call: a mailbox address is configuration, while access belongs on the account. Update its comment in `.env.production.example`, and in the launch checklist (`documentation/launch-checklist.md`) say: after signing up on prod, run `php artisan hub:app-owner you@example.com` from `/var/www/hub/current`, then turn on 2FA.
-- [ ] Nothing else in the app changes for app owners. They still have their own workspace like any customer. **No v2 dashboard work.**
+- [x] The `admin-feedback` gate becomes: `isAppOwner()` **and** a verified email **and** two-factor confirmed. It no longer compares against `HUB_ADMIN_EMAIL`. Keep the 404 fallback.
+- [x] `HUB_ADMIN_EMAIL` stays only as the **inbox** for app-owner emails (new feedback, the weekly stats, backup failures). Reviewer's call: a mailbox address is configuration, while access belongs on the account. Update its comment in `.env.production.example`, and in the launch checklist (`documentation/launch-checklist.md`) say: after signing up on prod, run `php artisan hub:app-owner you@example.com` from `/var/www/hub/current`, then turn on 2FA.
+- [x] Nothing else in the app changes for app owners. They still have their own workspace like any customer. **No v2 dashboard work.**
 
 #### D. Also fix
-- [ ] The stale PHPDoc array shape for the import preview in `clients/⚡index.blade.php` (remove `type` and `legal_name`).
+- [x] The stale PHPDoc array shape for the import preview in `clients/⚡index.blade.php` (remove `type` and `legal_name`).
 
 #### E. Tests
-- [ ] The default type is `customer`; a mass-assignment attempt is ignored.
-- [ ] The command promotes a user, `--revoke` reverts, and an unknown email errors.
-- [ ] The admin feedback page:
+- [x] The default type is `customer`; a mass-assignment attempt is ignored.
+- [x] The command promotes a user, `--revoke` reverts, and an unknown email errors.
+- [x] The admin feedback page:
   - shows for an app owner with a verified email and 2FA;
   - returns 404 for an app owner without 2FA, and for a customer **even when their email equals `HUB_ADMIN_EMAIL`**.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ## 10. Deviations (AG writes here)
 

@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\UserType;
 use App\Mail\AdminUsageReportMail;
+use App\Models\User;
 use App\Models\Workspace;
 use App\Services\ChargeGenerator;
 use App\Services\CurrentWorkspace;
@@ -102,6 +104,29 @@ Artisan::command('hub:stats {--email : Send the weekly usage report email to HUB
         $this->info("Usage report sent to {$adminEmail}.");
     }
 })->purpose('Display aggregate Hub usage counts (no PII) and optionally email HUB_ADMIN_EMAIL');
+
+Artisan::command('hub:app-owner {email : User email address} {--revoke : Revert user back to customer}', function (): int {
+    $rawEmail = $this->argument('email');
+    $email = is_string($rawEmail) ? strtolower(trim($rawEmail)) : '';
+    $user = $email !== '' ? User::query()->whereRaw('LOWER(email) = ?', [$email])->first() : null;
+
+    if ($user === null) {
+        $this->error("No user found with email {$email}.");
+
+        return 1;
+    }
+
+    $targetType = $this->option('revoke') ? UserType::Customer : UserType::AppOwner;
+    $user->forceFill(['type' => $targetType])->save();
+
+    if ($targetType === UserType::AppOwner) {
+        $this->info("{$user->email} is now an app owner.");
+    } else {
+        $this->info("{$user->email} is now a customer.");
+    }
+
+    return 0;
+})->purpose('Grant or revoke app owner access for a Hub user');
 
 Schedule::command('hub:stats --email')
     ->weeklyOn(1, '08:00')

@@ -20,7 +20,7 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        $owner = User::factory()->create([
+        $owner = User::factory()->appOwner()->create([
             'name' => 'Demo Owner',
             'email' => 'owner@hub.test',
         ]);
