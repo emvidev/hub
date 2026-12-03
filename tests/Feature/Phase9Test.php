@@ -155,10 +155,10 @@ it('saves trimmed invoice numbers, logs activity, allows paid charges, refuses v
 
     // Can edit invoice number on a paid charge and trims whitespace
     Livewire::actingAs($user)
-        ->test('pages::purchases.show', ['purchase' => $purchase])
-        ->call('startEditingInvoiceNumber', $charge->id)
-        ->set('invoiceNumberInput', '  2026-014  ')
-        ->call('saveInvoiceNumber')
+        ->test('pages::charges.invoice-number-editor')
+        ->call('openEditor', $charge->id)
+        ->set('invoiceNumber', '  2026-014  ')
+        ->call('save')
         ->assertHasNoErrors();
 
     expect($charge->fresh()->invoice_number)->toBe('2026-014');
@@ -196,9 +196,9 @@ it('saves trimmed invoice numbers, logs activity, allows paid charges, refuses v
     ]);
 
     Livewire::actingAs($user)
-        ->test('pages::purchases.show', ['purchase' => $purchase])
-        ->call('startEditingInvoiceNumber', $voided->id)
-        ->assertHasErrors(['invoiceNumberInput']);
+        ->test('pages::charges.invoice-number-editor')
+        ->call('openEditor', $voided->id)
+        ->assertHasErrors(['invoiceNumber']);
 
     // Foreign workspace charge returns 404
     $otherWs = Workspace::factory()->create();
@@ -222,8 +222,8 @@ it('saves trimmed invoice numbers, logs activity, allows paid charges, refuses v
     ]);
 
     Livewire::actingAs($user)
-        ->test('pages::purchases.show', ['purchase' => $purchase])
-        ->call('startEditingInvoiceNumber', $otherCharge->id)
+        ->test('pages::charges.invoice-number-editor')
+        ->call('openEditor', $otherCharge->id)
         ->assertNotFound();
 });
 

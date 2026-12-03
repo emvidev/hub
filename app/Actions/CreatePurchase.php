@@ -33,6 +33,7 @@ class CreatePurchase
      *   amount_minor: int,
      *   work_status?: ?string,
      *   due_date?: ?string,
+     *   invoice_number?: ?string,
      *   deadline?: ?string,
      *   frequency?: ?string,
      *   anchor_date?: ?string,
@@ -118,6 +119,19 @@ class CreatePurchase
                 : null;
 
             $this->generator->generateForPurchase($purchase, oneTimeDueDate: $oneTimeDueDate, actor: $actor);
+
+            if ($isOneTime && isset($data['invoice_number']) && trim((string) $data['invoice_number']) !== '') {
+                $invoiceNumber = trim((string) $data['invoice_number']);
+                $charge = $purchase->charges()->first();
+                if ($charge !== null) {
+                    $charge->forceFill(['invoice_number' => $invoiceNumber])->save();
+                    $this->activities->log($workspace, $purchase, 'charge.invoice_number_set', $actor, [
+                        'charge_id' => $charge->id,
+                        'old' => null,
+                        'new' => $invoiceNumber,
+                    ]);
+                }
+            }
 
             return $purchase->fresh(['client', 'charges']) ?? $purchase;
         });

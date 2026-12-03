@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -238,6 +239,12 @@ new #[Title('Dashboard')] class extends Component
         $this->dispatch('notify', message: __('Payment undone.'));
     }
 
+    #[On('invoice-number-updated')]
+    public function refreshFromInvoiceEditor(): void
+    {
+        $this->clearComputedCaches();
+    }
+
     private function clearComputedCaches(): void
     {
         unset(
@@ -413,6 +420,11 @@ new #[Title('Dashboard')] class extends Component
                                 :settled="$justSettledId === $charge->id"
                             >
                                 <x-slot:actions>
+                                    <x-ui.invoice-pill
+                                        :charge="$charge"
+                                        :invoice-reminders-enabled="$this->workspace->invoice_reminders_enabled"
+                                        :today="$this->workspace->today()"
+                                    />
                                     <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
                                         {{ __('Mark received') }}
                                     </x-ui.button>
@@ -451,6 +463,11 @@ new #[Title('Dashboard')] class extends Component
                                 :settled="$justSettledId === $charge->id"
                             >
                                 <x-slot:actions>
+                                    <x-ui.invoice-pill
+                                        :charge="$charge"
+                                        :invoice-reminders-enabled="$this->workspace->invoice_reminders_enabled"
+                                        :today="$this->workspace->today()"
+                                    />
                                     <x-ui.button size="sm" variant="outline" wire:click="markPaid('{{ $charge->id }}')">
                                         {{ __('Mark received') }}
                                     </x-ui.button>
@@ -531,4 +548,6 @@ new #[Title('Dashboard')] class extends Component
             </div>
         </x-ui.card>
     </div>
+
+    <livewire:pages::charges.invoice-number-editor />
 </div>

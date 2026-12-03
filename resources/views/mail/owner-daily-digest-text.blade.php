@@ -67,7 +67,7 @@
 @php
     $needsInvoice = $workspace->invoice_reminders_enabled && ($charge->invoice_number === null || $charge->invoice_number === '');
 @endphp
-- {{ $charge->purchase->title }} ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due :date', ['date' => $formatShortDate($charge->due_date)]) }}@if ($needsInvoice) · {{ __('No invoice no. yet') }}@endif
+- {{ $charge->purchase->title }} ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due :date', ['date' => $formatShortDate($charge->due_date)]) }}@if ($needsInvoice) · {{ __('No invoice no. yet') }} ({{ route('purchases.show', ['purchase' => $charge->purchase, 'invoice' => $charge->id]) }})@endif
 
 @endforeach
 @if ($dueSoonCount > 10)

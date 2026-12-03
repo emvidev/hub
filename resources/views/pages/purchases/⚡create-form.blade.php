@@ -7,6 +7,7 @@ use App\Models\Purchase;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
+use App\Services\InvoiceNumberSuggester;
 use App\Services\PlanEntitlements;
 use App\Support\Currency;
 use Illuminate\Database\Eloquent\Collection;
@@ -55,6 +56,8 @@ new class extends Component
     public string $workStatus = 'not_started';
 
     public string $deadline = '';
+
+    public string $invoiceNumber = '';
 
     public string $frequency = 'monthly';
 
@@ -195,6 +198,20 @@ new class extends Component
         }
     }
 
+    #[Computed]
+    public function suggestedInvoiceNumber(): ?string
+    {
+        return app(InvoiceNumberSuggester::class)->suggestForWorkspace($this->workspace());
+    }
+
+    public function useSuggestedInvoiceNumber(): void
+    {
+        $suggestion = $this->suggestedInvoiceNumber;
+        if ($suggestion !== null) {
+            $this->invoiceNumber = $suggestion;
+        }
+    }
+
     public function savePurchase(CreatePurchase $action, PlanEntitlements $entitlements): void
     {
         Gate::authorize('create', Purchase::class);
@@ -222,6 +239,7 @@ new class extends Component
             'type' => ['required', Rule::in(['one_time', 'recurring'])],
             'dueDate' => ['nullable', 'required_if:type,one_time', 'date'],
             'workStatus' => ['nullable', 'required_if:type,one_time', Rule::in(['not_started', 'in_progress', 'completed'])],
+            'invoiceNumber' => ['nullable', 'string', 'max:50'],
             'deadline' => ['nullable', 'date'],
             'frequency' => ['nullable', 'required_if:type,recurring', Rule::in(['monthly', 'yearly'])],
             'anchorDate' => ['nullable', 'required_if:type,recurring', 'date'],
@@ -253,6 +271,7 @@ new class extends Component
             'amount_minor' => Currency::toMinor((string) $validated['amount'], $workspace->currency),
             'work_status' => $validated['type'] === 'one_time' ? $validated['workStatus'] : null,
             'due_date' => $validated['type'] === 'one_time' ? $validated['dueDate'] : null,
+            'invoice_number' => $validated['type'] === 'one_time' ? (trim((string) ($validated['invoiceNumber'] ?? '')) ?: null) : null,
             'deadline' => $validated['type'] === 'one_time' ? ($validated['deadline'] ?: null) : null,
             'frequency' => $validated['type'] === 'recurring' ? $validated['frequency'] : null,
             'anchor_date' => $validated['type'] === 'recurring' ? $validated['anchorDate'] : null,
@@ -278,6 +297,7 @@ new class extends Component
             'description',
             'internalNotes',
             'deadline',
+            'invoiceNumber',
             'endDate',
             'showMoreOptions',
         ]);
@@ -384,6 +404,28 @@ new class extends Component
                         <option value="in_progress">{{ __('In progress') }}</option>
                         <option value="completed">{{ __('Completed') }}</option>
                     </x-ui.select>
+                </div>
+
+                <div class="space-y-2">
+                    <x-ui.input
+                        name="invoiceNumber"
+                        wire:model.live.debounce.200ms="invoiceNumber"
+                        :label="__('Invoice number (optional)')"
+                        :placeholder="$this->suggestedInvoiceNumber ?? '2026-041'"
+                        maxlength="50"
+                        autocomplete="off"
+                        autocapitalize="characters"
+                        spellcheck="false"
+                    />
+                    @if (trim($invoiceNumber) === '' && $this->suggestedInvoiceNumber !== null)
+                        <button
+                            type="button"
+                            wire:click="useSuggestedInvoiceNumber"
+                            class="inline-flex min-h-8 items-center rounded-full border border-border-subtle bg-surface-subtle px-3 text-xs font-medium text-ink hover:bg-zinc-200 dark:hover:bg-zinc-700"
+                        >
+                            {{ __('Use :next', ['next' => $this->suggestedInvoiceNumber]) }}
+                        </button>
+                    @endif
                 </div>
             @else
                 <div class="grid gap-4 sm:grid-cols-3">

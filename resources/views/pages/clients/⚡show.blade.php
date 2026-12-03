@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -115,6 +116,12 @@ new #[Title('Client details')] class extends Component
             'overdue_minor' => $overdue,
             'currency' => $workspace->currency,
         ];
+    }
+
+    #[On('invoice-number-updated')]
+    public function refreshFromInvoiceEditor(): void
+    {
+        unset($this->charges, $this->totals);
     }
 
     public function workspace(): Workspace
@@ -360,6 +367,12 @@ new #[Title('Client details')] class extends Component
                                 :status-label="$chargeLabel"
                             >
                                 <x-slot:actions>
+                                    <x-ui.invoice-pill
+                                        :charge="$charge"
+                                        :invoice-reminders-enabled="$this->workspace()->invoice_reminders_enabled"
+                                        :today="$this->workspace()->today()"
+                                    />
+
                                     @if ($isPaid)
                                         <x-ui.button
                                             size="sm"
@@ -390,4 +403,5 @@ new #[Title('Client details')] class extends Component
     </div>
 
     <livewire:pages::purchases.create-form :locked-client-id="$client->id" />
+    <livewire:pages::charges.invoice-number-editor />
 </div>
