@@ -870,7 +870,7 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 
 
 ### Phase 13 — Launch readiness
-**Status:** READY FOR REVIEW
+**Status:** CHANGES REQUESTED
 
 **Why:** the features are done, but what a real person sees on a real server was never covered: Laravel-branded auth emails, default error pages, HTTPS behind a proxy, a seeder with a known password, and no production settings template. Plus three small things the owner needs to run the launch: a way for users to reach them, a next step at the free limit, and usage numbers. Do the "Phases 11 & 12 — polish" items first if they aren't done. Use the Phase 11/12 design (tokens, mail components, ink accent) for everything here.
 
@@ -1000,6 +1000,8 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 | 10 polish | 2026-12-03 | DONE | Commit `7315959`: the real logo mark plus "Hub" wordmark at 240×80 with fixed 120×40 in owner emails; `#[Locked]` on the three create-form props. 105 tests, Larastan, Pint green. **All phases 1–10 approved; the build is release-ready pending the owner's launch checklist.** |
 | 12a | 2026-12-03 | CODE APPROVED | Commit `f991448` (plus `f856c3f`, the select popover). Tokens in `@theme` with dark values, the five-status pill, `card`/`kpi`/`list-row`/`bottom-sheet`/`empty-state`, mobile bottom tab bar with `aria-current` and the "+" create sheet, page-title top bar with back arrow, content padded clear of the bar, dashboard regrouped into Needs action / Coming up with a collapsed activity list, and a shell test. `PRODUCT.md` and `DESIGN.md` written. 106 tests, Larastan, Pint green. No screenshots were saved (only Playwright logs), so the owner checks the look directly. Four fixes to fold into 12b below. |
 | 11 + 12b | 2026-12-03 | APPROVED | Commit `863f47e`. Emails: exact copy, shared mail components, status pills, `brand_color` with luminance-based button text, ink accent, no opt-out line, raw errors hidden, dark mode. App: ink accent with indigo kept for Upcoming, all four 12a fixes (focus trap, token utilities, safe areas, gitignore), list rows under `md`, sticky filter chips, "⋯" action sheets, skeletons, correct mobile keyboards, and saved screenshots, which I reviewed. 110 tests, Larastan, Pint, build green. **Process:** the Phase 11 box for Gmail/Apple Mail/Outlook was ticked, but the emails were only rendered in Playwright; don't tick manual checks that weren't done. The live inbox test is on the owner. Polish below. |
+| 11/12 polish | 2026-12-03 | DONE | Commit `f0c837a`: five-status payment labels, "Payments", "Mark unpaid", compact empty states, empty amount field, IDR without ".00" (unit test), nowrap mail labels. |
+| 13 | 2026-12-03 | CHANGES REQUESTED | Commit `285d863`. Branded verify/reset emails with plain text and config-driven expiry; standalone error pages that don't touch the DB; trusted proxies with forced HTTPS in production; seeder guard; `.env.production.example`; launch checklist with a full smoke test; feedback and upgrade links gated on `SUPPORT_EMAIL`; plan card; `hub:stats` (counts only) with the weekly email; legal Markdown with HTML escaped. 118 tests, Larastan, Pint green. One storage problem that breaks exports and logos on common hosts, plus two small items, below. |
 
 **Phase 1 — required fixes**
 
@@ -1128,4 +1130,20 @@ The manual screen check (purchase, client and catalog detail, and settings at 36
 3. **Amount field starts at "0.00".** Start it empty with a placeholder (e.g. `1500`), so the owner doesn't have to delete the zeros on a phone.
 4. **Rupiah shows ".00" everywhere** ("IDR 1,171,217.00"). Rupiah amounts aren't written with cents in practice. In `Currency::format`, show **no decimals for IDR** when the fraction is zero. Storage stays in minor units; don't change `fractionDigits`. Apply the same rule in emails. One unit test.
 5. **Email detail rows:** the label "Invoice no." wraps onto two lines at 360px. Give the label column `white-space: nowrap` and a minimum width.
+
+**Phase 13 — required fixes**
+
+1. **Exports and logos assume one server with a permanent disk.** The export ZIP is written by the **queue worker** to `Storage::disk('local')` and downloaded by the **web** server from the same disk. Logos go to the `public` disk, and `Workspace::logoUrl()` hardcodes `APP_URL/storage/...`. On hosts where the worker and web run in separate containers, or the filesystem is reset on each deploy (Laravel Cloud, Docker, Forge with a separate worker server), export links return 404 and logos disappear after a deploy, including in emails already sent. Fix:
+   - Add `config('hub.export_disk')` (env `HUB_EXPORT_DISK`, default `local`) and `config('hub.logo_disk')` (env `HUB_LOGO_DISK`, default `public`).
+   - **Exports:** build the ZIP in a temp file, `put` it to the export disk, and download it through the existing signed route with `Storage::disk(...)->download(...)` (which streams from S3 too). Make `hub:prune-exports` and `DeleteAccount` use the same disk.
+   - **Logos:** store, delete and build URLs only through the logo disk: `Storage::disk(config('hub.logo_disk'))->url($path)`. No hardcoded `/storage/`.
+   - Add both settings to `.env.production.example` with S3-compatible examples (`AWS_*` / bucket, public visibility for logos, private for exports). Add a checklist item: *"If your host has more than one server or resets files on deploy (e.g. Laravel Cloud), set both disks to object storage."*
+   - Tests: with `Storage::fake('s3')` and both disks set to `s3`, an export written by the job downloads through the signed route, and the logo URL comes from the disk.
+
+**Phase 13 — nits**
+
+- **Restart queue workers on every deploy.** Add `php artisan queue:restart` to the checklist's deploy steps (after the cache commands); otherwise workers keep running the old code.
+- `config/app.php` still falls back to `'Laravel'` when `APP_NAME` is missing. Change the fallback to `'Hub'`.
+
+After these, set Phase 13 to READY FOR REVIEW and stop.
 
