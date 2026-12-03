@@ -1511,6 +1511,81 @@ Hub isn't live and the production database will be rebuilt, so **edit the existi
 - [ ] Playwright screenshots of the one-time create form (both options) and the dashboard card, at 390 px and desktop, light and dark.
 - [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
 
+### Phase 22 — Send the real invoice with Hub; "Payment request" when there's none
+**Status:** NOT STARTED
+
+**Why (owner decisions):** Hub's selling point is delivering the business's **own** invoice to the right person at the right moment, then following up until it's paid. Hub still **never generates invoices**. Two owner decisions:
+1. **Attaching = sending.** When the user attaches their invoice PDF to a payment, Hub emails it to the client's person in charge **right away**, then **deletes the file**. Hub doesn't store invoices.
+2. **No invoice attached? Remind anyway.** The client reminder shows a clear **"Payment request"** summary instead. It must never look like, or be called, an invoice. This protects the "Hub isn't an invoicing app" positioning, and avoids passing off a Hub document as a tax invoice (e-Faktur).
+
+Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**. **No new packages.**
+
+#### A. Data
+- [ ] `charges.invoice_sent_at`: timestamp, nullable. The **last** time an invoice was sent for this charge.
+- [ ] Add the email log type `client_invoice`. The email log row records the recipient, status and provider ID as for other emails. Also store the **file name only** (e.g. `INV-2026-014.pdf`) for the activity history: add `email_logs.attachment_name`, string 255, nullable. Never store the file or its contents.
+
+#### B. Sending an invoice
+- [ ] **Where:** on the purchase page, each unpaid charge (recurring, full, deposit or balance) gets a **"Send invoice"** action. Once one has been sent, it shows **"Invoice sent 4 Dec"** and the action becomes **"Send again"**, for a corrected invoice.
+- [ ] **The sheet:**
+  - **PDF only, max 5 MB**, one file;
+  - an optional **Invoice number** field, pre-filled with the charge's existing number and saved through `SetChargeInvoiceNumber` (Phase 13 rules);
+  - the recipient shown read-only: "To: Sari Wulandari, sari@kopisenja.id";
+  - a primary button, **"Send invoice"**.
+- [ ] **Blocked**, with the reason shown, when the client has no email, or the email has bounced ("Update the email first"). Sending is a deliberate action, so it's allowed even when automatic client reminders are off.
+- [ ] **Prompt after delivery (Phase 21):** when work is marked **Delivered**, open the sheet for the balance (or full payment) with the title **"Send the invoice for the balance?"**. "Not now" closes it; nothing else happens.
+- [ ] **Rate limit:** 30 invoice sends per workspace per hour (`ActionRateLimiter`).
+
+#### C. Handling the file (never kept)
+- [ ] On submit, move the upload from Livewire's temp folder to `storage/app/private/outgoing-invoices/{random}.pdf`, and queue a `SendClientInvoiceJob` with that path.
+- [ ] The job attaches the file to the email and sends it. **On success, delete the file.** On the **final** failed attempt, delete the file, mark the email log `failed`, and show the owner "Invoice couldn't be sent, please try again" on the purchase page and in the next digest.
+- [ ] **Safety net:** the daily prune command (alongside `hub:prune-exports`) deletes anything in `outgoing-invoices` older than 24 hours.
+- [ ] After a successful send:
+  - set `invoice_sent_at`;
+  - log the activity "Invoice {file name} sent to {email}" (kept out of the workspace feed only if it contains the client's email address; otherwise show it);
+  - toast "Invoice sent to Sari".
+
+#### D. The invoice email (`ClientInvoiceMail`)
+- [ ] Uses the shared mail components, workspace branding, Reply-To = the workspace contact email, and a plain-text version.
+- [ ] **Subject:** "Invoice {number} from {business}", or "Invoice from {business}" when there's no number.
+- [ ] **Body:** a short greeting to the PIC ("Hi Sari,"), "{Business} sent you an invoice for {purchase · Deposit/Balance/Payment}.", the payment request summary (section E), then the payment instructions or link button. The PDF is attached.
+- [ ] Bounce and complaint tracking works through the existing `email_log_id` → `provider_message_id` flow.
+
+#### E. "Payment request" summary in client reminders
+- [ ] Rework the client reminder body (due today, overdue, and the recurring "due soon") into a card titled **"Payment request"** with these rows:
+  - **From:** business name;
+  - **To:** client business name;
+  - **For:** purchase title, plus "Deposit", "Balance" or the period for recurring;
+  - **Amount;**
+  - **Due date;**
+  - **Invoice no.** (only if set);
+  - **"Invoice sent on {date}"** (only if `invoice_sent_at` is set): "We sent you the invoice on 4 Dec. Reply to this email if you need it again.";
+  then the payment instructions and link button as today.
+- [ ] Never use the word "invoice" as the card's title, and never add tax wording.
+- [ ] The same summary, without the "invoice sent" row, is reused inside `ClientInvoiceMail`.
+
+#### F. Digest nudge
+- [ ] Replace Phase 13's "No invoice no. yet" nudge with **"Invoice not sent yet"**, for unpaid charges due within the next 7 days (or due today) where `invoice_sent_at` is null. It deep-links to the purchase page with the send sheet open (`?send-invoice={charge}`). It still respects `invoice_reminders_enabled`.
+
+#### G. Tests
+- [ ] **Sending:**
+  - PDF only;
+  - over 5 MB rejected;
+  - no email or a bounced email blocks sending;
+  - the invoice number is saved;
+  - the email goes to the PIC with the PDF attached and Reply-To set;
+  - **the file is deleted after a successful send**, and also after the final failure;
+  - files older than 24 hours are pruned;
+  - `invoice_sent_at` and the email log `attachment_name` are set;
+  - "Send again" works;
+  - the rate limit applies.
+- [ ] The sheet opens after marking Delivered; "Not now" sends nothing.
+- [ ] **Reminders:** show the "Payment request" card with the right rows; include the "invoice sent on" line only when an invoice was sent; never say "invoice" in the card title.
+- [ ] The digest shows "Invoice not sent yet" and its deep link.
+- [ ] Playwright screenshots of the send sheet and of the invoice and reminder emails (rendered HTML), at 390 px and desktop.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**Reviewer will do after approval:** update `resources/legal/privacy.md`: invoice PDFs are passed to Resend to be emailed and deleted from Hub straight after sending; only the file name is kept.
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
