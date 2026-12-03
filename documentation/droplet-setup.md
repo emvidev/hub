@@ -2,7 +2,7 @@
 
 **This droplet is shared by EMVI's apps.** Hub is the first; others can be added later. So the guide has two kinds of steps:
 
-- **Server-wide, done once:** steps 1–5, the PHP-FPM reload rule in step 9, the origin certificate in step 11, rclone and the backup user in step 14, and step 15. Named generically (`deploy` user, `emvi-apps` hostname, `99-apps.ini`, `origin.pem`, `emvi-backups`), never after one app.
+- **Server-wide, done once:** steps 1–5, the PHP-FPM reload rule in step 9, the origin certificate in step 11, rclone and the backup user in step 14, and step 15. Named generically (`emvi` user, `freemium-droplet.sgp1.emvi` hostname, `99-apps.ini`, `origin.pem`, `emvi-backups`), never after one app.
 - **Per app, repeated for each app:** its database and DB user (step 6), folder `/var/www/<app>` and GitHub deploy key (7), `.env` (8), deploy script `~/deploy-<app>.sh` (9–10), nginx site (11), Supervisor worker (12), cron line (13) and a line in the backup script (14). Below they're written for `hub`; for another app, replace `hub` with its name.
 
 Watch memory as apps are added: each app's queue worker uses ~50–100 MB. 2 GB with swap is fine for a few small apps; resize when DigitalOcean's memory alert fires.
@@ -17,7 +17,7 @@ Step-by-step commands to run Hub on **one DigitalOcean droplet** with **MySQL on
 | `DROPLET_IP` | Your droplet's public IPv4 address |
 | `you@example.com` | Your own email, for monitoring alerts |
 
-**Conventions:** `$` lines run as the **deploy** user, `#` lines run as **root**. Copy one block at a time and check that it finished without errors before the next.
+**Conventions:** `$` lines run as the **emvi** user, `#` lines run as **root**. Copy one block at a time and check that it finished without errors before the next.
 
 ---
 
@@ -36,7 +36,7 @@ Step-by-step commands to run Hub on **one DigitalOcean droplet** with **MySQL on
 ```bash
 # apt update && apt -y upgrade
 # timedatectl set-timezone UTC
-# hostnamectl set-hostname emvi-apps
+# hostnamectl set-hostname freemium-droplet.sgp1.emvi
 ```
 
 Swap (needed on 1 GB droplets, harmless on bigger ones):
@@ -51,18 +51,18 @@ Reboot if the upgrade asked for it: `# reboot`, then log back in as root.
 
 ---
 
-## 2. Deploy user and SSH lock-down
+## 2. Server user (`emvi`) and SSH lock-down
 
 ```bash
-# adduser --disabled-password --gecos "" deploy
-# usermod -aG www-data deploy
-# mkdir -p /home/deploy/.ssh && cp /root/.ssh/authorized_keys /home/deploy/.ssh/
-# chown -R deploy:deploy /home/deploy/.ssh && chmod 700 /home/deploy/.ssh && chmod 600 /home/deploy/.ssh/authorized_keys
-# passwd deploy            # set a sudo password; save it in your password manager
-# usermod -aG sudo deploy
+# adduser --disabled-password --gecos "" emvi
+# usermod -aG www-data emvi
+# mkdir -p /home/emvi/.ssh && cp /root/.ssh/authorized_keys /home/emvi/.ssh/
+# chown -R emvi:emvi /home/emvi/.ssh && chmod 700 /home/emvi/.ssh && chmod 600 /home/emvi/.ssh/authorized_keys
+# passwd emvi            # set a sudo password; save it in your password manager
+# usermod -aG sudo emvi
 ```
 
-**In a new terminal on your computer**, confirm `ssh deploy@DROPLET_IP` works **and** `sudo whoami` prints `root`. Only then lock SSH down (still as root):
+**In a new terminal on your computer**, confirm `ssh emvi@DROPLET_IP` works **and** `sudo whoami` prints `root`. Only then lock SSH down (still as root):
 
 ```bash
 # cat > /etc/ssh/sshd_config.d/99-hardening.conf <<'EOF'
@@ -73,7 +73,7 @@ EOF
 # sshd -t && systemctl restart ssh
 ```
 
-From now on, log in as `deploy` and use `sudo` for root commands.
+From now on, log in as `emvi` and use `sudo` for root commands.
 
 ---
 
@@ -175,7 +175,7 @@ MySQL on Ubuntu listens on `127.0.0.1` only by default. Confirm with `$ sudo ss 
 
 ```bash
 $ sudo mkdir -p /var/www/hub/{releases,shared}
-$ sudo chown -R deploy:www-data /var/www/hub
+$ sudo chown -R emvi:www-data /var/www/hub
 $ mkdir -p /var/www/hub/shared/storage/{app/public,app/private,framework/{cache/data,sessions,views},logs}
 $ chmod -R 775 /var/www/hub/shared/storage
 ```
@@ -248,10 +248,10 @@ If Cloudflare ever changes its IP list, update both the firewall (step 3) and `T
 
 Each deploy builds a fresh folder in `releases/`, links the shared `.env` and `storage`, and switches the `current` link only when everything succeeded. The live site never runs half-built code.
 
-Allow `deploy` to reload PHP-FPM without a password (server-wide, once; that one command only):
+Allow `emvi` to reload PHP-FPM without a password (server-wide, once; that one command only):
 
 ```bash
-$ echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.5-fpm' | sudo tee /etc/sudoers.d/deploy-php-reload
+$ echo 'emvi ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.5-fpm' | sudo tee /etc/sudoers.d/deploy-php-reload
 $ sudo chmod 440 /etc/sudoers.d/deploy-php-reload && sudo visudo -c
 ```
 
@@ -419,7 +419,7 @@ Check: `https://hub.example.com` shows the Hub login page with a valid padlock, 
 $ sudo tee /etc/supervisor/conf.d/hub-worker.conf >/dev/null <<'EOF'
 [program:hub-worker]
 command=php /var/www/hub/current/artisan queue:work --sleep=3 --tries=3 --max-time=3600
-user=deploy
+user=emvi
 numprocs=1
 autostart=true
 autorestart=true
@@ -518,7 +518,7 @@ $ chmod +x ~/backup.sh && ~/backup.sh && rclone ls spaces:emvi-backups/hub/daily
 Run it every night at 02:30 UTC (`crontab -e`):
 
 ```cron
-30 2 * * * /home/deploy/backup.sh >> /home/deploy/backup.log 2>&1
+30 2 * * * /home/emvi/backup.sh >> /home/emvi/backup.log 2>&1
 ```
 
 **Test a restore once** before launch, into a scratch database:
@@ -540,7 +540,7 @@ The `hub` user can't create other databases, which is why the restore test uses 
 - **DigitalOcean → Monitoring → Create alert policy:** CPU > 80% for 5 min, Memory > 80% for 5 min, Disk > 80%. Send them to `you@example.com`. Install the agent if prompted: `$ curl -sSL https://repos.insights.digitalocean.com/install.sh | sudo bash`.
 - **Uptime:** in DigitalOcean → Monitoring → **Uptime**, add a check on `https://hub.example.com/up` with an email alert.
 - **Error tracking:** not installed yet, see "Open item" below.
-- **Logs:** `/var/www/hub/shared/storage/logs/laravel-YYYY-MM-DD.log` (14 days kept), plus `worker.log`; backups log to `/home/deploy/backup.log`.
+- **Logs:** `/var/www/hub/shared/storage/logs/laravel-YYYY-MM-DD.log` (14 days kept), plus `worker.log`; backups log to `/home/emvi/backup.log`.
 
 ---
 
@@ -573,15 +573,15 @@ Continue with [`launch-checklist.md`](launch-checklist.md): **section 5** (Postm
 
 ---
 
-## Open item: error tracking
+## Error tracking (Nightwatch)
 
-The launch checklist mentions Nightwatch (`NIGHTWATCH_TOKEN`), but **the `laravel/nightwatch` package isn't installed in the project yet**. Until it is, production errors only reach the log files. AG adds it (see the reviewer log). After that deploy, the Nightwatch **agent** must run alongside the worker:
+`laravel/nightwatch` is installed in the app. After the first deploy, the Nightwatch **agent** must run alongside the worker:
 
 ```bash
 $ sudo tee /etc/supervisor/conf.d/hub-nightwatch.conf >/dev/null <<'EOF'
 [program:hub-nightwatch]
 command=php /var/www/hub/current/artisan nightwatch:agent
-user=deploy
+user=emvi
 autostart=true
 autorestart=true
 redirect_stderr=true
