@@ -1250,4 +1250,37 @@ After these, set Phase 13 to READY FOR REVIEW and stop.
 1. **Validate in one place.** The 50-character rule lives only in the editor's `save()`. `restoreInvoiceNumber()` (Undo) and `CreatePurchase` accept a value from the browser without it. Move trimming plus `max:50` into `SetChargeInvoiceNumber` (throwing a `ValidationException`) so every path is checked, and test Undo with a 51-character value.
 2. **The suggestion can pick an older number.** `InvoiceNumberSuggester` orders by the charge's `updated_at`, which also changes when a payment is marked received, so a re-touched old payment wins. Base it on when the number was **set** (e.g. the latest `charge.invoice_number_set` activity, or a new `invoice_number_set_at` column). Also increment the digits as a string, not `(int)`, so long numbers (more than 18 digits) don't overflow. Tests for both.
 3. **Don't log a change that isn't one.** `SetChargeInvoiceNumber` writes an activity even when the old and new values are the same. Skip saving and logging in that case.
+4. **Security: don't trust every proxy (hosting is a single DigitalOcean droplet).** Phase 13 set `trustProxies(at: '*')`, which assumed a load balancer in front. On a droplet, nginx faces the internet directly, so **anyone** can send `X-Forwarded-*` headers and Laravel will believe them:
+   - **Login throttling can be bypassed:** Fortify's limiter keys on `$request->ip()`, so an attacker rotates `X-Forwarded-For` and gets unlimited password guesses.
+   - **Password-reset links can be stolen:** the reset URL is built from the request host, so a spoofed `X-Forwarded-Host` puts the attacker's domain in the victim's reset email, and the token goes to the attacker when the victim clicks.
+   - **Fix:**
+     - Read trusted proxies from env: `TRUSTED_PROXIES` (comma-separated IPs/CIDRs, **empty by default = trust none**).
+     - Document two setups in `.env.production.example`: **droplet with nginx only** → leave empty; **behind Cloudflare or a DigitalOcean Load Balancer** → list their IP ranges (Cloudflare publishes them; a DO LB uses its private IP).
+     - Don't trust `X-Forwarded-Host` at all; keep `FOR`, `PROTO` and `PORT`.
+     - In production also call `URL::forceRootUrl(config('app.url'))` next to `forceScheme('https')`, so every generated link (reset, verify, signed export, email links) uses `APP_URL` whatever the request says.
+   - **Tests:**
+     - with no trusted proxies, a spoofed `X-Forwarded-For` doesn't change `$request->ip()`;
+     - a password-reset email requested with a spoofed `X-Forwarded-Host` / `Host` still links to `APP_URL`;
+     - the signed export URL still validates (Phase 13 test) with `TRUSTED_PROXIES` set to the test proxy IP.
+5. **Launch checklist: a DigitalOcean droplet section.** Replace the generic hosting lines in `documentation/launch-checklist.md` with a droplet-specific list. Local disks are fine here (one server, persistent disk), so keep `HUB_EXPORT_DISK=local`, `HUB_LOGO_DISK=public` and `HUB_FEEDBACK_DISK=local`.
+   - **Provisioning:** Ubuntu LTS, nginx, PHP 8.5-FPM with the needed extensions (`intl`, `zip`, `pdo_mysql` or `pdo_pgsql`, `mbstring`, `gd` or `imagick`, `bcmath`), Composer, Node only for the build step. Suggest Laravel Forge or Ploi as an optional shortcut that does all of this.
+   - **Security:**
+     - a non-root deploy user;
+     - SSH keys only, with password login and root SSH login turned off;
+     - UFW (or a DO Cloud Firewall) allowing only 22, 80 and 443;
+     - `unattended-upgrades` for security patches;
+     - nginx serving only `public/`, with `.env` unreachable.
+   - **HTTPS:** Let's Encrypt via certbot with auto-renewal; HTTP redirects to HTTPS.
+   - **Database:** recommend **DigitalOcean Managed MySQL or Postgres** (automatic daily backups, point-in-time restore). If MySQL runs on the droplet instead: bind it to localhost, and run a nightly `mysqldump` (or `pg_dump`) copied **off the droplet** (e.g. to DigitalOcean Spaces).
+   - **Files to back up:**
+     - `storage/app/public/logos`;
+     - the feedback screenshots;
+     - the `.env`, stored separately in a password manager.
+     - Exports are temporary and don't need backing up.
+     - Turn on **DigitalOcean droplet backups** as a second layer, and do one test restore.
+   - **Queue worker:** Supervisor running `php artisan queue:work --sleep=3 --tries=3 --max-time=3600` as the deploy user, restarting automatically; `php artisan queue:restart` on each deploy.
+   - **Scheduler:** a cron for the deploy user: `* * * * * cd /var/www/hub/current && php artisan schedule:run >> /dev/null 2>&1`. Set the server timezone to UTC (the app handles workspace timezones).
+   - **Mail:** DigitalOcean blocks outgoing SMTP ports on many droplets, so use Postmark's **API** transport (`MAIL_MAILER=postmark` with `POSTMARK_TOKEN`), not SMTP. Postmark's webhook must reach `https://your-domain/webhooks/postmark`.
+   - **Deploys:** a short, ordered deploy script (pull, `composer install --no-dev`, `npm ci && npm run build`, `migrate --force`, cache commands, `queue:restart`, reload PHP-FPM), ideally with zero-downtime release folders (Forge/Ploi/Envoyer or a simple `releases/` + `current` symlink).
+   - **Monitoring:** Nightwatch, plus DigitalOcean monitoring alerts for CPU, memory and disk above 80%. Logs rotate daily (`LOG_CHANNEL=daily`, keep 14 days).
 
