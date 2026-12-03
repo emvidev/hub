@@ -111,11 +111,13 @@ it('opens purchase create form on client page with locked client and redirects t
 
     $client = Client::withoutGlobalScope('workspace')->create([
         'workspace_id' => $workspace->id,
-        'name' => 'Avery Chen',
-        'company_name' => 'Kestrel Coffee',
+        'type' => Client::TYPE_BUSINESS,
+        'name' => 'Kestrel Coffee',
+        'contact_name' => 'Avery Chen',
     ]);
 
-    expect($client->displayName())->toBe('Kestrel Coffee');
+    expect($client->displayName())->toBe('Kestrel Coffee')
+        ->and($client->greetingName())->toBe('Avery Chen');
 
     Livewire::actingAs($user)
         ->test('pages::clients.show', ['client' => $client])
@@ -135,11 +137,11 @@ it('opens purchase create form on client page with locked client and redirects t
     $purchase = Purchase::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->firstOrFail();
     $component->assertRedirect(route('purchases.show', $purchase));
 
-    // Client reminder email still greets by person name
+    // Client reminder email still greets by PIC name
     $mail = new ClientPaymentReminderMail(
         workspace: $workspace,
         reminderType: 'client_due_today',
-        clientName: $client->name,
+        clientName: $client->greetingName(),
         purchaseTitle: 'Website Audit',
         formattedAmount: '$250.00',
         dueDate: CarbonImmutable::parse('2025-05-10', 'UTC'),
@@ -156,7 +158,7 @@ it('downloads a UTF-8 BOM CSV template and imports it cleanly', function () {
     $response = $this->actingAs($user)->get(route('clients.template'));
     $response->assertOk();
     $csv = $response->getContent();
-    expect(str_starts_with((string) $csv, "\xEF\xBB\xBFname,company_name,email,phone,address,notes"))->toBeTrue();
+    expect(str_starts_with((string) $csv, "\xEF\xBB\xBFtype,name,legal_name,tax_id,address,billing_address,contact_name,contact_role,email,phone,notes"))->toBeTrue();
 
     $tmpPath = tempnam(sys_get_temp_dir(), 'tpl');
     file_put_contents($tmpPath, $csv);
@@ -164,8 +166,8 @@ it('downloads a UTF-8 BOM CSV template and imports it cleanly', function () {
     $result = app(ImportClients::class)->handle($tmpPath, $workspace);
     @unlink($tmpPath);
 
-    expect($result['imported'])->toBe(1);
-    expect(Client::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->where('name', 'Avery Chen')->exists())->toBeTrue();
+    expect($result['imported'])->toBe(2);
+    expect(Client::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->where('name', 'Kestrel Coffee')->exists())->toBeTrue();
 });
 
 it('shows catalog detail page with stats, purchases, 404 isolation, and create form pre-selection', function () {
@@ -175,8 +177,9 @@ it('shows catalog detail page with stats, purchases, 404 isolation, and create f
 
     $client = Client::withoutGlobalScope('workspace')->create([
         'workspace_id' => $workspace->id,
-        'name' => 'Avery',
-        'company_name' => 'Kestrel Co',
+        'type' => Client::TYPE_BUSINESS,
+        'name' => 'Kestrel Co',
+        'contact_name' => 'Avery',
     ]);
     $item = CatalogItem::withoutGlobalScope('workspace')->create([
         'workspace_id' => $workspace->id,

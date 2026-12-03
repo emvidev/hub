@@ -35,15 +35,19 @@ class DatabaseSeeder extends Seeder
 
         $clientOne = Client::factory()->create([
             'workspace_id' => $workspace->id,
-            'name' => 'Avery Chen',
-            'company_name' => 'Kestrel Coffee',
+            'type' => Client::TYPE_BUSINESS,
+            'name' => 'Kestrel Coffee',
+            'legal_name' => 'PT Kestrel Coffee Roasters',
+            'contact_name' => 'Avery Chen',
+            'contact_role' => 'Finance',
             'email' => 'avery@kestrel.test',
         ]);
 
         $clientTwo = Client::factory()->create([
             'workspace_id' => $workspace->id,
-            'name' => 'Maren Lind',
-            'company_name' => 'Alder & Co.',
+            'type' => Client::TYPE_BUSINESS,
+            'name' => 'Alder & Co.',
+            'contact_name' => 'Maren Lind',
             'email' => 'maren@alder.test',
         ]);
 

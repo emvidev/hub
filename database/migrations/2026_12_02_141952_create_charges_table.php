@@ -22,6 +22,8 @@ return new class extends Migration
             $table->foreignUlid('paid_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('voided_at')->nullable();
             $table->text('notes')->nullable();
+            $table->string('invoice_number', 50)->nullable();
+            $table->timestamp('invoice_number_set_at')->nullable();
             $table->timestamps();
 
             $table->unique(['purchase_id', 'sequence']);

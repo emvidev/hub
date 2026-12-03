@@ -30,15 +30,29 @@ new #[Title('Clients')] class extends Component
 
     public int $perPage = 10;
 
+    public string $clientType = Client::TYPE_BUSINESS;
+
     public string $name = '';
 
-    public string $companyName = '';
+    public string $legalName = '';
+
+    public string $taxId = '';
+
+    public string $contactName = '';
+
+    public string $contactRole = '';
 
     public string $email = '';
 
     public string $phone = '';
 
     public string $address = '';
+
+    public bool $billingSameAsBusiness = true;
+
+    public string $billingAddress = '';
+
+    public bool $showLegalSection = false;
 
     public string $notes = '';
 
@@ -52,7 +66,7 @@ new #[Title('Clients')] class extends Component
 
     public mixed $csvFile = null;
 
-    /** @var array{preview: list<array{line: int, name: string, company_name: string, email: string, phone: string, error: ?string, duplicate: bool}>, total_rows: int, valid_count: int, invalid_count: int, duplicate_count: int}|null */
+    /** @var array{preview: list<array{line: int, type: string, name: string, legal_name: string, contact_name: string, email: string, phone: string, error: ?string, duplicate: bool}>, total_rows: int, valid_count: int, invalid_count: int, duplicate_count: int}|null */
     public ?array $importPreview = null;
 
     public function loadMore(): void
@@ -102,11 +116,18 @@ new #[Title('Clients')] class extends Component
         Gate::authorize('update', $client);
 
         $this->editingClientId = $client->id;
+        $this->clientType = in_array($client->type, Client::TYPES, true) ? $client->type : Client::TYPE_BUSINESS;
         $this->name = $client->name;
-        $this->companyName = $client->company_name ?? '';
+        $this->legalName = $client->legal_name ?? '';
+        $this->taxId = $client->tax_id ?? '';
+        $this->contactName = $client->contact_name ?? '';
+        $this->contactRole = $client->contact_role ?? '';
         $this->email = $client->email ?? '';
         $this->phone = $client->phone ?? '';
         $this->address = $client->address ?? '';
+        $this->billingAddress = $client->billing_address ?? '';
+        $this->billingSameAsBusiness = $this->billingAddress === '';
+        $this->showLegalSection = $this->legalName !== '' || $this->taxId !== '' || ! $this->billingSameAsBusiness;
         $this->notes = $client->notes ?? '';
         $this->remindersEnabled = $client->reminders_enabled;
         $this->showClientModal = true;
@@ -124,21 +145,35 @@ new #[Title('Clients')] class extends Component
         }
 
         $validated = $this->validate([
+            'clientType' => ['required', 'in:business,individual'],
             'name' => ['required', 'string', 'max:255'],
-            'companyName' => ['nullable', 'string', 'max:255'],
+            'legalName' => ['nullable', 'string', 'max:255'],
+            'taxId' => ['nullable', 'string', 'max:32'],
+            'contactName' => ['nullable', 'string', 'max:255'],
+            'contactRole' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string', 'max:500'],
+            'billingAddress' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'remindersEnabled' => ['boolean'],
         ]);
 
+        $isBusiness = $validated['clientType'] === Client::TYPE_BUSINESS;
+
         $data = [
-            'name' => $validated['name'],
-            'company_name' => $validated['companyName'] ?: null,
+            'type' => $validated['clientType'],
+            'name' => trim($validated['name']),
+            'legal_name' => $isBusiness && trim((string) $validated['legalName']) !== '' ? trim((string) $validated['legalName']) : null,
+            'tax_id' => $isBusiness && trim((string) $validated['taxId']) !== '' ? trim((string) $validated['taxId']) : null,
+            'contact_name' => $isBusiness && trim((string) $validated['contactName']) !== '' ? trim((string) $validated['contactName']) : null,
+            'contact_role' => $isBusiness && trim((string) $validated['contactRole']) !== '' ? trim((string) $validated['contactRole']) : null,
             'email' => $validated['email'] ?: null,
             'phone' => $validated['phone'] ?: null,
             'address' => $validated['address'] ?: null,
+            'billing_address' => $isBusiness && ! $this->billingSameAsBusiness && trim((string) $validated['billingAddress']) !== ''
+                ? trim((string) $validated['billingAddress'])
+                : null,
             'notes' => $validated['notes'] ?: null,
             'reminders_enabled' => $validated['remindersEnabled'],
         ];
@@ -227,7 +262,8 @@ new #[Title('Clients')] class extends Component
                 $search = '%'.$this->search.'%';
                 $query->where(function (Builder $query) use ($search): void {
                     $query->where('name', 'like', $search)
-                        ->orWhere('company_name', 'like', $search)
+                        ->orWhere('legal_name', 'like', $search)
+                        ->orWhere('contact_name', 'like', $search)
                         ->orWhere('email', 'like', $search);
                 });
             })
@@ -293,7 +329,10 @@ new #[Title('Clients')] class extends Component
 
     private function resetClientForm(): void
     {
-        $this->reset(['editingClientId', 'name', 'companyName', 'email', 'phone', 'address', 'notes']);
+        $this->reset(['editingClientId', 'name', 'legalName', 'taxId', 'contactName', 'contactRole', 'email', 'phone', 'address', 'billingAddress', 'notes']);
+        $this->clientType = Client::TYPE_BUSINESS;
+        $this->billingSameAsBusiness = true;
+        $this->showLegalSection = false;
         $this->remindersEnabled = true;
         $this->resetValidation();
     }
@@ -409,11 +448,7 @@ new #[Title('Clients')] class extends Component
                     @foreach ($this->clients as $client)
                         @php
                             $overdueMinor = (int) ($client->overdue_amount_minor ?? 0);
-                            $subtitleParts = array_filter([
-                                $client->company_name && $client->name !== $client->company_name ? $client->name : null,
-                                $client->email ?: null,
-                            ]);
-                            $subtitle = implode(' · ', $subtitleParts);
+                            $subtitle = $client->secondaryLabel();
                             $rowStatus = match (true) {
                                 $client->email_bounced_at !== null => 'overdue',
                                 $overdueMinor > 0 => 'overdue',
@@ -460,8 +495,8 @@ new #[Title('Clients')] class extends Component
                                 <tr wire:key="client-{{ $client->id }}" class="text-ink transition-colors duration-150 hover:bg-surface-subtle/60">
                                     <td class="px-6 py-4">
                                         <a href="{{ route('clients.show', $client) }}" wire:navigate class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">{{ $client->displayName() }}</a>
-                                        @if ($client->company_name && $client->name !== $client->company_name)
-                                            <div class="mt-0.5 text-xs text-ink-muted">{{ $client->name }}</div>
+                                        @if ($client->secondaryLabel())
+                                            <div class="mt-0.5 text-xs text-ink-muted">{{ $client->secondaryLabel() }}</div>
                                         @endif
                                     </td>
                                     <td class="px-6 py-4">
@@ -534,16 +569,89 @@ new #[Title('Clients')] class extends Component
                     </x-ui.callout>
                 @endif
 
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <x-ui.input name="name" wire:model.live.debounce.300ms="name" :label="__('Client name')" required autofocus />
-                    <x-ui.input name="companyName" wire:model="companyName" :label="__('Company')" />
-                    <x-ui.input name="email" wire:model.live.debounce.300ms="email" :label="__('Email')" type="email" />
-                    <x-ui.input name="phone" wire:model="phone" :label="__('Phone')" type="tel" />
-                    <x-ui.input name="address" wire:model="address" :label="__('Address')" class="sm:col-span-2" />
-                    <x-ui.textarea name="notes" wire:model="notes" :label="__('Internal notes')" rows="3" class="sm:col-span-2" />
-                    <div class="border-t border-zinc-200 pt-3 sm:col-span-2 dark:border-zinc-800">
-                        <x-ui.switch wire:model="remindersEnabled" :label="__('Allow email reminders')" :description="__('Send payment reminders to this client when workspace client reminders are enabled.')" />
+                <div class="inline-flex w-fit rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800" role="radiogroup">
+                    @foreach ([\App\Models\Client::TYPE_BUSINESS => __('Business'), \App\Models\Client::TYPE_INDIVIDUAL => __('Individual')] as $typeKey => $typeLabel)
+                        <button
+                            type="button"
+                            wire:click="$set('clientType', '{{ $typeKey }}')"
+                            @class([
+                                'rounded-md px-4 py-1.5 text-xs font-medium transition-colors duration-150',
+                                'bg-white text-zinc-950 shadow-xs dark:bg-zinc-900 dark:text-white' => $clientType === $typeKey,
+                                'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white' => $clientType !== $typeKey,
+                            ])
+                        >{{ $typeLabel }}</button>
+                    @endforeach
+                </div>
+
+                @if ($clientType === \App\Models\Client::TYPE_BUSINESS)
+                    <div class="space-y-3">
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">{{ __('Business') }}</h3>
+                        <x-ui.input
+                            name="name"
+                            wire:model.live.debounce.300ms="name"
+                            :label="__('Business name')"
+                            :hint="__('The name your client is known by')"
+                            required
+                            autofocus
+                        />
+                        <x-ui.input name="address" wire:model="address" :label="__('Business address')" />
                     </div>
+
+                    <div class="space-y-3 border-t border-border-subtle pt-4">
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">{{ __('Person in charge') }}</h3>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <x-ui.input name="contactName" wire:model="contactName" :label="__('Name')" />
+                            <x-ui.input name="contactRole" wire:model="contactRole" :label="__('Role')" :placeholder="__('e.g. Finance')" />
+                            <x-ui.input
+                                name="email"
+                                wire:model.live.debounce.300ms="email"
+                                :label="__('Email')"
+                                :hint="__('Payment reminders are sent here.')"
+                                type="email"
+                            />
+                            <x-ui.input name="phone" wire:model="phone" :label="__('Phone')" type="tel" />
+                        </div>
+                    </div>
+
+                    <div class="border-t border-border-subtle pt-4">
+                        <button
+                            type="button"
+                            wire:click="$toggle('showLegalSection')"
+                            class="flex w-full items-center justify-between text-left text-xs font-semibold uppercase tracking-wide text-ink-muted hover:text-ink"
+                        >
+                            <span>{{ __('Legal entity & billing') }} <span class="font-normal normal-case">({{ __('Optional') }})</span></span>
+                            <x-ui.icon name="chevron-down" class="text-[11px] transition-transform {{ $showLegalSection ? 'rotate-180' : '' }}" />
+                        </button>
+
+                        @if ($showLegalSection)
+                            <div class="mt-3 space-y-3">
+                                <x-ui.input name="legalName" wire:model="legalName" :label="__('Legal name')" placeholder="e.g. PT Maju Jaya Sejahtera" />
+                                <x-ui.input name="taxId" wire:model="taxId" :label="__('Tax ID (NPWP)')" maxlength="32" />
+                                <x-ui.checkbox wire:model.live="billingSameAsBusiness" :label="__('Billing address same as business address')" />
+                                @if (! $billingSameAsBusiness)
+                                    <x-ui.input name="billingAddress" wire:model="billingAddress" :label="__('Billing address')" />
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @else
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <x-ui.input name="name" wire:model.live.debounce.300ms="name" :label="__('Full name')" required autofocus class="sm:col-span-2" />
+                        <x-ui.input
+                            name="email"
+                            wire:model.live.debounce.300ms="email"
+                            :label="__('Email')"
+                            :hint="__('Payment reminders are sent here.')"
+                            type="email"
+                        />
+                        <x-ui.input name="phone" wire:model="phone" :label="__('Phone')" type="tel" />
+                        <x-ui.input name="address" wire:model="address" :label="__('Address')" class="sm:col-span-2" />
+                    </div>
+                @endif
+
+                <div class="space-y-4 border-t border-border-subtle pt-4">
+                    <x-ui.textarea name="notes" wire:model="notes" :label="__('Internal notes')" rows="3" />
+                    <x-ui.switch wire:model="remindersEnabled" :label="__('Allow email reminders')" :description="__('Send payment reminders to this client when workspace client reminders are enabled.')" />
                 </div>
             </div>
 
@@ -558,7 +666,7 @@ new #[Title('Clients')] class extends Component
         <form wire:submit="importCsv" class="flex min-h-0 flex-1 flex-col">
             <div class="shrink-0 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
                 <x-ui.heading size="lg">{{ __('Import clients from CSV') }}</x-ui.heading>
-                <x-ui.text class="mt-0.5">{{ __('Header columns: name (required), company_name, email, phone, address, notes. Max 1,000 rows.') }}</x-ui.text>
+                <x-ui.text class="mt-0.5">{{ __('Header columns: type, name (required), legal_name, tax_id, address, billing_address, contact_name, contact_role, email, phone, notes. Max 1,000 rows.') }}</x-ui.text>
             </div>
 
             <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">

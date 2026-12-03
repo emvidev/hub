@@ -105,13 +105,13 @@ it('imports valid CSV rows, skips invalid and duplicate rows, and respects the c
     ]);
 
     $csvContent = implode("\n", [
-        'name,company_name,email,phone,address,notes',
-        'Alice,Studio A,alice@example.com,111,Addr 1,Note 1',
-        ',Missing Name,bad@example.com,222,,',
-        'Duplicate,Studio Dup,dup@example.com,333,,',
-        'Invalid Email,Studio Bad,not-valid-email,444,,',
-        'Bob,Studio B,bob@example.com,555,,',
-        'Charlie,Studio C,charlie@example.com,666,,',
+        'type,name,legal_name,contact_name,email,phone,address,notes',
+        'business,Studio A,PT Studio A,Alice,alice@example.com,111,Addr 1,Note 1',
+        'business,,Missing Name,NoName,bad@example.com,222,,',
+        'business,Studio Dup,,Duplicate,dup@example.com,333,,',
+        'business,Studio Bad,,Invalid Email,not-valid-email,444,,',
+        'business,Studio B,,Bob,bob@example.com,555,,',
+        'business,Studio C,,Charlie,charlie@example.com,666,,',
     ]);
 
     $file = UploadedFile::fake()->createWithContent('clients.csv', $csvContent);
@@ -131,13 +131,13 @@ it('imports valid CSV rows, skips invalid and duplicate rows, and respects the c
 it('imports CSV files with a UTF-8 BOM and semicolon delimiters', function () {
     $workspace = Workspace::factory()->create(['plan' => 'free']);
 
-    $bomCsv = "\xEF\xBB\xBFname,company_name,email\nBOM Client,BOM Co,bom@example.com";
+    $bomCsv = "\xEF\xBB\xBFname,contact_name,email\nBOM Co,BOM Client,bom@example.com";
     $bomFile = UploadedFile::fake()->createWithContent('bom.csv', $bomCsv);
 
     $bomResult = app(ImportClients::class)->handle($bomFile->getRealPath(), $workspace);
     expect($bomResult['imported'])->toBe(1);
 
-    $semiCsv = "name;company_name;email;phone\nSemi Client;Semi Co;semi@example.com;+90 555 0000";
+    $semiCsv = "name;contact_name;email;phone\nSemi Co;Semi Client;semi@example.com;+90 555 0000";
     $semiFile = UploadedFile::fake()->createWithContent('semi.csv', $semiCsv);
 
     $semiResult = app(ImportClients::class)->handle($semiFile->getRealPath(), $workspace);
@@ -145,12 +145,14 @@ it('imports CSV files with a UTF-8 BOM and semicolon delimiters', function () {
 
     $this->assertDatabaseHas('clients', [
         'workspace_id' => $workspace->id,
-        'name' => 'BOM Client',
+        'name' => 'BOM Co',
+        'contact_name' => 'BOM Client',
         'email' => 'bom@example.com',
     ]);
     $this->assertDatabaseHas('clients', [
         'workspace_id' => $workspace->id,
-        'name' => 'Semi Client',
+        'name' => 'Semi Co',
+        'contact_name' => 'Semi Client',
         'email' => 'semi@example.com',
     ]);
 });

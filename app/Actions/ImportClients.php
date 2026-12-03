@@ -18,7 +18,7 @@ class ImportClients
 
     /**
      * @return array{
-     *   preview: list<array{line: int, name: string, company_name: string, email: string, phone: string, error: ?string, duplicate: bool}>,
+     *   preview: list<array{line: int, type: string, name: string, legal_name: string, contact_name: string, email: string, phone: string, error: ?string, duplicate: bool}>,
      *   total_rows: int,
      *   valid_count: int,
      *   invalid_count: int,
@@ -63,13 +63,20 @@ class ImportClients
                     continue;
                 }
 
+                $isBusiness = $row['type'] === Client::TYPE_BUSINESS;
+
                 Client::withoutGlobalScope('workspace')->create([
                     'workspace_id' => $workspace->id,
+                    'type' => $row['type'],
                     'name' => $row['name'],
-                    'company_name' => $row['company_name'] !== '' ? $row['company_name'] : null,
+                    'legal_name' => $isBusiness && $row['legal_name'] !== '' ? $row['legal_name'] : null,
+                    'tax_id' => $isBusiness && $row['tax_id'] !== '' ? $row['tax_id'] : null,
+                    'address' => $row['address'] !== '' ? $row['address'] : null,
+                    'billing_address' => $isBusiness && $row['billing_address'] !== '' ? $row['billing_address'] : null,
+                    'contact_name' => $isBusiness && $row['contact_name'] !== '' ? $row['contact_name'] : null,
+                    'contact_role' => $isBusiness && $row['contact_role'] !== '' ? $row['contact_role'] : null,
                     'email' => $row['email'] !== '' ? $row['email'] : null,
                     'phone' => $row['phone'] !== '' ? $row['phone'] : null,
-                    'address' => $row['address'] !== '' ? $row['address'] : null,
                     'notes' => $row['notes'] !== '' ? $row['notes'] : null,
                 ]);
 
@@ -87,7 +94,7 @@ class ImportClients
 
     /**
      * @return array{
-     *   rows: list<array{line: int, name: string, company_name: string, email: string, phone: string, address: string, notes: string, error: ?string, duplicate: bool}>,
+     *   rows: list<array{line: int, type: string, name: string, legal_name: string, tax_id: string, address: string, billing_address: string, contact_name: string, contact_role: string, email: string, phone: string, notes: string, error: ?string, duplicate: bool}>,
      *   total_rows: int,
      *   valid_count: int,
      *   invalid_count: int,
@@ -164,18 +171,31 @@ class ImportClients
             $get = fn (string $col): string => isset($headerMap[$col]) ? trim((string) ($rawRow[$headerMap[$col]] ?? '')) : '';
 
             $name = $get('name');
-            $companyName = $get('company_name');
+            $legalName = $get('legal_name');
+            $taxId = $get('tax_id');
+            $address = $get('address');
+            $billingAddress = $get('billing_address');
+            $contactName = $get('contact_name');
+            $contactRole = $get('contact_role');
             $email = $get('email');
             $phone = $get('phone');
-            $address = $get('address');
             $notes = $get('notes');
+
+            $rawType = strtolower($get('type'));
+            $type = match (true) {
+                in_array($rawType, Client::TYPES, true) => $rawType,
+                $legalName !== '' || $contactName !== '' => Client::TYPE_BUSINESS,
+                default => Client::TYPE_INDIVIDUAL,
+            };
 
             $validator = Validator::make([
                 'name' => $name,
                 'email' => $email !== '' ? $email : null,
+                'tax_id' => $taxId !== '' ? $taxId : null,
             ], [
                 'name' => ['required', 'string', 'max:255'],
                 'email' => ['nullable', 'email', 'max:255'],
+                'tax_id' => ['nullable', 'string', 'max:32'],
             ]);
 
             $error = $validator->fails() ? $validator->errors()->first() : null;
@@ -195,11 +215,16 @@ class ImportClients
 
             $rows[] = [
                 'line' => $lineNumber,
+                'type' => $type,
                 'name' => $name,
-                'company_name' => $companyName,
+                'legal_name' => $legalName,
+                'tax_id' => $taxId,
+                'address' => $address,
+                'billing_address' => $billingAddress,
+                'contact_name' => $contactName,
+                'contact_role' => $contactRole,
                 'email' => $email,
                 'phone' => $phone,
-                'address' => $address,
                 'notes' => $notes,
                 'error' => $error,
                 'duplicate' => $isDuplicate,

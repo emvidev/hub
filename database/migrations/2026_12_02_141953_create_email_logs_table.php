@@ -17,6 +17,7 @@ return new class extends Migration
             $table->foreignUlid('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('recipient_email');
             $table->string('dedupe_key')->unique();
+            $table->string('provider_message_id', 191)->nullable()->index();
             $table->string('status');
             $table->text('failure_reason')->nullable();
             $table->timestamp('sent_at')->nullable();

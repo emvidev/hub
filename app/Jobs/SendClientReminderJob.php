@@ -107,7 +107,7 @@ class SendClientReminderJob implements ShouldQueue
             Mail::to($log->recipient_email)->send(new ClientPaymentReminderMail(
                 workspace: $workspace,
                 reminderType: $log->type,
-                clientName: $client->name,
+                clientName: $client->greetingName(),
                 purchaseTitle: $purchase->title,
                 formattedAmount: $formattedAmount,
                 dueDate: $dueDate,

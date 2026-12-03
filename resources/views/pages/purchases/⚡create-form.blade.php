@@ -37,7 +37,11 @@ new class extends Component
 
     public bool $creatingInlineClient = false;
 
+    public string $inlineClientType = Client::TYPE_BUSINESS;
+
     public string $inlineClientName = '';
+
+    public string $inlineClientContactName = '';
 
     public string $inlineClientEmail = '';
 
@@ -231,7 +235,9 @@ new class extends Component
             'clientId' => $inline || $this->lockedClientId !== null
                 ? ['nullable']
                 : ['required', 'string', Rule::exists('clients', 'id')->where('workspace_id', $workspace->id)],
+            'inlineClientType' => $inline ? ['required', Rule::in(Client::TYPES)] : ['nullable'],
             'inlineClientName' => $inline ? ['required', 'string', 'max:255'] : ['nullable'],
+            'inlineClientContactName' => ['nullable', 'string', 'max:255'],
             'inlineClientEmail' => $inline ? ['nullable', 'email', 'max:255'] : ['nullable'],
             'catalogItemId' => ['nullable', 'string', Rule::exists('catalog_items', 'id')->where('workspace_id', $workspace->id)],
             'title' => ['required', 'string', 'max:255'],
@@ -261,7 +267,9 @@ new class extends Component
         $purchase = $action->handle($workspace, $actor, [
             'client_id' => $inline ? null : $effectiveClientId,
             'inline_client' => $inline ? [
+                'type' => (string) $validated['inlineClientType'],
                 'name' => (string) $validated['inlineClientName'],
+                'contact_name' => $validated['inlineClientType'] === Client::TYPE_BUSINESS ? ($validated['inlineClientContactName'] ?: null) : null,
                 'email' => $validated['inlineClientEmail'] ?: null,
             ] : null,
             'catalog_item_id' => $validated['catalogItemId'] ?: null,
@@ -338,7 +346,7 @@ new class extends Component
                     <div class="rounded-xl border border-zinc-200 bg-zinc-50/70 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-800/40">
                         <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Client') }}</div>
                         <div class="mt-0.5 text-sm font-medium text-zinc-950 dark:text-white">
-                            {{ $this->lockedClient->company_name ? $this->lockedClient->company_name.' — '.$this->lockedClient->name : $this->lockedClient->name }}
+                            {{ $this->lockedClient->secondaryLabel() ? $this->lockedClient->displayName().' — '.$this->lockedClient->secondaryLabel() : $this->lockedClient->displayName() }}
                         </div>
                     </div>
                 @else
@@ -350,16 +358,34 @@ new class extends Component
                     </div>
 
                     @if ($creatingInlineClient)
-                        <div class="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 sm:grid-cols-2 dark:border-zinc-800 dark:bg-zinc-800/40">
-                            <x-ui.input name="inlineClientName" wire:model="inlineClientName" :label="__('Client name')" required />
-                            <x-ui.input name="inlineClientEmail" wire:model="inlineClientEmail" type="email" :label="__('Email (optional)')" />
+                        <div class="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-800/40">
+                            <div class="inline-flex w-fit rounded-lg bg-zinc-200/70 p-1 dark:bg-zinc-900" role="radiogroup">
+                                @foreach ([\App\Models\Client::TYPE_BUSINESS => __('Business'), \App\Models\Client::TYPE_INDIVIDUAL => __('Individual')] as $cTypeKey => $cTypeLabel)
+                                    <button
+                                        type="button"
+                                        wire:click="$set('inlineClientType', '{{ $cTypeKey }}')"
+                                        @class([
+                                            'rounded-md px-3 py-1 text-xs font-medium transition-colors duration-150',
+                                            'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white' => $inlineClientType === $cTypeKey,
+                                            'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white' => $inlineClientType !== $cTypeKey,
+                                        ])
+                                    >{{ $cTypeLabel }}</button>
+                                @endforeach
+                            </div>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <x-ui.input name="inlineClientName" wire:model="inlineClientName" :label="$inlineClientType === \App\Models\Client::TYPE_BUSINESS ? __('Business name') : __('Full name')" required />
+                                @if ($inlineClientType === \App\Models\Client::TYPE_BUSINESS)
+                                    <x-ui.input name="inlineClientContactName" wire:model="inlineClientContactName" :label="__('Person in charge (optional)')" />
+                                @endif
+                                <x-ui.input name="inlineClientEmail" wire:model="inlineClientEmail" type="email" :label="__('Email (optional)')" class="sm:col-span-2" />
+                            </div>
                         </div>
                     @else
                         <x-ui.select name="clientId" wire:model.live="clientId" :searchable="$this->clients->count() > 10" required>
                             <option value="">{{ __('Choose a client') }}</option>
                             @foreach ($this->clients as $clientOption)
                                 <option value="{{ $clientOption->id }}">
-                                    {{ $clientOption->company_name ? $clientOption->company_name.' — '.$clientOption->name : $clientOption->name }}
+                                    {{ $clientOption->secondaryLabel() ? $clientOption->displayName().' — '.$clientOption->secondaryLabel() : $clientOption->displayName() }}
                                 </option>
                             @endforeach
                         </x-ui.select>

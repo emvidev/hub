@@ -1249,7 +1249,7 @@ Do this after Phase 17. Use the Phase 12 design system.
 Keep it simple: **Spatie, database only, stored locally.** Nothing else.
 - [ ] Back up **only the MySQL database**: no files, no logos, no screenshots.
 - [ ] Store it on a **local** disk, `storage/app/private/backups`.
-- [ ] **Schedule:** `backup:run --only-db` daily at 02:30 UTC, and `backup:clean` daily at 02:00 UTC with Spatie's default retention. Production only.
+- [ ] **Schedule:** `backup:run --only-db` daily at 02:30 UTC, and `backup:clean` daily at 02:00 UTC that **keeps backups for 3 days**: `keep_all_backups_for_days` = 3, and every other `keep_*` setting = 0, so nothing older than 3 days is kept. Production only.
 - [ ] **Remove** everything else that was added:
   - the Spaces disk and every `BACKUP_SPACES_*` key;
   - `BACKUP_ARCHIVE_PASSWORD` and encryption;

@@ -15,16 +15,43 @@ class ClientFactory extends Factory
     {
         return [
             'workspace_id' => Workspace::factory(),
-            'name' => fake()->name(),
-            'company_name' => fake()->company(),
+            'type' => Client::TYPE_BUSINESS,
+            'name' => fake()->company(),
+            'legal_name' => null,
+            'tax_id' => null,
+            'address' => fake()->address(),
+            'billing_address' => null,
+            'contact_name' => fake()->name(),
+            'contact_role' => null,
             'email' => fake()->safeEmail(),
             'phone' => fake()->phoneNumber(),
-            'address' => fake()->address(),
             'notes' => null,
             'reminders_enabled' => true,
             'email_bounced_at' => null,
             'archived_at' => null,
         ];
+    }
+
+    public function business(): static
+    {
+        return $this->state(fn (): array => [
+            'type' => Client::TYPE_BUSINESS,
+            'name' => fake()->company(),
+            'contact_name' => fake()->name(),
+        ]);
+    }
+
+    public function individual(): static
+    {
+        return $this->state(fn (): array => [
+            'type' => Client::TYPE_INDIVIDUAL,
+            'name' => fake()->name(),
+            'legal_name' => null,
+            'tax_id' => null,
+            'billing_address' => null,
+            'contact_name' => null,
+            'contact_role' => null,
+        ]);
     }
 
     public function archived(): static
