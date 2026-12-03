@@ -177,9 +177,19 @@ MySQL on Ubuntu listens on `127.0.0.1` only by default. Confirm with `$ sudo ss 
 
 ```bash
 $ sudo mkdir -p /var/www/hub/{releases,shared}
-$ sudo chown -R emvi:www-data /var/www/hub
+$ sudo chown -R emvi:emvi /var/www/hub
 $ mkdir -p /var/www/hub/shared/storage/{app/public,app/private,framework/{cache/data,sessions,views},logs}
-$ chmod -R 775 /var/www/hub/shared/storage
+```
+
+PHP-FPM runs as `emvi` (set once, server-wide), the same user that deploys and runs the worker and cron, so every file in `storage` has one owner and there are no "permission denied" errors on logs or cache:
+
+```bash
+$ sudo sed -i 's/^user = www-data/user = emvi/; s/^group = www-data/group = emvi/' /etc/php/8.5/fpm/pool.d/www.conf
+$ grep -E '^(user|group|listen.owner|listen.group) =' /etc/php/8.5/fpm/pool.d/www.conf
+$ sudo systemctl restart php8.5-fpm
+```
+
+`user`/`group` must say `emvi`; `listen.owner`/`listen.group` stay `www-data` so nginx can still talk to PHP.
 ```
 
 Deploy key (read-only access to this one repository). GitHub won't accept the same deploy key on two repositories, so each app gets its own key and an SSH alias (`github-hub`) that picks it:
