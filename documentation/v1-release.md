@@ -620,6 +620,73 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 > - Added `tests/Feature/Phase9Test.php` and ran `php artisan migrate --no-interaction`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (98 passed, 554 assertions) all pass.
 > - *Manual check remaining for owner:* verify `/login` and `/register` at 360px mobile, tablet, and desktop in both light and dark mode.
 
+
+### Phase 10 — Owner feedback: usability, catalog detail, logos
+**Status:** NOT STARTED
+
+**Why:** feedback from the owner after using the app. Do the Phase 9 polish items first if they aren't done yet.
+
+**1. Purchase-detail icons show question marks (bug)**
+- `x-ui.icon` falls back to `fa-circle-question` for unknown names. These names are used but not mapped: `pause`, `play`, `pencil`, `circle-check`, `x-mark`. Map them (`fa-pause`, `fa-play`, `fa-pen`, `fa-circle-check`, `fa-xmark`).
+- Stop it happening again: in `local` and `testing`, an unknown icon name throws an exception instead of falling back. Add a test that renders every page that uses icons (or scans `resources/views` for `icon="..."` / `<x-ui.icon name="...">`) and fails on any unmapped name.
+
+**2. Confirmation modals for every status change**
+- Every action that changes a status uses the existing in-app `x-ui.confirm-modal` (`confirm-action` event). Never use a native browser dialog (`confirm()`, `wire:confirm`). Grep the codebase and replace any that exist.
+- Add confirmation to the actions that don't have it yet: **Pause, Resume, Mark unpaid, and work-status changes.** End, Cancel, Delete and Archive/Restore already have it. Each message says what will happen, e.g. Pause: *"Pause {title}? Upcoming unpaid payments will be removed, and no new ones are created until you resume."*
+- **Exception (reviewer's call): "Mark received" stays one click with the 8-second Undo** (Phase 4 decision). It's the most frequent action and is already reversible.
+- Build the `confirm-action` payload with `@js(...)` instead of `'{{ addslashes(...) }}'`, so titles containing quotes or line breaks can't break the button.
+
+**3. "New purchase for this client" opens the form on the client page**
+- Extract the create-purchase form from `purchases/index` into one Livewire component (e.g. `purchases.create-form`) shown in a modal. Use it on the purchases list and on the client detail page.
+- From the client page, the client is **pre-selected and locked** (shown as text, not a select). After saving, go to the new purchase's detail page. The user never lands on the purchases list.
+- Keep `?client=` on the purchases list working for old links.
+
+**4. Show the business name first when picking a client**
+- Add `Client::displayName()` (accessor): `company_name` if set, otherwise `name`.
+- Client select in the purchase form: label `{company_name} — {name}` when a company exists, otherwise `{name}`, sorted by display name. Make it a searchable select (type to filter by either name) once there are more than about 10 clients.
+- Use `displayName` wherever a client is identified to the **owner**: purchases list, dashboard, digest, client list title column. Client **emails** keep greeting the person: "Hi {name}".
+
+**5. Work status only for one-time purchases**
+- Recurring purchases don't have a work status. Today the purchase detail page shows the Work status panel for every type. Hide it for recurring purchases, and make `updateWorkStatus` refuse recurring purchases on the server (422 or a validation error). One test.
+
+**6. CSV import template**
+- In the import modal: a **"Download template"** link (`clients-template.csv`, served by a small route) with the header `name,company_name,email,phone,address,notes` and one example row. Write it with a UTF-8 BOM so it opens cleanly in Excel.
+- Under the file input: *"Only `name` is required. Use commas or semicolons. Clients with an email that already exists are skipped."* Match the wording to what `ImportClients` actually does.
+- Test: the template downloads, and importing the unmodified template creates the example client.
+
+**7. Catalog item detail page**
+- New route `catalog/{catalogItem}` (`catalog.show`); names in the catalog list link to it. A foreign item → 404.
+- Shows: name, description, default price, type and frequency; Edit and Archive/Restore (same actions and limits as the list, with confirmation); counts of active purchases, recurring purchases and total received (paid, non-void charges) for this item; and a list of purchases using the item (title, client display name, status, amount), each linking to the purchase.
+- A **"New purchase with this item"** button opens the create form from item 3 with the item pre-selected (title and price filled in as now).
+
+**8. Remove the country code**
+- `country_code` is stored but used for nothing. Remove the field from onboarding and Settings → Workspace, drop the column with a migration, and remove it from the export and `CreateWorkspace`.
+
+**9. Logos (amends 2.2: workspace logo upload is now in scope)**
+- **Workspace logo:** Settings → Workspace gets a logo upload: PNG or JPG only (no SVG, which can carry scripts and doesn't show in Gmail), max 1 MB, max 1000×1000 px. Remove/replace supported. Store at `logos/{workspace_id}/{random}.{ext}` on the `public` disk so emails can load it by absolute URL. Delete the file on replace, on remove and in `DeleteAccount`.
+- **Client emails** come from the business, not from Hub: header shows the **workspace logo** if set (max height 48px, `alt` = workspace name), otherwise the workspace name as text, as now. **Don't show the Hub logo in client emails**: it would suggest Hub is the one asking for money.
+- **Owner emails** (digest, export ready): the **Hub logo** in the header.
+- Add a PNG version of the Hub logo (`public/images/hub-logo.png`, about 2× display size) for emails; Gmail and Outlook don't render SVG.
+- Images use absolute URLs from `config('app.url')`, with `width`/`height` attributes so the layout doesn't jump. Plain-text versions are unchanged.
+- The in-app sidebar shows the workspace logo next to its name when set.
+- Ops note for the owner's checklist: run `php artisan storage:link`, and `APP_URL` must be the real public URL, or logos won't show in emails.
+
+**Done when (tests):**
+- [ ] No unmapped icons (test fails on an unknown name); purchase detail buttons show the right icons.
+- [ ] Pause, Resume, Mark unpaid and work-status changes go through the confirm modal (the method isn't called on button click alone); no native `confirm` or `wire:confirm` left in `resources/`.
+- [ ] From a client page, the create form has the client locked; saving redirects to the new purchase.
+- [ ] Client select shows company first; client emails still greet by person name.
+- [ ] Work status hidden and refused for recurring purchases.
+- [ ] CSV template downloads, and importing it unchanged creates one client.
+- [ ] Catalog detail: owner sees their item, purchases and totals; another workspace's item → 404; the button pre-selects the item.
+- [ ] `country_code` gone from schema, forms and export.
+- [ ] Logo: upload validation (type, size, dimensions, SVG refused); file deleted on replace, remove and account deletion; client email shows the workspace logo when set and never the Hub logo; owner emails show the Hub logo.
+- [ ] Manual: purchase detail, client detail, catalog detail and settings at 360px and desktop, light/dark. List them in AG notes.
+- [ ] Larastan, Pint, full test suite green.
+
+**AG notes:**
+> 
+
 ------------------------------------------------------------------------
 
 ## 10. Deviations (AG writes here)
