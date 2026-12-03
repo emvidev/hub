@@ -789,6 +789,80 @@ Build these as small Blade partials under `resources/views/components/mail/` (`b
 **AG notes:**
 > 
 
+
+### Phase 12 — Mobile-first redesign of the whole app
+**Status:** NOT STARTED
+
+**Order (read first):** do **12a**, set Status to `12a READY FOR REVIEW` and stop, so the owner can approve the visual direction. Then do **Phase 11** (emails) using the same tokens, then **12b**. Phase 11's email design section must follow the colors and status system decided in 12a.
+
+**Why:** the owner finds the whole app "a bit boring", and it's desktop-first: the main lists are wide tables that scroll sideways on a phone, phone navigation is a hamburger menu only, and the phone header just says "Hub". Owners will mostly use Hub on a phone: check what's due, tap **Mark received**, add a purchase after a client call. Design for a 375px screen first, then scale up.
+
+**Skills:**
+- **`impeccable`** (`.agents/skills/impeccable`) for the design work, in **redesign** mode for the visual identity. Keep all product behavior, flows, copy (unless a line below changes it) and the Phase 9/10/11 decisions. Run its setup (`scripts/impeccable context`). Create **`PRODUCT.md`** at the project root from sections 1–2 of this doc and the Phase 9 panel copy, and let the skill write **`DESIGN.md`** (tokens, type, color, components). Use its live-browser screenshots to check your work at each breakpoint.
+- **`tailwindcss-development`** (Boost) for Tailwind v4 implementation: tokens go in `@theme` in `resources/css/app.css`.
+- **`livewire-development`** when changing components.
+- **`animate`** for **one** moment only: the Mark received confirmation (row settles into "Received", the total updates). Respect `prefers-reduced-motion`. No other decorative motion.
+- If the skill wants to ask the owner something, write it in section 11 (Questions) with your interim call and keep going.
+
+**Direction (reviewer's proposal; the 12a check is where the owner can change it):** calm, confident and money-first. The numbers (who owes what, and when) are the hero of every screen. Warm neutrals (the existing warm zinc scale is a good base), one confident accent, and a strict **status color system** used the same way across the app and emails:
+
+| Status | Meaning | Color (light) |
+|---|---|---|
+| Upcoming | unpaid, due later | accent |
+| Due today | unpaid, due today | amber |
+| Overdue | unpaid, past due | red |
+| Received | paid | green |
+| Paused / Ended / Cancelled / Void | not billable | neutral |
+
+Status is always text plus color (pill), never color alone. Money everywhere uses `tabular-nums`. Check that `Instrument Sans` actually loads (`@fonts` in `partials/head`); if it doesn't, fix it or pick one well-loaded font in `DESIGN.md`.
+
+#### 12a — Foundation, app shell, dashboard (then stop for owner approval)
+
+1. **Tokens** in `@theme`: color (neutrals, accent, the five status colors with light/dark values and AA contrast for text), type scale (with a large "money" size), spacing on a 4px grid, radius scale, two shadow levels, focus ring. Remove one-off colors from components in favor of tokens as you touch them.
+2. **Components** (`resources/views/components/ui/`): refresh `button`, `badge` → `status-pill`, `input`/`select`/`textarea` (16px text on mobile so iOS doesn't zoom; 44px minimum touch height), `modal`, `callout`, `toast`, `money`. Add:
+   - `card` and `list-row` (a tappable row: title, secondary line, amount and status on the right);
+   - `bottom-sheet`: modals open as bottom sheets under `md` (full width, rounded top, drag handle, sticky action bar at the bottom, respects `env(safe-area-inset-bottom)`), and stay centered dialogs on `md` and up;
+   - `empty-state` (icon, one line, primary action);
+   - `kpi` (label, amount, sub-line, optional link).
+3. **App shell, mobile-first:**
+   - **Under `lg`:** a **bottom tab bar** (Home, Purchases, Clients, More), with a raised center **"+" button** that opens the New purchase sheet. "More" opens a sheet with Catalog, Settings and Log out. Respect the safe area. Hide the hamburger.
+   - **Top bar under `lg`:** the page title (not "Hub"), a back arrow on detail pages, and one contextual action icon where useful (e.g. edit on a detail page). The workspace logo shows small on the Home screen only.
+   - **`lg` and up:** keep the sidebar, refreshed with the tokens. Workspace logo and name at the top, user at the bottom.
+4. **Dashboard, mobile order:**
+   - KPIs (Overdue, Due today, Next 7 days) as a 2-column grid with the Overdue card full width when it's non-zero;
+   - **"Needs action"**: overdue and due-today payments as `list-row`s with a large **Mark received** button and the Undo toast;
+   - "Coming up";
+   - recent activity collapsed behind "Show activity".
+   - The onboarding checklist and empty states use `empty-state`.
+   - On desktop: the same content in a 12-column layout, KPIs in one row.
+5. Check light and dark at 360, 390, 768 and 1280px with the skill's screenshots, then set Status to `12a READY FOR REVIEW` with screenshots (or a description) of the dashboard on a phone and desktop, light and dark, and the bottom sheet open.
+
+#### 12b — Roll out to every screen (after the owner approves 12a)
+
+- **Lists (purchases, clients, catalog):** under `md`, rows become `list-row` cards (no sideways scrolling). Purchases: title, client display name, amount, status pill, next due date. Clients: display name, person name if different, outstanding amount, "Email bounced" pill if relevant. Catalog: name, default price, type. Tables return at `md` and up. Filter tabs become a sticky, horizontally scrollable chip row under the top bar. Search is an icon that expands on mobile. Pagination becomes "Load more" under `md`.
+- **Detail pages (purchase, client, catalog item):** a summary card at the top (amount, status pill, next due date, client). Payments become `list-row`s with Mark received / Mark unpaid and the invoice number. Secondary actions (Pause, Resume, End, Cancel, Delete, Archive) go into a "⋯" menu (a bottom sheet on mobile), still through the confirm modal. The primary action stays visible.
+- **Forms (create purchase, client, catalog item, settings):** single column on mobile, grouped into short sections with headings, a sticky bottom action bar, the correct mobile keyboards (`inputmode="decimal"` for amounts, `type="email"`, `type="tel"`), native date input on mobile if the custom date picker is awkward there.
+- **Settings:** the tab list becomes a scrollable chip row on mobile, and each settings group is a card.
+- **Auth pages (Phase 9 panel):** apply the tokens. The compact panel and form keep the Phase 9 structure.
+- **States:** every list and detail page has loading (skeleton rows, not spinners), empty and error states.
+- **Accessibility:** AA contrast in both themes, visible focus rings, 44px touch targets, labels on every input, `aria-current` on the active tab, the bottom bar is a `nav` with a label, and sheets trap focus and close with Esc and the back gesture.
+
+**Not in scope:** new features, copy rewrites beyond what's listed, illustrations or stock imagery, a native app, or swipe gestures on rows.
+
+**Done when:**
+- [ ] 12a approved by the owner (reviewer logs it).
+- [ ] `PRODUCT.md` and `DESIGN.md` exist and match what was built; tokens live in `app.css`.
+- [ ] No page scrolls sideways at 360px; no table is used under `md`.
+- [ ] The bottom tab bar shows under `lg` with the active tab marked (`aria-current`), and the "+" button opens the New purchase sheet. Feature test: the shell renders the nav and the create action.
+- [ ] Modals render as bottom sheets under `md` and as dialogs above it.
+- [ ] Status pills use one component and the five-status mapping everywhere (app and Phase 11 emails).
+- [ ] Existing feature tests still pass (update selectors and text only where the markup legitimately changed; never weaken an assertion).
+- [ ] Screenshots or descriptions in AG notes: dashboard, purchases list, purchase detail, client detail, create-purchase sheet, settings, login, at 390px and 1280px, light and dark.
+- [ ] Larastan, Pint, full test suite green; `npm run build` passes.
+
+**AG notes:**
+> 
+
 ------------------------------------------------------------------------
 
 ## 10. Deviations (AG writes here)
