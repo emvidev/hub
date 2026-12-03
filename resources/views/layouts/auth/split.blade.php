@@ -18,8 +18,13 @@
                     <x-auth.about-hub variant="full" />
                 </div>
 
-                <div class="relative z-20 text-xs text-zinc-400">
-                    {{ config('app.name', 'Hub') }}
+                <div class="relative z-20 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-400">
+                    <span>{{ \App\Support\HubVersion::publicLabel() }}</span>
+                    <div class="flex items-center gap-4">
+                        <a href="{{ route('about') }}" class="underline decoration-zinc-700 underline-offset-4 hover:text-white">{{ __('About Hub') }}</a>
+                        <a href="{{ route('terms') }}" class="underline decoration-zinc-700 underline-offset-4 hover:text-white">{{ __('Terms') }}</a>
+                        <a href="{{ route('privacy') }}" class="underline decoration-zinc-700 underline-offset-4 hover:text-white">{{ __('Privacy') }}</a>
+                    </div>
                 </div>
             </div>
             <div class="w-full pb-[env(safe-area-inset-bottom)] lg:p-8">
@@ -37,6 +42,15 @@
                     <div class="lg:hidden">
                         <x-auth.about-hub variant="compact" />
                     </div>
+
+                    <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4 text-xs text-ink-muted lg:hidden">
+                        <span>{{ \App\Support\HubVersion::publicLabel() }}</span>
+                        <div class="flex items-center gap-3">
+                            <a href="{{ route('about') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('About Hub') }}</a>
+                            <a href="{{ route('terms') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Terms') }}</a>
+                            <a href="{{ route('privacy') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Privacy') }}</a>
+                        </div>
+                    </footer>
                 </div>
             </div>
         </div>
