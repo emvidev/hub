@@ -26,7 +26,8 @@ new #[Title('Data & account')] class extends Component
 
         $retryAfter = ActionRateLimiter::hitOrFail('export-data', $user->id, 3);
         if ($retryAfter !== null) {
-            $this->addError('export', __('Too many export requests. Please try again in :seconds seconds.', ['seconds' => $retryAfter]));
+            $minutes = ActionRateLimiter::minutesRemaining($retryAfter);
+            $this->addError('export', trans_choice('Too many export requests. Please try again in :count minute.|Too many export requests. Please try again in :count minutes.', $minutes, ['count' => $minutes]));
 
             return;
         }
@@ -45,6 +46,11 @@ new #[Title('Data & account')] class extends Component
 
         $this->validate([
             'password' => ['required', 'string', 'current_password'],
+        ]);
+
+        $this->workspace()->update([
+            'client_reminders_enabled' => false,
+            'digest_enabled' => false,
         ]);
 
         DeleteAccountJob::dispatch($user->id);

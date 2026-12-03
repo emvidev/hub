@@ -186,6 +186,6 @@ class ExportWorkspaceData
         $csv = stream_get_contents($handle);
         fclose($handle);
 
-        return $csv === false ? '' : $csv;
+        return "\xEF\xBB\xBF".($csv === false ? '' : $csv);
     }
 }

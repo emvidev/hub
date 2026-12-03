@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 
 Artisan::command('inspire', function (): void {
     $this->comment(Inspiring::quote());
@@ -55,3 +56,20 @@ Artisan::command('hub:send-emails', function (EmailDispatcher $dispatcher, Curre
 })->purpose('Queue daily owner digests and client payment reminders at 08:00 workspace local time');
 
 Schedule::command('hub:send-emails')->hourly()->withoutOverlapping()->onOneServer();
+
+Artisan::command('hub:prune-exports', function (): void {
+    $disk = Storage::disk('local');
+    $cutoff = now()->subHours(24)->getTimestamp();
+    $deleted = 0;
+
+    foreach ($disk->allFiles('exports') as $path) {
+        if ($disk->lastModified($path) < $cutoff) {
+            $disk->delete($path);
+            $deleted++;
+        }
+    }
+
+    $this->info("Pruned {$deleted} expired export(s).");
+})->purpose('Delete workspace export archives older than 24 hours');
+
+Schedule::command('hub:prune-exports')->daily()->withoutOverlapping()->onOneServer();

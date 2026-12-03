@@ -55,7 +55,8 @@ new #[Title('Reminder settings')] class extends Component
 
         $retryAfter = ActionRateLimiter::hitOrFail('test-reminder', $user->id, 5);
         if ($retryAfter !== null) {
-            $this->addError('testEmail', __('Too many test emails sent. Please try again in :seconds seconds.', ['seconds' => $retryAfter]));
+            $minutes = ActionRateLimiter::minutesRemaining($retryAfter);
+            $this->addError('testEmail', trans_choice('Too many test emails sent. Please try again in :count minute.|Too many test emails sent. Please try again in :count minutes.', $minutes, ['count' => $minutes]));
 
             return;
         }

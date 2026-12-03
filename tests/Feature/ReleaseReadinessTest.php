@@ -15,6 +15,7 @@ use App\Models\Purchase;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -94,6 +95,7 @@ it('exports only own-workspace data into a ZIP and serves it via a signed 24h UR
     $chargesCsv = $zip->getFromName('charges.csv');
     $zip->close();
 
+    expect(str_starts_with($clientsCsv, "\xEF\xBB\xBF"))->toBeTrue();
     expect($clientsCsv)->toContain('Alpha Client')->not->toContain('Beta Client Secret');
     expect($catalogCsv)->toContain('Alpha Service')->not->toContain('Beta Service Secret');
     expect($purchasesCsv)->toContain('Alpha Purchase')->not->toContain('Beta Purchase Secret');
@@ -146,7 +148,9 @@ it('requires password and deletes all workspace and user rows across every table
 
     Queue::assertNothingPushed();
 
-    // Correct password queues DeleteAccountJob and redirects home
+    $workspace->update(['client_reminders_enabled' => true, 'digest_enabled' => true]);
+
+    // Correct password disables emails synchronously, queues DeleteAccountJob, and redirects home
     Livewire::actingAs($user)
         ->test('pages::settings.data')
         ->set('password', 'secret-pass')
@@ -154,6 +158,8 @@ it('requires password and deletes all workspace and user rows across every table
         ->assertHasNoErrors()
         ->assertRedirect('/');
 
+    expect($workspace->fresh()->client_reminders_enabled)->toBeFalse();
+    expect($workspace->fresh()->digest_enabled)->toBeFalse();
     Queue::assertPushed(DeleteAccountJob::class);
 
     // Run deletion action and verify every table is clean for $workspace while $otherWs remains intact
@@ -221,4 +227,20 @@ it('serves terms, privacy, register links, and root redirects cleanly', function
     $workspace->users()->attach($user->id, ['role' => 'owner']);
 
     $this->actingAs($user)->get('/')->assertRedirect(route('dashboard'));
+});
+
+it('prunes export files older than 24 hours via hub:prune-exports', function () {
+    Storage::fake('local');
+    $disk = Storage::disk('local');
+
+    $disk->put('exports/ws1/old.zip', 'old');
+    $disk->put('exports/ws1/recent.zip', 'recent');
+
+    touch($disk->path('exports/ws1/old.zip'), now()->subHours(25)->getTimestamp());
+    touch($disk->path('exports/ws1/recent.zip'), now()->subHours(2)->getTimestamp());
+
+    Artisan::call('hub:prune-exports');
+
+    expect($disk->exists('exports/ws1/old.zip'))->toBeFalse();
+    expect($disk->exists('exports/ws1/recent.zip'))->toBeTrue();
 });

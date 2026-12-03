@@ -456,7 +456,8 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 > - **Ops checklist:**
 >   - *Configured in app:* `hub:generate-charges` & `hub:send-emails` scheduled hourly (`withoutOverlapping()->onOneServer()`) in `routes/console.php`; queued jobs (`SendOwnerDigestJob`, `SendClientReminderJob`, `ExportWorkspaceDataJob`, `DeleteAccountJob`); `laravel/nightwatch` package installed; rate limiters & signed export URLs active.
 >   - *Owner must configure in production:* set `MAIL_MAILER` (Postmark/Resend) + `MAIL_FROM_ADDRESS` with verified SPF/DKIM DNS records; run persistent queue worker (`php artisan queue:work --tries=3`) and system cron (`* * * * * php artisan schedule:run`); configure `NIGHTWATCH_TOKEN` (or Sentry DSN) + alert rules; enable automated daily database backups and verify one restore test; supply final legal copy for `terms.blade.php` and `privacy.blade.php`.
-> - Added `tests/Feature/ReleaseReadinessTest.php`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (86 passed, 461 assertions) all pass.
+> - **Phase 6 fixes:** Removed starter-kit `delete-user-form` / `delete-user-modal` from Settings → Profile (account deletion lives solely in Settings → Data); added daily `hub:prune-exports` scheduled cleanup for exports older than 24h; synchronously disabled `client_reminders_enabled` & `digest_enabled` upon account deletion request; added UTF-8 BOM to exported CSVs; formatted rate-limit wait times in minutes via `ActionRateLimiter::minutesRemaining()`.
+> - Added `tests/Feature/ReleaseReadinessTest.php`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (86 passed, 459 assertions) all pass.
 
 ------------------------------------------------------------------------
 
@@ -488,6 +489,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 | 3 | 2026-12-03 | APPROVED | Re-review of commit `4eca12a`: all 5 fixes and 3 nits in, each with a test. Generation starts from max sequence + 1, pause deletes forecasts, end and earlier end date void them through the shared `voidForecasts`, auto-end happens only after `end_date`, and edits update unpaid forecasts. 73 tests, Larastan, Pint green. Two small carry-overs below. Phase 4 may start. |
 | 4 | 2026-12-03 | APPROVED | Commit `4db230c`. Clean dashboard: all figures go through the `Charge` scopes, lists are eager-loaded, one-click Mark received authorizes and has an 8s Undo, the empty-state checklist works, and there are midnight tests for UTC+13 and UTC-10. The Phase 3 carry-over is done and tested. 75 tests, Larastan, Pint green. Two small carry-overs below (one is a spec refinement from me). Phase 5 may start. |
 | 5 | 2026-12-03 | APPROVED | Commit `964ed64`. The most sensitive phase and it's solid. The planner is pure and fully re-checked at send time (R5). The `email_logs` row with a unique `dedupe_key` is written before dispatch (R6). The R4 no-surprise rule covers both backdated charges and the enable date (`client_reminders_enabled_at`, a sensible addition). Overdue emails are capped at 2. Sending happens at local 08:00. Mark-paid skips queued emails. From name is the workspace, Reply-To is the contact email, and a test proves internal notes never leak. Phase 4 carry-overs done. 82 tests, Larastan, Pint green. Two small carry-overs below. Phase 6 may start. |
+| 6 | 2026-12-03 | CHANGES REQUESTED | Commit `bd87914`. Both Phase 5 carry-overs done (`ActionRateLimiter`, 3600s; footer line). Export is clean: queued, workspace-scoped, signed 24h link, and the download route re-checks membership (tested against another user). `DeleteAccount` removes every table in the right order inside a transaction. Rate limits, legal pages, `/` redirect, a11y notes and the ops checklist are all in. 86 tests, Larastan, Pint green. Two fixes before release, see below. |
 
 **Phase 1 — required fixes**
 
@@ -547,3 +549,15 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 1. **The test-email rate limit is per minute, not per hour.** `RateLimiter::hit($key, 60)` allows 5 every 60 seconds, but section 7 says 5 per hour. Use `3600`. While you're there, use a named rate limiter or one helper so the Phase 6 limits (import, export) follow the same pattern.
 2. **Give clients a way to stop reminders.** Add one line to the client email footer: *"Don't want these reminders? Just reply and let {workspace} know."* The owner then turns off the client's `reminders_enabled`. These are transactional emails, so no formal unsubscribe link is required, but an easy way to opt out reduces spam complaints, which protects deliverability for every workspace sending through Hub. Copy change only, no new feature.
 
+**Phase 6 — required fixes**
+
+1. **There is a second "Delete account" button that leaves the workspace behind.** Settings → Profile still includes the starter kit's `delete-user-form` / `delete-user-modal`, which only deletes the `users` row. `workspace_user` cascades, but the workspace, clients, purchases and charges stay, with no owner. Because `EmailDispatcher` sends client reminders without needing an owner, `hub:send-emails` **keeps emailing that business's clients after the account is "deleted"**. Fix: remove `<livewire:pages::settings.delete-user-form />` from the Profile page and delete both starter-kit components. Delete account lives only in Settings → Data. Remove or rewrite the delete-user cases in `tests/Feature/Settings/ProfileUpdateTest.php` (I approve deleting those test cases). Add one test: the Profile page no longer shows a delete button.
+2. **Export ZIPs are never removed.** Files under `exports/{workspace}` stay on disk forever after the 24h link expires. They hold client names, emails and internal notes. Add a daily scheduled cleanup (in `routes/console.php`) that deletes export files older than 24 hours, plus one test.
+
+**Phase 6 — nits (fix now, they're small)**
+
+- **Stop emails as soon as deletion is requested.** `deleteAccount` logs the user out and queues the job; if the queue is slow, the next hourly run can still email clients. Before dispatching `DeleteAccountJob`, set `client_reminders_enabled` and `digest_enabled` to false on the workspace synchronously.
+- **Excel-friendly export.** Write a UTF-8 BOM (`\xEF\xBB\xBF`) at the start of each CSV so Excel shows accented and Turkish characters correctly (the import already strips it, so the files round-trip).
+- **Rate-limit messages show raw seconds** ("try again in 3412 seconds"). Show minutes instead, e.g. "in 57 minutes".
+
+After these, Phase 6 and V1 are done. Set Status to READY FOR REVIEW and stop.

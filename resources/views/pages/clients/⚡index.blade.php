@@ -169,7 +169,8 @@ new #[Title('Clients')] class extends Component
     {
         $retryAfter = ActionRateLimiter::hitOrFail('csv-import', Auth::id() ?? $this->workspace()->id, 10);
         if ($retryAfter !== null) {
-            $this->addError('csvFile', __('Too many CSV imports. Please try again in :seconds seconds.', ['seconds' => $retryAfter]));
+            $minutes = ActionRateLimiter::minutesRemaining($retryAfter);
+            $this->addError('csvFile', trans_choice('Too many CSV imports. Please try again in :count minute.|Too many CSV imports. Please try again in :count minutes.', $minutes, ['count' => $minutes]));
 
             return;
         }

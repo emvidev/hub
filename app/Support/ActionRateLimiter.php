@@ -20,4 +20,9 @@ class ActionRateLimiter
 
         return null;
     }
+
+    public static function minutesRemaining(int $seconds): int
+    {
+        return max(1, (int) ceil($seconds / 60));
+    }
 }
