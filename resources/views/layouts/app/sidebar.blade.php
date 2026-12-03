@@ -90,13 +90,6 @@
                             <x-ui.icon name="inbox" class="mr-3 w-4 text-center" />
                             <span>{{ __('Feedback') }}</span>
                         </a>
-                        <a
-                            href="{{ route('about') }}"
-                            class="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-ink"
-                        >
-                            <x-ui.icon name="circle-info" class="mr-3 w-4 text-center" />
-                            <span>{{ __('About Hub') }}</span>
-                        </a>
                     </div>
                 </nav>
 
@@ -118,7 +111,10 @@
                             </button>
                         </form>
                     </div>
-                    <p class="mt-2 px-2 text-[11px] text-ink-muted">{{ \App\Support\HubVersion::full() }}</p>
+                    <div class="mt-2.5 flex items-center justify-between gap-2 border-t border-border-subtle/70 px-2 pt-2.5 text-[11px] text-ink-muted">
+                        <span class="truncate">{{ \App\Support\HubVersion::full() }}</span>
+                        <a href="{{ route('about') }}" class="shrink-0 underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('About Hub') }}</a>
+                    </div>
                 </div>
             </aside>
 
@@ -245,10 +241,6 @@
                             <x-ui.icon name="inbox" class="w-4 text-center text-ink-muted" />
                             <span>{{ __('Feedback') }}</span>
                         </a>
-                        <a href="{{ route('about') }}" x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
-                            <x-ui.icon name="circle-info" class="w-4 text-center text-ink-muted" />
-                            <span>{{ __('About Hub') }}</span>
-                        </a>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30">
@@ -256,7 +248,10 @@
                                 <span>{{ __('Log out') }}</span>
                             </button>
                         </form>
-                        <p class="px-3 pt-2 text-[11px] text-ink-muted">{{ \App\Support\HubVersion::full() }}</p>
+                    </div>
+                    <div class="mt-2 flex items-center justify-between gap-2 border-t border-border-subtle px-3 pt-3 text-xs text-ink-muted">
+                        <span class="truncate">{{ \App\Support\HubVersion::full() }}</span>
+                        <a href="{{ route('about') }}" x-on:click="moreOpen = false" class="shrink-0 font-medium underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('About Hub') }}</a>
                     </div>
                 </div>
             </div>
