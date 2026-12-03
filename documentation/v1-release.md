@@ -567,6 +567,54 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 > - Added `tests/Feature/BetterEmailsTest.php` and updated `EmailsTest.php` / `PostmarkWebhookTest.php`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (93 passed, 517 assertions) all pass.
 > - *Manual check remaining for owner:* send each of the 4 preview stages from Settings → Reminders using "Send a test to me" and inspect in Gmail (web, mobile, and dark mode).
 
+
+### Phase 9 — Explain Hub at sign-up, and work alongside real invoices
+**Status:** NOT STARTED
+
+**Why:** people sign up thinking Hub is an invoicing app. The login and sign-up pages must say what Hub is **before** an account exists, and Hub should help owners with their real invoicing (done elsewhere) instead of looking like a replacement for it. Approved by the owner. Do this after Phases 7 and 8 are approved.
+
+**1. Explanation panel on Log in and Sign up**
+- Use the existing `layouts/auth/split.blade.php` for **login and register only**. Replace the random quote with a new component (e.g. `<x-auth.about-hub />`, with `full` and `compact` variants). Forgot/reset password, verify email, confirm password, 2FA challenge and the legal pages stay on the simple layout. Remove the `Inspiring` quote code.
+- **Copy (use exactly this):**
+  - Headline: **Know who owes you what, and when.**
+  - Lead: *Hub isn't an invoicing app. Keep invoicing the way you do today. Hub tracks every payment, tells you when it's time to send an invoice, and reminds your clients when one is due.*
+  - Three points, each with a check icon:
+    - *Your clients, and what they bought: one-off jobs or monthly retainers.*
+    - *See what's due and overdue, plus a short email every morning.*
+    - *Optional, polite payment reminders to your clients.*
+  - Last line: *Free for up to {clients} clients.* Read the number from `config('plans.free.clients')`; don't hardcode it.
+- **Large screens (`lg` and up):** the panel takes the left half; the form stays on the right.
+- **Phones and tablets:** the `compact` variant sits **above** the form: the headline, the lead and the three points, in smaller type. Never hide it below `lg` (the starter kit does): phones are where uninformed sign-ups happen.
+- Login keeps its "Don't have an account? Sign up" link.
+- Heading levels stay correct: the form's heading remains the page's main heading, and the panel uses a lower level. Works in dark mode. Readable at 360px.
+
+**2. Invoice number on each charge (optional)**
+- Migration: `charges.invoice_number` (string, max 50, nullable). Free text, trimmed; no uniqueness rule (owners reuse formats).
+- On the purchase detail page, each non-void charge row has an inline "Invoice no." field or edit action. It can be edited on paid charges too. Log `charge.invoice_number_set` with old and new values.
+- Show it wherever the charge appears: the client reminder summary box ("Invoice #2026-014", only when set), daily-digest rows, the purchase detail page, and the `charges.csv` export.
+- Plain-text email versions include it as well.
+
+**3. "Invoice these soon" in the owner daily digest (off by default)**
+- Migration: `workspaces.invoice_reminders_enabled` (bool, default false). Toggle in Settings → Reminders: **"Remind me to send invoices."** Hint: *"Each morning, list payments due in the next 7 days that don't have an invoice number yet."*
+- When it's on, the digest gets an **Invoice these soon** section with unpaid, non-void charges whose `due_date` is between tomorrow and today + 7 in the workspace's local time, and with `invoice_number` empty. It goes after "Due today", ordered by due date, and is capped at 10 rows like the other sections.
+- This section alone is enough to send a digest that day (otherwise empty digests are still skipped).
+- Entering an invoice number removes the charge from the section the next day. No other state is needed.
+- Digest subject: the counts rule from Phase 8 stays. If invoice items are the only content, use `{workspace}: {n} invoices to send this week`.
+
+**Not in scope:** uploading or attaching invoice files, generating invoices or PDFs, and a "this isn't an invoicing app" confirmation step during onboarding.
+
+**Done when (tests):**
+- [ ] `/login` and `/register` contain the headline and the "isn't an invoicing app" line, and the free-client count comes from config (change the config in the test and assert the new number).
+- [ ] Forgot password and Terms don't show the panel.
+- [ ] Invoice number saves, trims, logs activity, is refused for void charges, and is scoped to the workspace (another workspace's charge → 404).
+- [ ] Client reminder shows "Invoice #…" only when it's set; export includes the column.
+- [ ] With the toggle on, the digest lists only unpaid, non-void charges due tomorrow to +7 with no invoice number. With it off, no section. A digest with only this section is sent, not skipped.
+- [ ] Manual: login and register checked at 360px, tablet and desktop, light and dark. List them in AG notes.
+- [ ] Larastan, Pint, full test suite green.
+
+**AG notes:**
+> 
+
 ------------------------------------------------------------------------
 
 ## 10. Deviations (AG writes here)
@@ -670,3 +718,13 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 - **Rate-limit messages show raw seconds** ("try again in 3412 seconds"). Show minutes instead, e.g. "in 57 minutes".
 
 After these, Phase 6 and V1 are done. Set Status to READY FOR REVIEW and stop.
+
+**Phase 8 — addition (added by the reviewer after hand-over; do it with any Phase 8 review fixes)**
+
+**Client replies must always reach a person.** `ClientPaymentReminderMail` sets Reply-To only when `workspaces.contact_email` is set. The field is nullable and can be cleared in Settings → Workspace; then a client's "I already paid" or "please stop" reply goes to Hub's sending address and is lost.
+1. **Fallback:** Reply-To = `contact_email`, else the workspace owner's account email. A client reminder never goes out without a Reply-To.
+2. **Required while reminders are on:** in Settings → Workspace, `contact_email` is required when `client_reminders_enabled` is true. Turning on client reminders with no contact email asks for one first. Hint under the field: *"Clients' replies to reminders go here."*
+3. **Tests:** Reply-To falls back to the owner's email when `contact_email` is null; the settings form refuses to clear `contact_email` while client reminders are on.
+
+**Scope note (amends 2.2):** the Phase 8 `payment_link` is allowed. It is only a URL the owner pastes in; Hub still doesn't process payments. Invoices and PDFs stay out of scope.
+
