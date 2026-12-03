@@ -695,7 +695,7 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 > - *Manual check remaining for owner:* inspect purchase detail, client detail, catalog detail, and settings at 360px and desktop in light and dark mode.
 
 
-### Phase 11 — Email wording pass
+### Phase 11 — Email wording and design pass
 **Status:** NOT STARTED
 
 **Why:** the owner found wording that doesn't fit, e.g. the client footer *"Sent by Hub on behalf of EMVI Technologies. Don't want these reminders? Reply and let EMVI Technologies know."* That opt-out line came from the reviewer's Phase 5 carry-over and was a mistake: these are payment requests the client owes, so inviting them to stop the reminders works against the owner. Spam complaints are already handled by Phase 7. The emails also ask the client to "reply" up to four times, repeat "already paid" twice, and show jargon to owners ("generated", "signed link", raw SMTP errors). **Use the copy below exactly**, in both the HTML and the plain-text versions, and in the Reminders settings previews. Subjects stay as they are unless stated.
@@ -747,6 +747,32 @@ Layout, top to bottom: greeting → opening line → summary box (unchanged) →
 - Client emails speak as the business ("we", "us") and mention Hub only in the footer.
 - Owner emails never show internal terms (charge, generated, signed, dedupe) or raw provider errors.
 
+**5. Visual design refresh (owner: "still looks a bit boring")**
+
+**Skill:** use **`impeccable`** (`.agents/skills/impeccable`). It's the right fit for making a bland UI bolder and covers hierarchy, type, color and UX copy. Don't use `gemini-frontend-design` (it's for building websites), and skip `animate` (email clients don't support motion). **Email is not the web:** whatever the skill suggests must still follow these limits: table layout, inline styles (a `<style>` block only for media queries and dark mode), no web fonts, no SVG, no CSS grid/flex, no background images, and images only as PNG/JPG with absolute URLs. Where the skill and these limits disagree, the limits win.
+
+Build these as small Blade partials under `resources/views/components/mail/` (`button`, `card`, `status-pill`, `detail-row`, `section-table`) so all emails share one look.
+
+- **Accent color per workspace (optional, new field):** `workspaces.brand_color` (hex `#RRGGBB`, nullable), with a color input in Settings → Workspace next to the logo. If it isn't set, use Hub indigo `#4f46e5`. Used for the top bar, buttons and links in **client** emails only. Owner emails always use Hub indigo. Validate the hex. Pick the button text color (white or near-black) from the color's luminance so the button stays readable.
+- **Frame:** a 4px accent bar across the top of the card; the logo (or name) on white with more space around it (24px). Outer background `#f4f4f5`, card radius 12px, body padding 32px (20px on small screens via a media query).
+- **Type scale:** body 15px/24px `#18181b`; secondary 13px `#71717a`; labels 11px uppercase with letter spacing; the amount 32px bold with `font-variant-numeric: tabular-nums`. System font stack only.
+- **Client summary card:** replace the grey box with a white card with a 1px border and a 4px left stripe in the **status color**: indigo for upcoming, amber `#d97706` for due today, red `#dc2626` for overdue.
+  - Top: a **status pill** with text, not just color: `DUE IN 3 DAYS`, `DUE TODAY`, `2 DAYS OVERDUE`.
+  - Then the amount, large.
+  - Then two-column **detail rows** (label left in muted 13px, value right): Item, Period (recurring only), Due date, Invoice no. (only when set).
+- **Pay button:** a "bulletproof" table button (works in Outlook): 48px tall, radius 8px, accent color, full width on screens under 480px.
+- **How to pay:** a light tinted panel (accent color at about 6% opacity, or `#f8fafc`) with the instructions in 14px, and a monospace font for lines that look like an IBAN or account number, so they're easy to copy.
+- **Footer:** centered, 12px, muted, with more space above it and no border box.
+- **Owner daily summary:**
+  - **KPI cards:** two cards ("Overdue", "Due today"), each with a 3px top border (red / indigo), a label, the amount at 24px and the count under it ("3 payments"). They stack on screens under 480px.
+  - **Sections:** replace bullet lists with `section-table` rows: title (bold) with the client's display name underneath in muted text on the left, the amount right-aligned in tabular numbers on the right, and a small status pill under the amount ("4 days overdue", "Due Fri, Dec 5", "No invoice no. yet" in amber). Thin dividers between rows, a section heading with a count chip, e.g. `Overdue · 3`.
+  - **No overdue and nothing due today:** the KPI area shows one friendly line instead of two zero cards: *"Nothing overdue or due today."*
+  - **"Open dashboard":** the same button component, in Hub indigo.
+- **Preheader:** pad it with `&zwnj;&nbsp;` filler so the body text doesn't leak into the inbox preview.
+- **Dark mode:** a `<style>` block with `@media (prefers-color-scheme: dark)` (Apple Mail, iOS) plus `[data-ogsc]` selectors (Outlook) that switch the background, card and text colors. Status colors stay readable on dark backgrounds. Gmail will partially invert colors itself; check that nothing becomes unreadable.
+- **Export-ready email:** uses the same frame, card and button, nothing else.
+- **Reminders settings previews** must render the new design (they already use an iframe).
+
 **Done when (tests):**
 - [ ] Each stage renders its opening and closing line; neither "Don't want these reminders" nor "Already paid? Thank you, just reply" appears anywhere in `resources/` or `tests/`.
 - [ ] With no payment link or instructions, the "How to pay" block and the reply-for-details line are absent.
@@ -754,6 +780,10 @@ Layout, top to bottom: greeting → opening line → summary box (unchanged) →
 - [ ] Digest: preheader shows the numbers; the "needs an invoice" flags and heading count; no separate "Invoice these soon" section; failed rows show no raw error; footer has the settings link.
 - [ ] Export email subject, body and button text match.
 - [ ] Manual: send yourself each Reminders test email (all four stages) and a digest; read them on a phone. List what you checked in AG notes.
+- [ ] `brand_color`: validated hex, used in client emails only, readable button text on both a light (`#fde047`) and a dark (`#111827`) color; owner emails stay indigo.
+- [ ] Status pill text matches the stage (`DUE IN 3 DAYS`, `DUE TODAY`, `{n} DAYS OVERDUE`); the invoice row appears only when set.
+- [ ] Digest shows the "Nothing overdue or due today." line when both totals are zero.
+- [ ] Manual design check, listed in AG notes: Gmail web, Gmail iOS/Android, Apple Mail (light + dark), Outlook web; 360px wide; a long business name, a long purchase title, and a 3-line payment instruction. Attach or describe screenshots of the client reminder (overdue) and the digest.
 - [ ] Larastan, Pint, full test suite green.
 
 **AG notes:**
