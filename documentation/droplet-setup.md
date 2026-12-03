@@ -65,13 +65,15 @@ Reboot if the upgrade asked for it: `# reboot`, then log back in as root.
 **In a new terminal on your computer**, confirm `ssh emvi@DROPLET_IP` works **and** `sudo whoami` prints `root`. Only then lock SSH down (still as root):
 
 ```bash
-# cat > /etc/ssh/sshd_config.d/99-hardening.conf <<'EOF'
+# cat > /etc/ssh/sshd_config.d/00-hardening.conf <<'EOF'
 PermitRootLogin no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 EOF
 # sshd -t && systemctl restart ssh
 ```
+
+The file is named `00-…` on purpose: SSH uses the **first** value it reads, and DigitalOcean's `50-cloud-init.conf` may turn password login back on. Check what SSH actually uses: `# sshd -T | grep -E '^(permitrootlogin|passwordauthentication|kbdinteractiveauthentication)'` must print `no` for all three.
 
 From now on, log in as `emvi` and use `sudo` for root commands.
 
