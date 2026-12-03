@@ -569,7 +569,7 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 
 
 ### Phase 9 — Explain Hub at sign-up, and work alongside real invoices
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** people sign up thinking Hub is an invoicing app. The login and sign-up pages must say what Hub is **before** an account exists, and Hub should help owners with their real invoicing (done elsewhere) instead of looking like a replacement for it. Approved by the owner. Do this after Phases 7 and 8 are approved.
 
@@ -654,6 +654,7 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 | 6 | 2026-12-03 | APPROVED | Re-review of commit `57e2bb7`. The starter-kit delete button and its components are gone from Profile (tested). `hub:prune-exports` runs daily and deletes exports older than 24h (tested). Emails are turned off synchronously when deletion is requested (tested), CSVs start with a BOM (tested), and wait times show in minutes. 86 tests, Larastan, Pint green. **V1 is code-complete.** What's left is the owner's ops checklist in the AG notes. |
 | 7 | 2026-12-03 | APPROVED | Commits `15c266d`. Basic auth with `hash_equals`; 404 when not configured; matches only by `Metadata.email_log_id` (no cross-tenant email matching, tested); idempotent with row locks; soft bounces ignored; recovery on email change; badge, callout and digest section. One nit and one process note below. |
 | 8 | 2026-12-03 | APPROVED | Commits `0477aac`, `6672fac`. Shared table layout with preheader and plain-text parts for all three emails; per-stage copy; second-overdue copy only after a sent overdue email; owner text is escaped inside the `{!! !!}` sentences; payment link `https`-only and instructions escaped with `nl2br(e())`; no Hub legal links in client emails; digest subject with counts, 10-row caps. Preview iframe fix is a nice touch. 93 tests, Larastan, Pint green. Carry-overs below. |
+| 9 | 2026-12-03 | APPROVED | Commit `49ceb60`. All four 7/8 carry-overs done and tested (Reply-To falls back to the owner; contact email required while reminders are on, enforced from both settings tabs; late bounce for an old address no longer flags the new one; mail `lang` uses the locale). Auth panel copy is exact, the compact version shows above the form below `lg`, the form keeps the `h1`, and the free-client count comes from config. Invoice number: authorized, trimmed, refused on void charges, logged, shown in reminder/digest/export. The digest section uses the shared `dueBetween` scope, is capped at 10, and alone is enough to send. Tooling kept out of the commit. 98 tests, Larastan, Pint green. Two small polish items below; the manual screen check is now on the owner. |
 
 **Phase 1 — required fixes**
 
@@ -741,4 +742,11 @@ After these, Phase 6 and V1 are done. Set Status to READY FOR REVIEW and stop.
 2. **A late bounce can flag a client's new address.** If the owner fixes a client's email and a bounce for the *old* address arrives afterwards, the webhook sets `email_bounced_at` on the corrected client and pauses reminders again. Only set it when `email_logs.recipient_email` equals the client's current `email` (case-insensitive); otherwise just update the log. One test.
 3. **Email `<html lang>`:** `components/mail/layout.blade.php` hardcodes `lang="en"`. Use the app locale.
 4. **Process:** the Phase 7 commit also changed `boost.json` and `.claude/skills/...` (removing Flux). Keep tooling changes in their own commit so phase commits only contain phase work.
+
+**Phase 9 — polish (small; do in one commit, no new phase needed)**
+
+1. **"Remind me to send invoices" does nothing while the daily email is off.** The section lives inside the digest, so with `digest_enabled` false the owner gets no reminder and no explanation. Disable the checkbox when the daily summary is off, with the hint *"Needs the daily summary email."* Saving keeps the stored value. One test.
+2. **Untranslated label:** `purchases/show` builds `'Invoice #'.$charge->invoice_number` in two places without `__()`. Use `__('Invoice #:number', ['number' => ...])`, as the emails do.
+
+The manual check of `/login` and `/register` (360px, tablet, desktop, light/dark) is moved to the owner's launch checklist.
 
