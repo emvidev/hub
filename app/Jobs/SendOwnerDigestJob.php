@@ -71,10 +71,8 @@ class SendOwnerDigestJob implements ShouldQueue
             $invoiceToSend = $workspace->invoice_reminders_enabled
                 ? Charge::query()
                     ->with(['purchase.client'])
-                    ->dueBetween($today->addDay(), $today->addDays(7))
-                    ->where(function ($query): void {
-                        $query->whereNull('invoice_number')->orWhere('invoice_number', '');
-                    })
+                    ->dueBetween($today, $today->addDays(7))
+                    ->whereNull('invoice_sent_at')
                     ->orderBy('due_date')
                     ->get()
                 : collect();

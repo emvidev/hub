@@ -80,24 +80,18 @@
         @endif
     </p>
 
-    <x-mail.card :stripe-color="$stripeColor">
-        <div style="margin-bottom: 10px;">
-            <x-mail.status-pill :status="$statusKey" :label="$pillLabel" />
-        </div>
-        <div class="mail-ink" style="margin: 0 0 16px; font-size: 32px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: #18181b; font-variant-numeric: tabular-nums;">
-            {{ $formattedAmount }}
-        </div>
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-            <x-mail.detail-row :label="__('Item')" :value="$purchaseTitle" />
-            @if ($periodFormatted)
-                <x-mail.detail-row :label="__('Period')" :value="$periodFormatted" />
-            @endif
-            <x-mail.detail-row :label="__('Due date')" :value="$dueSummaryBox" />
-            @if ($invoiceNumber)
-                <x-mail.detail-row :label="__('Invoice no.')" :value="$invoiceNumber" />
-            @endif
-        </table>
-    </x-mail.card>
+    <x-mail.payment-request-summary
+        :workspace-name="$workspace->name"
+        :client-business-name="$resolvedClientBusinessName"
+        :for-label="$forLabel"
+        :formatted-amount="$formattedAmount"
+        :due-summary-box="$dueSummaryBox"
+        :stripe-color="$stripeColor"
+        :status-key="$statusKey"
+        :pill-label="$pillLabel"
+        :invoice-number="$invoiceNumber"
+        :invoice-sent-date="$invoiceSentDate"
+    />
 
     @if ($paymentLink || $paymentInstructions)
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top: 22px;">

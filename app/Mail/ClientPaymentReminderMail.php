@@ -28,6 +28,12 @@ class ClientPaymentReminderMail extends Mailable
 
     public readonly string $paymentLabel;
 
+    public readonly string $forLabel;
+
+    public readonly string $resolvedClientBusinessName;
+
+    public readonly ?string $invoiceSentDate;
+
     public function __construct(
         public readonly Workspace $workspace,
         public readonly string $reminderType,
@@ -42,6 +48,8 @@ class ClientPaymentReminderMail extends Mailable
         public readonly ?string $emailLogId = null,
         public readonly ?string $invoiceNumber = null,
         public readonly string $chargeKind = Charge::KIND_RECURRING,
+        public readonly string $clientBusinessName = '',
+        public readonly ?CarbonImmutable $invoiceSentAt = null,
     ) {
         $localizedDue = $dueDate->toMutable();
         $localizedDue->locale(app()->getLocale());
@@ -62,6 +70,22 @@ class ClientPaymentReminderMail extends Mailable
             Charge::KIND_FULL => __('Payment for :title', ['title' => $this->purchaseTitle]),
             default => $this->purchaseTitle,
         };
+
+        $this->forLabel = match ($this->chargeKind) {
+            Charge::KIND_DEPOSIT => "{$this->purchaseTitle} · ".__('Deposit'),
+            Charge::KIND_BALANCE => "{$this->purchaseTitle} · ".__('Balance'),
+            default => $this->periodFormatted ? "{$this->purchaseTitle} · {$this->periodFormatted}" : $this->purchaseTitle,
+        };
+
+        $this->resolvedClientBusinessName = $this->clientBusinessName !== '' ? $this->clientBusinessName : $this->clientName;
+
+        if ($this->invoiceSentAt !== null) {
+            $localizedSent = $this->invoiceSentAt->timezone($this->workspace->timezone)->toMutable();
+            $localizedSent->locale(app()->getLocale());
+            $this->invoiceSentDate = $localizedSent->isoFormat('D MMM');
+        } else {
+            $this->invoiceSentDate = null;
+        }
     }
 
     public function envelope(): Envelope

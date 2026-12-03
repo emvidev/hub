@@ -11,7 +11,7 @@
         ->values();
     $dueSoonCount = $dueSoonMerged->count();
     $needInvoiceCount = $workspace->invoice_reminders_enabled
-        ? $dueSoonMerged->filter(fn ($charge): bool => $charge->invoice_number === null || $charge->invoice_number === '')->count()
+        ? $dueSoonMerged->filter(fn ($charge): bool => $charge->invoice_sent_at === null)->count()
         : 0;
     $deadlinesCount = $sections['deadlines']->count();
     $generatedCount = $sections['generated_yesterday']->count();
@@ -65,9 +65,9 @@
 {{ $dueSoonHeading }} ({{ $dueSoonCount }})
 @foreach ($dueSoonMerged->take(10) as $charge)
 @php
-    $needsInvoice = $workspace->invoice_reminders_enabled && ($charge->invoice_number === null || $charge->invoice_number === '');
+    $needsInvoice = $workspace->invoice_reminders_enabled && $charge->invoice_sent_at === null;
 @endphp
-- {{ $charge->purchase->title }}@if ($charge->kindLabel()) ({{ $charge->kindLabel() }})@endif ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due :date', ['date' => $formatShortDate($charge->due_date)]) }}@if ($needsInvoice) · {{ __('No invoice no. yet') }} ({{ route('purchases.show', ['purchase' => $charge->purchase, 'invoice' => $charge->id]) }})@endif
+- {{ $charge->purchase->title }}@if ($charge->kindLabel()) ({{ $charge->kindLabel() }})@endif ({{ $charge->purchase->client->displayName() }}): {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due :date', ['date' => $formatShortDate($charge->due_date)]) }}@if ($needsInvoice) · {{ __('Invoice not sent yet') }} ({{ route('purchases.show', ['purchase' => $charge->purchase, 'send-invoice' => $charge->id]) }})@endif
 
 @endforeach
 @if ($dueSoonCount > 10)
@@ -99,7 +99,7 @@
 @if ($failedCount > 0)
 {{ __('Failed client emails') }} ({{ $failedCount }})
 @foreach ($sections['failed_emails']->take(10) as $log)
-- {{ $log->client?->displayName() ?? $log->recipient_email }}: {{ __("the reminder for :title couldn't be delivered.", ['title' => $log->purchase?->title ?? __('a payment')]) }}
+- {{ $log->client?->displayName() ?? $log->recipient_email }}: {{ $log->type === \App\Models\EmailLog::TYPE_CLIENT_INVOICE ? __("Invoice couldn't be sent, please try again.") : __("the reminder for :title couldn't be delivered.", ['title' => $log->purchase?->title ?? __('a payment')]) }}
 @endforeach
 
 @endif

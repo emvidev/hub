@@ -41,6 +41,7 @@ class Charge extends Model
         'notes',
         'invoice_number',
         'invoice_number_set_at',
+        'invoice_sent_at',
     ];
 
     protected $attributes = [
@@ -68,6 +69,7 @@ class Charge extends Model
             'paid_at' => 'datetime',
             'voided_at' => 'datetime',
             'invoice_number_set_at' => 'datetime',
+            'invoice_sent_at' => 'datetime',
         ];
     }
 

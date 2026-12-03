@@ -7,7 +7,9 @@ use App\Actions\MarkChargePaid;
 use App\Actions\MarkChargeUnpaid;
 use App\Actions\PausePurchase;
 use App\Actions\ResumePurchase;
+use App\Actions\SetChargeInvoiceNumber;
 use App\Actions\UpdatePurchaseWorkStatus;
+use App\Jobs\SendClientInvoiceJob;
 use App\Models\Activity;
 use App\Models\Charge;
 use App\Models\EmailLog;
@@ -17,12 +19,15 @@ use App\Models\Workspace;
 use App\Services\ActivityLogger;
 use App\Services\ChargeGenerator;
 use App\Services\CurrentWorkspace;
+use App\Support\ActionRateLimiter;
 use App\Support\Currency;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -30,9 +35,12 @@ use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 new #[Title('Purchase details')] class extends Component
 {
+    use WithFileUploads;
+
     public Purchase $purchase;
 
     public bool $showEditModal = false;
@@ -58,6 +66,19 @@ new #[Title('Purchase details')] class extends Component
     #[Url]
     public ?string $invoice = null;
 
+    #[Url(as: 'send-invoice')]
+    public ?string $sendInvoiceQuery = null;
+
+    public bool $showSendInvoiceModal = false;
+
+    public ?string $sendInvoiceChargeId = null;
+
+    public string $sendInvoiceModalTitle = '';
+
+    public string $sendInvoiceNumber = '';
+
+    public mixed $invoicePdf = null;
+
     public ?string $initialInvoiceChargeId = null;
 
     public string $deadline = '';
@@ -78,6 +99,16 @@ new #[Title('Purchase details')] class extends Component
                 ->find($this->invoice);
             if ($target !== null) {
                 $this->initialInvoiceChargeId = $target->id;
+            }
+        }
+
+        if ($this->sendInvoiceQuery !== null && $this->sendInvoiceQuery !== '') {
+            $target = $this->purchase->charges()
+                ->whereNull('paid_at')
+                ->whereNull('voided_at')
+                ->find($this->sendInvoiceQuery);
+            if ($target !== null) {
+                $this->openSendInvoice($target->id);
             }
         }
     }
@@ -231,6 +262,98 @@ new #[Title('Purchase details')] class extends Component
 
         $this->refreshPurchase();
         $this->dispatch('notify', message: __('Work status updated.'));
+
+        if ($status === Purchase::WORK_DELIVERED) {
+            $deliveryCharge = $this->purchase->charges()
+                ->whereIn('kind', [Charge::KIND_FULL, Charge::KIND_BALANCE])
+                ->whereNull('paid_at')
+                ->whereNull('voided_at')
+                ->whereNull('invoice_sent_at')
+                ->first();
+
+            if ($deliveryCharge !== null) {
+                $this->openSendInvoice($deliveryCharge->id, afterDelivery: true);
+            }
+        }
+    }
+
+    public function openSendInvoice(string $chargeId, bool $afterDelivery = false): void
+    {
+        Gate::authorize('update', $this->purchase);
+
+        $charge = $this->purchase->charges()
+            ->whereNull('paid_at')
+            ->whereNull('voided_at')
+            ->findOrFail($chargeId);
+
+        $this->resetValidation();
+        $this->sendInvoiceChargeId = $charge->id;
+        $this->sendInvoiceNumber = $charge->invoice_number ?? '';
+        $this->invoicePdf = null;
+        $this->sendInvoiceModalTitle = $afterDelivery
+            ? __('Send the invoice for the balance?')
+            : __('Send invoice');
+        $this->showSendInvoiceModal = true;
+    }
+
+    public function sendInvoice(SetChargeInvoiceNumber $setInvoiceNumber): void
+    {
+        Gate::authorize('update', $this->purchase);
+        $workspace = $this->workspace();
+        $client = $this->purchase->client;
+
+        if (! is_string($client->email) || $client->email === '' || $client->email_bounced_at !== null) {
+            $this->addError('invoicePdf', __('Update the email first.'));
+
+            return;
+        }
+
+        $retryAfter = ActionRateLimiter::hitOrFail('send-invoice', $workspace->id, 30);
+        if ($retryAfter !== null) {
+            $minutes = ActionRateLimiter::minutesRemaining($retryAfter);
+            $this->addError('invoicePdf', trans_choice('Too many invoice sends. Please try again in :count minute.|Too many invoice sends. Please try again in :count minutes.', $minutes, ['count' => $minutes]));
+
+            return;
+        }
+
+        $validated = $this->validate([
+            'invoicePdf' => ['required', 'file', 'mimes:pdf', 'max:5120'],
+            'sendInvoiceNumber' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        $charge = $this->purchase->charges()
+            ->whereNull('paid_at')
+            ->whereNull('voided_at')
+            ->findOrFail((string) $this->sendInvoiceChargeId);
+
+        $actor = Auth::user();
+        $actorUser = $actor instanceof User ? $actor : null;
+
+        $trimmedNumber = trim((string) ($validated['sendInvoiceNumber'] ?? ''));
+        if ($trimmedNumber !== ($charge->invoice_number ?? '')) {
+            $setInvoiceNumber->handle($charge, $trimmedNumber !== '' ? $trimmedNumber : null, $actorUser);
+        }
+
+        $originalName = $this->invoicePdf->getClientOriginalName();
+        $storedPath = Storage::disk('local')->putFileAs('outgoing-invoices', $this->invoicePdf, (string) Str::ulid().'.pdf');
+
+        $log = EmailLog::withoutGlobalScope('workspace')->create([
+            'workspace_id' => $workspace->id,
+            'type' => EmailLog::TYPE_CLIENT_INVOICE,
+            'charge_id' => $charge->id,
+            'client_id' => $client->id,
+            'user_id' => $actorUser?->id,
+            'recipient_email' => (string) $client->email,
+            'attachment_name' => Str::limit($originalName, 255, ''),
+            'dedupe_key' => EmailLog::TYPE_CLIENT_INVOICE.':'.$charge->id.':'.Str::ulid(),
+            'status' => 'queued',
+        ]);
+
+        SendClientInvoiceJob::dispatch($log->id, (string) $storedPath);
+
+        $this->reset(['showSendInvoiceModal', 'sendInvoiceChargeId', 'sendInvoiceNumber', 'invoicePdf']);
+        $this->refreshPurchase();
+        $this->dispatch('notify', message: __('Invoice sent to :name', ['name' => $client->greetingName()]));
     }
 
     public function toggleReminders(ActivityLogger $activityLogger): void
@@ -785,6 +908,15 @@ new #[Title('Purchase details')] class extends Component
         </x-ui.callout>
     @enderror
 
+    @php
+        $latestInvoiceLog = $this->emailLogs->firstWhere('type', \App\Models\EmailLog::TYPE_CLIENT_INVOICE);
+    @endphp
+    @if ($latestInvoiceLog !== null && $latestInvoiceLog->status === 'failed')
+        <x-ui.callout color="red" :heading="__('Invoice delivery failed')">
+            {{ __("Invoice couldn't be sent, please try again.") }}
+        </x-ui.callout>
+    @endif
+
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="flex flex-col gap-6 lg:col-span-2">
             {{-- Charges / Payments --}}
@@ -872,6 +1004,9 @@ new #[Title('Purchase details')] class extends Component
                                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                                         >{{ __('Mark unpaid') }}</x-ui.button>
                                     @elseif (! $isVoided)
+                                        <x-ui.button size="sm" variant="outline" icon="paper-plane" wire:click="openSendInvoice('{{ $charge->id }}')">
+                                            {{ $charge->invoice_sent_at !== null ? __('Send again') : __('Send invoice') }}
+                                        </x-ui.button>
                                         <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
                                             {{ __('Mark received') }}
                                         </x-ui.button>
@@ -968,9 +1103,19 @@ new #[Title('Purchase details')] class extends Component
                                                     {{ __('Mark unpaid') }}
                                                 </x-ui.button>
                                             @elseif (! $isVoided)
-                                                <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
-                                                    {{ __('Mark received') }}
-                                                </x-ui.button>
+                                                <div class="inline-flex items-center justify-end gap-2">
+                                                    @if ($charge->invoice_sent_at !== null)
+                                                        <span class="text-xs text-ink-muted">
+                                                            {{ __('Invoice sent :date', ['date' => $charge->invoice_sent_at->timezone($this->workspace()->timezone)->format('j M')]) }}
+                                                        </span>
+                                                    @endif
+                                                    <x-ui.button size="sm" variant="outline" icon="paper-plane" wire:click="openSendInvoice('{{ $charge->id }}')">
+                                                        {{ $charge->invoice_sent_at !== null ? __('Send again') : __('Send invoice') }}
+                                                    </x-ui.button>
+                                                    <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
+                                                        {{ __('Mark received') }}
+                                                    </x-ui.button>
+                                                </div>
                                             @else
                                                 <span class="text-xs text-ink-muted">—</span>
                                             @endif
@@ -1246,6 +1391,7 @@ new #[Title('Purchase details')] class extends Component
         </form>
     </x-ui.modal>
 
+    @include('partials.send-invoice-modal')
     <livewire:pages::charges.invoice-number-editor :initial-charge-id="$initialInvoiceChargeId" />
     <x-ui.confirm-modal />
 </div>

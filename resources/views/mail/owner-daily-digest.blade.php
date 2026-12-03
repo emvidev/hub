@@ -14,7 +14,7 @@
         ->values();
     $dueSoonCount = $dueSoonMerged->count();
     $needInvoiceCount = $workspace->invoice_reminders_enabled
-        ? $dueSoonMerged->filter(fn ($charge): bool => $charge->invoice_number === null || $charge->invoice_number === '')->count()
+        ? $dueSoonMerged->filter(fn ($charge): bool => $charge->invoice_sent_at === null)->count()
         : 0;
     $deadlinesCount = $sections['deadlines']->count();
     $generatedCount = $sections['generated_yesterday']->count();
@@ -160,17 +160,17 @@
         <x-mail.section-table :heading="$dueSoonHeading" :count="$dueSoonCount">
             @foreach ($dueSoonMerged->take(10) as $index => $charge)
                 @php
-                    $needsInvoice = $workspace->invoice_reminders_enabled && ($charge->invoice_number === null || $charge->invoice_number === '');
+                    $needsInvoice = $workspace->invoice_reminders_enabled && $charge->invoice_sent_at === null;
                 @endphp
                 <tr>
                     <td class="mail-divider" style="padding: 12px 16px;{{ $index > 0 ? ' border-top: 1px solid #f4f4f5;' : '' }}">
-                        <a href="{{ $needsInvoice ? route('purchases.show', ['purchase' => $charge->purchase, 'invoice' => $charge->id]) : route('purchases.show', $charge->purchase) }}" class="mail-ink" style="font-size: 14px; font-weight: 600; color: #18181b; text-decoration: none;">
+                        <a href="{{ $needsInvoice ? route('purchases.show', ['purchase' => $charge->purchase, 'send-invoice' => $charge->id]) : route('purchases.show', $charge->purchase) }}" class="mail-ink" style="font-size: 14px; font-weight: 600; color: #18181b; text-decoration: none;">
                             {{ $charge->purchase->title }}@if ($charge->kindLabel()) · {{ $charge->kindLabel() }}@endif
                         </a>
                         <div class="mail-muted" style="margin-top: 2px; font-size: 12px; color: #71717a;">
                             {{ $charge->purchase->client->displayName() }}
                             @if ($needsInvoice)
-                                <a href="{{ route('purchases.show', ['purchase' => $charge->purchase, 'invoice' => $charge->id]) }}" style="color: #d97706; font-weight: 600; text-decoration: none;"> &middot; {{ __('No invoice no. yet') }}</a>
+                                <a href="{{ route('purchases.show', ['purchase' => $charge->purchase, 'send-invoice' => $charge->id]) }}" style="color: #d97706; font-weight: 600; text-decoration: none;"> &middot; {{ __('Invoice not sent yet') }}</a>
                             @endif
                         </div>
                     </td>
@@ -272,7 +272,11 @@
                             <strong class="mail-ink" style="color: #18181b;">{{ $log->recipient_email }}:</strong>
                         @endif
                         <span class="mail-ink" style="color: #18181b;">
-                            {{ __("the reminder for :title couldn't be delivered.", ['title' => $failedPurchase?->title ?? __('a payment')]) }}
+                            @if ($log->type === \App\Models\EmailLog::TYPE_CLIENT_INVOICE)
+                                {{ __("Invoice couldn't be sent, please try again.") }}
+                            @else
+                                {{ __("the reminder for :title couldn't be delivered.", ['title' => $failedPurchase?->title ?? __('a payment')]) }}
+                            @endif
                         </span>
                     </td>
                 </tr>

@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
+/**
+ * @property array<string, mixed>|null $properties
+ */
 class Activity extends Model
 {
     /** @use HasFactory<ActivityFactory> */
@@ -45,6 +48,11 @@ class Activity extends Model
 
     public function label(): string
     {
+        $props = $this->properties;
+        if (in_array($this->event, ['invoice.sent', 'purchase.delivered'], true) && is_array($props) && is_string($props['message'] ?? null)) {
+            return $props['message'];
+        }
+
         return match ($this->event) {
             'charge.invoice_number_set' => __('Invoice number updated'),
             'charge.marked_paid', 'charge.paid' => __('Payment marked received'),
@@ -59,7 +67,9 @@ class Activity extends Model
             'purchase.cancelled' => __('Purchase cancelled'),
             'purchase.ended' => __('Purchase ended'),
             'purchase.work_status_changed' => __('Work status updated'),
+            'purchase.delivered' => __('Work delivered'),
             'purchase.reminders_toggled' => __('Reminders updated'),
+            'invoice.sent' => __('Invoice sent'),
             'email.sent' => __('Reminder email sent'),
             'email.bounced' => __('Email bounced'),
             'email.complained' => __('Email marked as spam'),

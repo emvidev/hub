@@ -118,6 +118,10 @@ class SendClientReminderJob implements ShouldQueue
                 emailLogId: $log->id,
                 invoiceNumber: $charge->invoice_number,
                 chargeKind: $charge->kind,
+                clientBusinessName: $client->displayName(),
+                invoiceSentAt: $charge->invoice_sent_at !== null
+                    ? CarbonImmutable::parse($charge->invoice_sent_at)
+                    : null,
             ));
 
             $log->update([

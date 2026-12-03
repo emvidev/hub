@@ -14,6 +14,8 @@ class EmailLog extends Model
     /** @use HasFactory<EmailLogFactory> */
     use BelongsToWorkspace, HasFactory, HasUlids;
 
+    public const TYPE_CLIENT_INVOICE = 'client_invoice';
+
     protected $fillable = [
         'workspace_id',
         'type',
@@ -21,6 +23,7 @@ class EmailLog extends Model
         'client_id',
         'user_id',
         'recipient_email',
+        'attachment_name',
         'dedupe_key',
         'provider_message_id',
         'status',

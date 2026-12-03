@@ -78,6 +78,14 @@ Artisan::command('hub:prune-exports', function (): void {
         }
     }
 
+    $localDisk = Storage::disk('local');
+    foreach ($localDisk->allFiles('outgoing-invoices') as $path) {
+        if ($localDisk->lastModified($path) < $cutoff) {
+            $localDisk->delete($path);
+            $deleted++;
+        }
+    }
+
     $this->info("Pruned {$deleted} expired export(s).");
 })->purpose('Delete workspace export archives older than 24 hours');
 

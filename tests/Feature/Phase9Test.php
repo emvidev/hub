@@ -304,6 +304,7 @@ it('lists uninvoiced upcoming charges in digest when invoice_reminders_enabled i
         'currency' => 'USD',
         'due_date' => '2025-05-14',
         'invoice_number' => 'INV-99',
+        'invoice_sent_at' => now(),
     ]);
 
     $log = EmailLog::withoutGlobalScope('workspace')->create([
@@ -322,7 +323,7 @@ it('lists uninvoiced upcoming charges in digest when invoice_reminders_enabled i
 
         return $mail->sections['invoice_to_send']->count() === 1
             && str_contains($html, 'Due in next 7 days (1 needs an invoice)')
-            && str_contains($html, 'No invoice no. yet');
+            && str_contains($html, 'Invoice not sent yet');
     });
 
     // When invoice items are the only content on OwnerDailyDigestMail, subject uses invoices to send count

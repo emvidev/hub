@@ -27,15 +27,15 @@
 {{ __("Our records show that your payment for :title, due on :date, hasn't been received yet.", ['title' => $purchaseTitle, 'date' => $dueLongSentence]) }}
 @endif
 
-{{ __('Item') }}: {{ $purchaseTitle }}
-@if ($periodFormatted)
-{{ __('Period') }}: {{ $periodFormatted }}
-@endif
-{{ __('Amount') }}: {{ $formattedAmount }}
-{{ __('Due date') }}: {{ $dueSummaryBox }}
-@if ($invoiceNumber)
-{{ __('Invoice no.') }}: {{ $invoiceNumber }}
-@endif
+<x-mail.payment-request-summary-text
+    :workspace-name="$workspace->name"
+    :client-business-name="$resolvedClientBusinessName"
+    :for-label="$forLabel"
+    :formatted-amount="$formattedAmount"
+    :due-summary-box="$dueSummaryBox"
+    :invoice-number="$invoiceNumber"
+    :invoice-sent-date="$invoiceSentDate"
+/>
 
 @if ($paymentLink)
 {{ __('Pay :amount', ['amount' => $formattedAmount]) }}: {{ $paymentLink }}

@@ -25,6 +25,7 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->string('invoice_number', 50)->nullable();
             $table->timestamp('invoice_number_set_at')->nullable();
+            $table->timestamp('invoice_sent_at')->nullable();
             $table->timestamps();
 
             $table->unique(['purchase_id', 'sequence']);
