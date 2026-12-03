@@ -15,6 +15,10 @@
             };
             $mobileTitle = $title ?? ($isHome ? ($sidebarWorkspace?->name ?? __('Dashboard')) : config('app.name', 'Hub'));
             $isMoreActive = request()->routeIs(['catalog.*', 'workspace.settings', 'settings.reminders', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit']);
+            $supportEmail = config('hub.support_email');
+            $feedbackHref = is_string($supportEmail) && $supportEmail !== ''
+                ? 'mailto:'.$supportEmail.'?subject='.rawurlencode('Hub feedback').'&body='.rawurlencode('Workspace: '.($sidebarWorkspace?->name ?? 'Hub'))
+                : null;
         @endphp
 
         <div x-data="{ moreOpen: false }" class="min-h-screen lg:flex">
@@ -59,7 +63,7 @@
                         @endforeach
                     </div>
 
-                    <div class="mt-auto border-t border-border-subtle pt-3">
+                    <div class="mt-auto space-y-1 border-t border-border-subtle pt-3">
                         @php($settingsActive = request()->routeIs(['workspace.settings', 'settings.reminders', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit']))
                         <a
                             href="{{ route('workspace.settings') }}"
@@ -74,6 +78,15 @@
                             <x-ui.icon name="gear" class="mr-3 w-4 text-center" />
                             <span>{{ __('Settings') }}</span>
                         </a>
+                        @if ($feedbackHref)
+                            <a
+                                href="{{ $feedbackHref }}"
+                                class="flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-ink"
+                            >
+                                <x-ui.icon name="paper-plane" class="mr-3 w-4 text-center" />
+                                <span>{{ __('Send feedback') }}</span>
+                            </a>
+                        @endif
                     </div>
                 </nav>
 
@@ -217,6 +230,12 @@
                             <x-ui.icon name="gear" class="w-4 text-center text-ink-muted" />
                             <span>{{ __('Settings') }}</span>
                         </a>
+                        @if ($feedbackHref)
+                            <a href="{{ $feedbackHref }}" x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
+                                <x-ui.icon name="paper-plane" class="w-4 text-center text-ink-muted" />
+                                <span>{{ __('Send feedback') }}</span>
+                            </a>
+                        @endif
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30">

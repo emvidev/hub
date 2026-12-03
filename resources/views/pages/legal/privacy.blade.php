@@ -1,8 +1,27 @@
+@php
+    $raw = file_get_contents(resource_path('legal/privacy.md')) ?: '';
+    $lines = preg_split('/\r\n|\r|\n/', trim($raw)) ?: [];
+    $lastUpdated = null;
+    if (isset($lines[0]) && str_starts_with($lines[0], 'Last updated:')) {
+        $lastUpdated = trim(substr($lines[0], strlen('Last updated:')));
+        array_shift($lines);
+    }
+    $bodyHtml = \Illuminate\Support\Str::markdown(implode("\n", $lines), [
+        'html_input' => 'escape',
+        'allow_unsafe_links' => false,
+    ]);
+@endphp
 <x-layouts::auth :title="__('Privacy Policy')">
-    <div class="mx-auto flex max-w-2xl flex-col gap-4 text-sm text-zinc-700 dark:text-zinc-300">
-        <x-ui.heading size="xl" level="1">{{ __('Privacy Policy') }}</x-ui.heading>
-        <p>{{ __('Hub stores only the workspace, client, purchase, payment, and email delivery records needed to operate payment tracking and send reminders on your behalf.') }}</p>
-        <p>{{ __('You can export a copy of your workspace data or permanently delete your account and all associated workspace records at any time from Settings → Data.') }}</p>
-        <p><a href="{{ route('home') }}" class="font-medium text-indigo-600 hover:underline dark:text-indigo-400">{{ __('Back to Hub') }}</a></p>
+    <div class="mx-auto flex max-w-2xl flex-col gap-4 text-sm text-ink-muted">
+        <div>
+            <x-ui.heading size="xl" level="1">{{ __('Privacy Policy') }}</x-ui.heading>
+            @if ($lastUpdated)
+                <p class="mt-1 text-xs text-ink-muted">{{ __('Last updated: :date', ['date' => $lastUpdated]) }}</p>
+            @endif
+        </div>
+        <div class="space-y-4 leading-relaxed text-ink [&_blockquote]:rounded-xl [&_blockquote]:border [&_blockquote]:border-border-subtle [&_blockquote]:bg-surface-subtle [&_blockquote]:px-4 [&_blockquote]:py-3 [&_blockquote]:text-xs [&_blockquote]:text-ink-muted">
+            {!! $bodyHtml !!}
+        </div>
+        <p><a href="{{ route('home') }}" class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">{{ __('Back to Hub') }}</a></p>
     </div>
 </x-layouts::auth>

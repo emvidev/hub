@@ -298,7 +298,7 @@ new #[Title('Clients')] class extends Component
         $this->resetValidation();
     }
 
-    private function workspace(): Workspace
+    public function workspace(): Workspace
     {
         return app(CurrentWorkspace::class)->get() ?? abort(404);
     }
@@ -321,12 +321,14 @@ new #[Title('Clients')] class extends Component
     @if (! $this->canCreateClient && $this->clientLimit !== null)
         <x-ui.callout color="amber" :heading="__('Free plan limit reached')">
             {{ __('You have reached the limit of :limit active clients. Archive unused clients to add new ones.', ['limit' => $this->clientLimit]) }}
+            <x-ui.upgrade-contact :workspace="$this->workspace()" class="ml-1" />
         </x-ui.callout>
     @endif
 
     @error('limit')
         <x-ui.callout color="amber" :heading="__('Free plan limit reached')">
             {{ $message }}
+            <x-ui.upgrade-contact :workspace="$this->workspace()" class="ml-1" />
         </x-ui.callout>
     @enderror
 

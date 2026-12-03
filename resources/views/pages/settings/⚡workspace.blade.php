@@ -2,6 +2,7 @@
 
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
+use App\Services\PlanEntitlements;
 use App\Support\Currency;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -131,7 +132,35 @@ new #[Title('Workspace settings')] class extends Component
             ->all();
     }
 
-    private function workspace(): Workspace
+    /**
+     * @return array{
+     *     planLabel: string,
+     *     clientsUsage: int,
+     *     clientsLimit: int|null,
+     *     catalogUsage: int,
+     *     catalogLimit: int|null,
+     *     purchasesUsage: int,
+     *     purchasesLimit: int|null,
+     * }
+     */
+    #[Computed]
+    public function planUsage(): array
+    {
+        $workspace = $this->workspace();
+        $entitlements = app(PlanEntitlements::class);
+
+        return [
+            'planLabel' => ucfirst((string) $workspace->plan).' '.__('plan'),
+            'clientsUsage' => $entitlements->usage($workspace, 'clients'),
+            'clientsLimit' => $entitlements->limit($workspace, 'clients'),
+            'catalogUsage' => $entitlements->usage($workspace, 'catalog_items'),
+            'catalogLimit' => $entitlements->limit($workspace, 'catalog_items'),
+            'purchasesUsage' => $entitlements->usage($workspace, 'active_purchases'),
+            'purchasesLimit' => $entitlements->limit($workspace, 'active_purchases'),
+        ];
+    }
+
+    public function workspace(): Workspace
     {
         return app(CurrentWorkspace::class)->get() ?? abort(404);
     }
@@ -216,6 +245,19 @@ new #[Title('Workspace settings')] class extends Component
                     @endforeach
                 </x-ui.select>
                 <x-ui.text size="xs">{{ __('Used to calculate due dates, overdue status, and daily email timing.') }}</x-ui.text>
+            </div>
+
+            <div class="rounded-xl border border-border-subtle bg-surface-subtle/50 p-4">
+                <p class="text-sm font-medium text-ink">{{ __('Plan') }}</p>
+                <p class="mt-1 text-sm tabular-nums text-ink-muted">
+                    {{ $this->planUsage['planLabel'] }}
+                    · {{ __(':used of :limit clients', ['used' => $this->planUsage['clientsUsage'], 'limit' => $this->planUsage['clientsLimit'] ?? '∞']) }}
+                    · {{ __(':used of :limit catalog items', ['used' => $this->planUsage['catalogUsage'], 'limit' => $this->planUsage['catalogLimit'] ?? '∞']) }}
+                    · {{ __(':used of :limit active purchases', ['used' => $this->planUsage['purchasesUsage'], 'limit' => $this->planUsage['purchasesLimit'] ?? '∞']) }}
+                </p>
+                <div class="mt-2 text-sm">
+                    <x-ui.upgrade-contact :workspace="$this->workspace()" />
+                </div>
             </div>
 
             <div class="flex justify-end border-t border-zinc-200 pt-5 dark:border-zinc-800">

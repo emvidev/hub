@@ -132,7 +132,7 @@ new #[Title('Catalog item')] class extends Component
         $this->defaultFrequency = $this->catalogItem->default_frequency ?? 'monthly';
     }
 
-    private function workspace(): Workspace
+    public function workspace(): Workspace
     {
         return app(CurrentWorkspace::class)->get() ?? abort(404);
     }
@@ -257,6 +257,7 @@ new #[Title('Catalog item')] class extends Component
     @error('limit')
         <x-ui.callout color="amber" :heading="__('Free plan limit reached')">
             {{ $message }}
+            <x-ui.upgrade-contact :workspace="$this->workspace()" class="ml-1" />
         </x-ui.callout>
     @enderror
 

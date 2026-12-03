@@ -4,8 +4,12 @@ namespace App\Providers;
 
 use App\Services\CurrentWorkspace;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -25,6 +29,44 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureAuthEmails();
+    }
+
+    protected function configureAuthEmails(): void
+    {
+        VerifyEmail::toMailUsing(function (object $notifiable, string $url): MailMessage {
+            $name = isset($notifiable->name) && is_string($notifiable->name) && $notifiable->name !== ''
+                ? $notifiable->name
+                : __('there');
+            $expireMinutes = (int) config('auth.verification.expire', 60);
+
+            return (new MailMessage)
+                ->subject(__('Confirm your email for Hub'))
+                ->view(['mail.verify-email', 'mail.verify-email-text'], [
+                    'name' => $name,
+                    'url' => $url,
+                    'expireMinutes' => $expireMinutes,
+                ]);
+        });
+
+        ResetPassword::toMailUsing(function (object $notifiable, string $token): MailMessage {
+            $email = method_exists($notifiable, 'getEmailForPasswordReset')
+                ? $notifiable->getEmailForPasswordReset()
+                : '';
+            $url = url(route('password.reset', [
+                'token' => $token,
+                'email' => $email,
+            ], false));
+            $broker = (string) config('auth.defaults.passwords', 'users');
+            $expireMinutes = (int) config("auth.passwords.{$broker}.expire", 60);
+
+            return (new MailMessage)
+                ->subject(__('Reset your Hub password'))
+                ->view(['mail.reset-password', 'mail.reset-password-text'], [
+                    'url' => $url,
+                    'expireMinutes' => $expireMinutes,
+                ]);
+        });
     }
 
     /**
@@ -33,6 +75,10 @@ class AppServiceProvider extends ServiceProvider
     protected function configureDefaults(): void
     {
         Date::use(CarbonImmutable::class);
+
+        if (app()->isProduction()) {
+            URL::forceScheme('https');
+        }
 
         DB::prohibitDestructiveCommands(
             app()->isProduction(),

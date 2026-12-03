@@ -870,7 +870,7 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 
 
 ### Phase 13 — Launch readiness
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
 **Why:** the features are done, but what a real person sees on a real server was never covered: Laravel-branded auth emails, default error pages, HTTPS behind a proxy, a seeder with a known password, and no production settings template. Plus three small things the owner needs to run the launch: a way for users to reach them, a next step at the free limit, and usage numbers. Do the "Phases 11 & 12 — polish" items first if they aren't done. Use the Phase 11/12 design (tokens, mail components, ink accent) for everything here.
 
@@ -945,18 +945,20 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 **Not in scope:** payments, paid plans or checkout; an admin panel; in-app chat or feedback forms; analytics scripts or cookies.
 
 **Done when:**
-- [ ] Verify and reset emails use the Hub layout and copy, with plain-text versions; no "Laravel" in any email or page title.
-- [ ] Custom 403/404/419/429/500/503 pages; 500/503 render without the database.
-- [ ] Trusted proxies set; a signed export URL validates behind `X-Forwarded-Proto: https`; HTTPS forced in production.
-- [ ] The seeder refuses to run in production.
-- [ ] `.env.production.example` and `documentation/launch-checklist.md` exist and match what the app needs.
-- [ ] Feedback link and upgrade contact appear only when `SUPPORT_EMAIL` is set; the plan card shows correct usage.
-- [ ] `hub:stats` and the weekly admin email work and contain counts only.
-- [ ] Legal pages render from Markdown.
-- [ ] Larastan, Pint, full test suite green; `npm run build` passes.
+- [x] Verify and reset emails use the Hub layout and copy, with plain-text versions; no "Laravel" in any email or page title.
+- [x] Custom 403/404/419/429/500/503 pages; 500/503 render without the database.
+- [x] Trusted proxies set; a signed export URL validates behind `X-Forwarded-Proto: https`; HTTPS forced in production.
+- [x] The seeder refuses to run in production.
+- [x] `.env.production.example` and `documentation/launch-checklist.md` exist and match what the app needs.
+- [x] Feedback link and upgrade contact appear only when `SUPPORT_EMAIL` is set; the plan card shows correct usage.
+- [x] `hub:stats` and the weekly admin email work and contain counts only.
+- [x] Legal pages render from Markdown.
+- [x] Larastan, Pint, full test suite green; `npm run build` passes.
 
 **AG notes:**
-> 
+> - **Phases 11 & 12 polish** committed in `f0c837a` (five-status payment labels `Received`/`Upcoming`/`{n} days overdue`/`Due today`, `Payments` heading, `Mark unpaid` row button, compact dashboard empty states + single "All caught up" card, empty amount field with `1500` placeholder, `IDR` zero-fraction formatting, `white-space: nowrap` on mail detail labels).
+> - **Phase 13** implemented: Hub-branded VerifyEmail & ResetPassword notifications (HTML + plain-text) in `AppServiceProvider`, `.env.example` `APP_NAME=Hub`, standalone `errors/{layout,403,404,419,429,500,503}.blade.php`, trusted proxies in `bootstrap/app.php` + `URL::forceScheme('https')` in production, production guard in `DatabaseSeeder`, `.env.production.example`, `documentation/launch-checklist.md`, `config/hub.php` (`SUPPORT_EMAIL` / `HUB_ADMIN_EMAIL`), "Send feedback" + upgrade links + Workspace Plan card, `hub:stats {--email}` + Monday 08:00 schedule, and Markdown legal pages (`resources/legal/{terms,privacy}.md`).
+> - Verified `npm run build`, Pint, Larastan (`0` errors), and Pest (`118` tests, `1097` assertions).
 
 ------------------------------------------------------------------------
 

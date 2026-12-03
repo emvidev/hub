@@ -1,12 +1,15 @@
 <?php
 
+use App\Mail\AdminUsageReportMail;
 use App\Models\Workspace;
 use App\Services\ChargeGenerator;
 use App\Services\CurrentWorkspace;
 use App\Services\EmailDispatcher;
+use App\Services\UsageStatsCollector;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 
@@ -73,3 +76,35 @@ Artisan::command('hub:prune-exports', function (): void {
 })->purpose('Delete workspace export archives older than 24 hours');
 
 Schedule::command('hub:prune-exports')->daily()->withoutOverlapping()->onOneServer();
+
+Artisan::command('hub:stats {--email : Send the weekly usage report email to HUB_ADMIN_EMAIL if configured}', function (UsageStatsCollector $collector): void {
+    $stats = $collector->collect();
+
+    $rows = [
+        ['Users (total / verified)', "{$stats['users_total']} / {$stats['users_verified']}"],
+        ['New users (7d / 30d)', "{$stats['users_new_7d']} / {$stats['users_new_30d']}"],
+        ['Workspaces (total / with purchase / active 7d)', "{$stats['workspaces_total']} / {$stats['workspaces_with_purchase']} / {$stats['workspaces_active_7d']}"],
+        ['Clients', (string) $stats['clients_total']],
+        ['Purchases (total / one-time / recurring)', "{$stats['purchases_total']} / {$stats['purchases_one_time']} / {$stats['purchases_recurring']}"],
+        ['Payments received (7d)', (string) $stats['payments_received_7d']],
+        ['Client reminders sent (7d / 30d)', "{$stats['client_reminders_7d']} / {$stats['client_reminders_30d']}"],
+        ['Bounces / complaints (30d)', "{$stats['bounces_30d']} / {$stats['complaints_30d']}"],
+        ['Owner digests sent (7d)', (string) $stats['digests_7d']],
+    ];
+
+    $this->table(['Metric', 'Count'], $rows);
+
+    $adminEmail = config('hub.admin_email');
+    if ($this->option('email') && is_string($adminEmail) && $adminEmail !== '') {
+        $dateLabel = CarbonImmutable::now((string) config('app.timezone', 'UTC'))->isoFormat('MMM D, YYYY');
+        Mail::to($adminEmail)->send(new AdminUsageReportMail($stats, $dateLabel));
+        $this->info("Usage report sent to {$adminEmail}.");
+    }
+})->purpose('Display aggregate Hub usage counts (no PII) and optionally email HUB_ADMIN_EMAIL');
+
+Schedule::command('hub:stats --email')
+    ->weeklyOn(1, '08:00')
+    ->timezone((string) config('app.timezone', 'UTC'))
+    ->when(fn (): bool => filled(config('hub.admin_email')))
+    ->withoutOverlapping()
+    ->onOneServer();

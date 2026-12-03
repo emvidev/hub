@@ -14,6 +14,12 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->isProduction()) {
+            $this->command?->error('DatabaseSeeder cannot run in production.');
+
+            return;
+        }
+
         $owner = User::factory()->create([
             'name' => 'Demo Owner',
             'email' => 'owner@hub.test',

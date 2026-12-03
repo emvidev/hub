@@ -306,7 +306,7 @@ new #[Title('Purchases')] class extends Component
         $this->resetValidation();
     }
 
-    private function workspace(): Workspace
+    public function workspace(): Workspace
     {
         return app(CurrentWorkspace::class)->get() ?? abort(404);
     }
@@ -325,6 +325,7 @@ new #[Title('Purchases')] class extends Component
     @if (! $this->canCreatePurchase && $this->purchaseLimit !== null)
         <x-ui.callout color="amber" :heading="__('Free plan limit reached')">
             {{ __('You have reached the limit of :limit active purchases. End or cancel completed purchases to record new ones.', ['limit' => $this->purchaseLimit]) }}
+            <x-ui.upgrade-contact :workspace="$this->workspace()" class="ml-1" />
         </x-ui.callout>
     @endif
 
