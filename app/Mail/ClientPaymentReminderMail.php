@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Workspace;
+use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -14,16 +15,42 @@ class ClientPaymentReminderMail extends Mailable
 {
     use Queueable, SerializesModels;
 
+    public readonly string $preheader;
+
+    public readonly string $dueShortSubject;
+
+    public readonly string $dueLongSentence;
+
+    public readonly string $dueSummaryBox;
+
+    public readonly string $overdueShortSubject;
+
     public function __construct(
         public readonly Workspace $workspace,
         public readonly string $reminderType,
         public readonly string $clientName,
         public readonly string $purchaseTitle,
         public readonly string $formattedAmount,
-        public readonly string $dueDateFormatted,
+        public readonly CarbonImmutable $dueDate,
+        public readonly string $stage = 'd-3',
+        public readonly int $daysOverdue = 0,
+        public readonly bool $isSecondOverdue = false,
         public readonly ?string $periodFormatted = null,
         public readonly ?string $emailLogId = null,
-    ) {}
+    ) {
+        $localizedDue = $dueDate->toMutable();
+        $localizedDue->locale(app()->getLocale());
+        $this->dueShortSubject = $localizedDue->isoFormat('ddd, MMM D');
+        $this->overdueShortSubject = $localizedDue->isoFormat('MMM D');
+        $this->dueLongSentence = $localizedDue->isoFormat('dddd, MMMM D');
+        $this->dueSummaryBox = $localizedDue->isoFormat('ddd, MMM D, YYYY');
+
+        $this->preheader = match ($this->stage) {
+            'd-3' => "{$this->workspace->name} · {$this->purchaseTitle}",
+            'd0' => "{$this->workspace->name} · ".__('due today'),
+            default => "{$this->workspace->name} · ".trans_choice(':count day overdue|:count days overdue', max(1, $this->daysOverdue), ['count' => max(1, $this->daysOverdue)]),
+        };
+    }
 
     public function envelope(): Envelope
     {
@@ -32,10 +59,23 @@ class ClientPaymentReminderMail extends Mailable
             ? [new Address($this->workspace->contact_email, $this->workspace->name)]
             : [];
 
-        $subject = match ($this->reminderType) {
-            'client_due_soon' => __('Upcoming payment reminder: :title', ['title' => $this->purchaseTitle]),
-            'client_due_today' => __('Payment due today: :title', ['title' => $this->purchaseTitle]),
-            default => __('Overdue payment reminder: :title', ['title' => $this->purchaseTitle]),
+        $subject = match (true) {
+            $this->stage === 'd-3' => __('Upcoming payment: :amount due :date', [
+                'amount' => $this->formattedAmount,
+                'date' => $this->dueShortSubject,
+            ]),
+            $this->stage === 'd0' => __('Payment due today: :amount for :title', [
+                'amount' => $this->formattedAmount,
+                'title' => $this->purchaseTitle,
+            ]),
+            $this->isSecondOverdue => __('Second reminder: :amount was due :date', [
+                'amount' => $this->formattedAmount,
+                'date' => $this->overdueShortSubject,
+            ]),
+            default => __('Payment reminder: :amount was due :date', [
+                'amount' => $this->formattedAmount,
+                'date' => $this->overdueShortSubject,
+            ]),
         };
 
         return new Envelope(
@@ -51,6 +91,7 @@ class ClientPaymentReminderMail extends Mailable
     {
         return new Content(
             view: 'mail.client-payment-reminder',
+            text: 'mail.client-payment-reminder-text',
         );
     }
 }

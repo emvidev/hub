@@ -29,6 +29,7 @@ class ExportWorkspaceData
             throw new RuntimeException("Unable to create export archive at [{$absolutePath}].");
         }
 
+        $zip->addFromString('workspace.csv', $this->workspaceCsv($workspace));
         $zip->addFromString('clients.csv', $this->clientsCsv($workspace));
         $zip->addFromString('catalog_items.csv', $this->catalogItemsCsv($workspace));
         $zip->addFromString('purchases.csv', $this->purchasesCsv($workspace));
@@ -37,6 +38,22 @@ class ExportWorkspaceData
         $zip->close();
 
         return $relativePath;
+    }
+
+    private function workspaceCsv(Workspace $workspace): string
+    {
+        return $this->buildCsv(
+            ['id', 'name', 'currency', 'timezone', 'contact_email', 'payment_instructions', 'payment_link'],
+            [[
+                $workspace->id,
+                $workspace->name,
+                $workspace->currency,
+                $workspace->timezone,
+                $workspace->contact_email,
+                $workspace->payment_instructions,
+                $workspace->payment_link,
+            ]],
+        );
     }
 
     private function clientsCsv(Workspace $workspace): string

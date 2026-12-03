@@ -29,6 +29,7 @@ class WorkspaceExportReadyMail extends Mailable
     {
         return new Content(
             view: 'mail.workspace-export-ready',
+            text: 'mail.workspace-export-ready-text',
         );
     }
 }

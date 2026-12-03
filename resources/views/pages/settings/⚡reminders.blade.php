@@ -18,6 +18,10 @@ new #[Title('Reminder settings')] class extends Component
 
     public bool $clientRemindersEnabled = false;
 
+    public string $paymentInstructions = '';
+
+    public string $paymentLink = '';
+
     public string $previewType = 'client_due_soon';
 
     public function mount(): void
@@ -25,15 +29,26 @@ new #[Title('Reminder settings')] class extends Component
         $workspace = $this->workspace();
         $this->digestEnabled = $workspace->digest_enabled;
         $this->clientRemindersEnabled = $workspace->client_reminders_enabled;
+        $this->paymentInstructions = $workspace->payment_instructions ?? '';
+        $this->paymentLink = $workspace->payment_link ?? '';
     }
 
     public function saveSettings(): void
     {
         $workspace = $this->workspace();
 
+        $validated = $this->validate([
+            'digestEnabled' => ['boolean'],
+            'clientRemindersEnabled' => ['boolean'],
+            'paymentInstructions' => ['nullable', 'string', 'max:1000'],
+            'paymentLink' => ['nullable', 'url:https', 'max:500'],
+        ]);
+
         $updates = [
-            'digest_enabled' => $this->digestEnabled,
-            'client_reminders_enabled' => $this->clientRemindersEnabled,
+            'digest_enabled' => (bool) $validated['digestEnabled'],
+            'client_reminders_enabled' => (bool) $validated['clientRemindersEnabled'],
+            'payment_instructions' => trim((string) ($validated['paymentInstructions'] ?? '')) ?: null,
+            'payment_link' => trim((string) ($validated['paymentLink'] ?? '')) ?: null,
         ];
 
         if ($this->clientRemindersEnabled && ! $workspace->client_reminders_enabled) {
@@ -76,20 +91,27 @@ new #[Title('Reminder settings')] class extends Component
     {
         $workspace = $this->workspace();
         $today = $workspace->today();
-        $dueDate = match ($type) {
-            'client_due_soon' => $today->addDays(3),
-            'client_due_today' => $today,
-            default => $today->subDays(3),
+
+        [$stage, $dueDate, $daysOverdue, $isSecondOverdue] = match ($type) {
+            'client_due_soon' => ['d-3', $today->addDays(3), 0, false],
+            'client_due_today' => ['d0', $today, 0, false],
+            'client_overdue_second' => ['o10', $today->subDays(10), 10, true],
+            default => ['o3', $today->subDays(3), 3, false],
         };
+
+        $reminderType = str_starts_with($type, 'client_overdue') ? 'client_overdue' : $type;
 
         return new ClientPaymentReminderMail(
             workspace: $workspace,
-            reminderType: $type,
+            reminderType: $reminderType,
             clientName: 'Avery Chen',
             purchaseTitle: 'Monthly Retainer',
             formattedAmount: Currency::format(125000, $workspace->currency),
-            dueDateFormatted: $dueDate->format('M j, Y'),
-            periodFormatted: $dueDate->format('M j').' – '.$dueDate->addMonth()->subDay()->format('M j, Y'),
+            dueDate: $dueDate,
+            stage: $stage,
+            daysOverdue: $daysOverdue,
+            isSecondOverdue: $isSecondOverdue,
+            periodFormatted: $dueDate->isoFormat('MMM D').' – '.$dueDate->addMonth()->subDay()->isoFormat('MMM D, YYYY'),
         );
     }
 
@@ -114,7 +136,7 @@ new #[Title('Reminder settings')] class extends Component
                     <div>
                         <div class="text-sm font-medium text-zinc-950 dark:text-white">{{ __('Daily owner digest at 08:00') }}</div>
                         <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                            {{ __('Receive one morning email summarizing overdue payments, upcoming due dates, deadlines, and any failed client emails. Skipped when nothing needs attention.') }}
+                            {{ __('Receive one morning email summarizing overdue payments, upcoming due dates, deadlines, bounced emails, and any failed client emails. Skipped when nothing needs attention.') }}
                         </p>
                     </div>
                 </label>
@@ -128,6 +150,16 @@ new #[Title('Reminder settings')] class extends Component
                         </p>
                     </div>
                 </label>
+
+                <div class="space-y-4 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+                    <div>
+                        <x-ui.heading size="md">{{ __('How clients pay you') }}</x-ui.heading>
+                        <x-ui.text class="mt-0.5">{{ __('Shown inside client reminder emails so clients can pay right away.') }}</x-ui.text>
+                    </div>
+
+                    <x-ui.input name="paymentLink" wire:model="paymentLink" type="url" :label="__('Payment link (optional, https only)')" placeholder="https://pay.example.com/your-studio" />
+                    <x-ui.textarea name="paymentInstructions" wire:model="paymentInstructions" :label="__('Payment instructions (optional)')" rows="3" :placeholder="__('Bank name, IBAN / account number, and reference to include')" />
+                </div>
 
                 <div class="flex justify-end">
                     <x-ui.button type="submit" variant="primary" icon="floppy-disk">{{ __('Save reminder settings') }}</x-ui.button>
@@ -151,11 +183,12 @@ new #[Title('Reminder settings')] class extends Component
                     </x-ui.callout>
                 @enderror
 
-                <div class="flex gap-1 overflow-x-auto rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800">
+                <div class="flex gap-1 overflow-x-auto rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800" role="tablist" aria-label="{{ __('Preview email stage') }}">
                     @foreach ([
                         'client_due_soon' => __('3 days before'),
                         'client_due_today' => __('Due today'),
-                        'client_overdue' => __('Overdue'),
+                        'client_overdue' => __('First overdue'),
+                        'client_overdue_second' => __('Second overdue'),
                     ] as $typeKey => $typeLabel)
                         <button
                             type="button"
@@ -169,7 +202,7 @@ new #[Title('Reminder settings')] class extends Component
                     @endforeach
                 </div>
 
-                <div class="rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-800">
+                <div class="overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50 dark:border-zinc-800">
                     {!! $this->previewHtml !!}
                 </div>
             </div>

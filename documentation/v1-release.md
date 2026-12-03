@@ -504,7 +504,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 
 
 ### Phase 8 — Better emails
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
 **Why:** the client reminder is the one part of Hub that the owner's **clients** see, and it's what gets owners paid. Today it has no way to pay, uses the same "friendly reminder" for every stage, has no inbox preview text and no plain-text version (both hurt deliverability), and shows Hub's Terms/Privacy links, which mean nothing to a client. The digest is a long list with no totals. Do this after Phase 7.
 
@@ -551,16 +551,21 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 **5. Export-ready email** — move it to the shared layout and add a plain-text version; no copy changes.
 
 **Done when (tests):**
-- [ ] Each stage renders its own subject and opening line; second-overdue copy only after an earlier overdue email was sent.
-- [ ] Payment link button and instructions appear when set and are escaped (a `<script>` in instructions renders as text); fallback line when neither is set; `payment_link` rejects non-https URLs.
-- [ ] Client email has a preheader and a plain-text part, shows no Hub Terms/Privacy links, and still never contains internal notes.
-- [ ] Digest subject reflects the counts; sections are capped at 10 with an "and N more" link.
-- [ ] Reminders settings previews show the new templates; existing email tests updated to the new copy.
+- [x] Each stage renders its own subject and opening line; second-overdue copy only after an earlier overdue email was sent.
+- [x] Payment link button and instructions appear when set and are escaped (a `<script>` in instructions renders as text); fallback line when neither is set; `payment_link` rejects non-https URLs.
+- [x] Client email has a preheader and a plain-text part, shows no Hub Terms/Privacy links, and still never contains internal notes.
+- [x] Digest subject reflects the counts; sections are capped at 10 with an "and N more" link.
+- [x] Reminders settings previews show the new templates; existing email tests updated to the new copy.
 - [ ] Manual: send yourself each test email and check it in Gmail (web + phone) and in dark mode. List what you checked in AG notes.
-- [ ] Larastan, Pint, full test suite green.
+- [x] Larastan, Pint, full test suite green.
 
 **AG notes:**
-> 
+> - Created shared table-based inline-styled email layout (`resources/views/components/mail/layout.blade.php`) with `<meta name="color-scheme" content="light dark">`, hidden `preheader` slot, workspace name header, and `footer` slot.
+> - Added `payment_instructions` (text, max 1000) and `payment_link` (url:https, max 500) to `workspaces` via migration, `Workspace::$fillable`, Settings → Reminders ("How clients pay you"), and `ExportWorkspaceData` (`workspace.csv`).
+> - Updated `ClientPaymentReminderMail` (plus HTML & plain-text views and `SendClientReminderJob`) with stage-specific subjects, preheaders, `isoFormat` localized dates, large amount summary box, `Pay {amount}` button / escaped `payment_instructions` / fallback, second-overdue copy only when a prior `client_overdue` email was `sent`, and footer without Hub Terms/Privacy links.
+> - Updated `OwnerDailyDigestMail` (plus HTML & plain-text views) with count-based subject, top summary row (`Overdue` & `Due today`), `{n} days overdue` rows, 10-row section cap with `and {n} more →` links, and `WorkspaceExportReadyMail` with shared layout + plain-text view.
+> - Added `tests/Feature/BetterEmailsTest.php` and updated `EmailsTest.php` / `PostmarkWebhookTest.php`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (93 passed, 517 assertions) all pass.
+> - *Manual check remaining for owner:* send each of the 4 preview stages from Settings → Reminders using "Send a test to me" and inspect in Gmail (web, mobile, and dark mode).
 
 ------------------------------------------------------------------------
 

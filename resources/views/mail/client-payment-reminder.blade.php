@@ -1,39 +1,95 @@
-<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; color: #18181b; line-height: 1.6;">
-    <p>{{ __('Hi :name,', ['name' => $clientName]) }}</p>
-
-    @if ($reminderType === 'client_due_soon')
-        <p>{{ __('This is a friendly reminder from :workspace that a payment is coming up soon.', ['workspace' => $workspace->name]) }}</p>
-    @elseif ($reminderType === 'client_due_today')
-        <p>{{ __('This is a friendly reminder from :workspace that a payment is due today.', ['workspace' => $workspace->name]) }}</p>
+<x-mail.layout :workspace-name="$workspace->name" :preheader="$preheader">
+    @if ($stage === 'd-3')
+        <p style="margin: 0 0 18px 0;">
+            {!! __('Hi :client, just a heads-up that your payment for <strong>:title</strong> is due on <strong>:date</strong>.', [
+                'client' => e($clientName),
+                'title' => e($purchaseTitle),
+                'date' => e($dueLongSentence),
+            ]) !!}
+        </p>
+    @elseif ($stage === 'd0')
+        <p style="margin: 0 0 18px 0;">
+            {!! __('Hi :client, your payment for <strong>:title</strong> is due today.', [
+                'client' => e($clientName),
+                'title' => e($purchaseTitle),
+            ]) !!}
+        </p>
+    @elseif ($isSecondOverdue)
+        <p style="margin: 0 0 18px 0;">
+            {!! __('Hi :client, following up on our earlier reminder: the payment for <strong>:title</strong> was due on <strong>:date</strong> (:days days ago). If something is holding it up, just reply and let us know.', [
+                'client' => e($clientName),
+                'title' => e($purchaseTitle),
+                'date' => e($overdueShortSubject),
+                'days' => max(1, $daysOverdue),
+            ]) !!}
+        </p>
     @else
-        <p>{{ __('This is a friendly reminder from :workspace that a payment is past due.', ['workspace' => $workspace->name]) }}</p>
-    @endif
-
-    <div style="margin: 20px 0; padding: 16px; border: 1px solid #e4e4e7; border-radius: 8px; background: #fafafa;">
-        <p style="margin: 0 0 6px 0;"><strong>{{ __('Item:') }}</strong> {{ $purchaseTitle }}</p>
-        @if ($periodFormatted)
-            <p style="margin: 0 0 6px 0;"><strong>{{ __('Period:') }}</strong> {{ $periodFormatted }}</p>
-        @endif
-        <p style="margin: 0 0 6px 0;"><strong>{{ __('Amount:') }}</strong> {{ $formattedAmount }}</p>
-        <p style="margin: 0;"><strong>{{ __('Due date:') }}</strong> {{ $dueDateFormatted }}</p>
-    </div>
-
-    <p>{{ __("If you've already paid, thank you — please ignore this message or reply to let us know.") }}</p>
-
-    @if ($workspace->contact_email)
-        <p style="font-size: 14px; color: #52525b;">
-            {{ __('Questions? Contact :email', ['email' => $workspace->contact_email]) }}
+        <p style="margin: 0 0 18px 0;">
+            {!! __("Hi :client, we haven't received your payment for <strong>:title</strong>, which was due on <strong>:date</strong>. If it's already on its way, thank you, and you can ignore this email.", [
+                'client' => e($clientName),
+                'title' => e($purchaseTitle),
+                'date' => e($overdueShortSubject),
+            ]) !!}
         </p>
     @endif
 
-    <hr style="border: none; border-top: 1px solid #e4e4e7; margin: 24px 0;">
-    <p style="font-size: 12px; color: #71717a;">
-        {{ __('Sent on behalf of :workspace via Hub.', ['workspace' => $workspace->name]) }}
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin: 0 0 20px 0; background-color: #fafafa; border: 1px solid #e4e4e7; border-radius: 8px;">
+        <tr>
+            <td style="padding: 18px 20px;">
+                <div style="font-size: 28px; font-weight: 700; line-height: 1.2; color: #18181b;">{{ $formattedAmount }}</div>
+                @if (in_array($stage, ['d-3', 'd0'], true))
+                    <div style="margin-top: 6px; font-size: 14px; font-weight: 600; color: #3f3f46;">
+                        {{ __('Due :date', ['date' => $dueSummaryBox]) }}
+                    </div>
+                @else
+                    <div style="margin-top: 6px; font-size: 14px; font-weight: 600; color: #dc2626;">
+                        {{ trans_choice(':count day overdue|:count days overdue', max(1, $daysOverdue), ['count' => max(1, $daysOverdue)]) }}
+                    </div>
+                @endif
+                <div style="margin-top: 10px; font-size: 14px; color: #52525b;">
+                    {{ $purchaseTitle }}
+                    @if ($periodFormatted)
+                        · {{ $periodFormatted }}
+                    @endif
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    @if ($workspace->payment_link || $workspace->payment_instructions)
+        @if ($workspace->payment_link)
+            <p style="margin: 0 0 16px 0;">
+                <a href="{{ $workspace->payment_link }}" style="display: inline-block; background-color: #4f46e5; color: #ffffff; text-decoration: none; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 15px;">
+                    {{ __('Pay :amount', ['amount' => $formattedAmount]) }}
+                </a>
+            </p>
+        @endif
+
+        @if ($workspace->payment_instructions)
+            <div style="margin: 0 0 18px 0;">
+                <div style="font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #52525b; margin-bottom: 6px;">
+                    {{ __('How to pay') }}
+                </div>
+                <div style="font-size: 14px; color: #27272a; line-height: 1.6;">
+                    {!! nl2br(e($workspace->payment_instructions)) !!}
+                </div>
+            </div>
+        @endif
+    @else
+        <p style="margin: 0 0 18px 0; font-size: 14px; color: #3f3f46;">
+            {{ __('Reply to this email for payment details.') }}
+        </p>
+    @endif
+
+    <p style="margin: 0 0 18px 0; font-size: 14px; color: #52525b;">
+        {{ __('Already paid? Thank you, just reply and let us know so we can update our records.') }}
     </p>
-    <p style="font-size: 12px; color: #71717a;">
-        {{ __("Don't want these reminders? Just reply and let :workspace know.", ['workspace' => $workspace->name]) }}
+
+    <p style="margin: 0; font-size: 15px; color: #18181b;">
+        {{ __('Thanks, :workspace', ['workspace' => $workspace->name]) }}
     </p>
-    <p style="font-size: 11px; color: #a1a1aa;">
-        <a href="{{ route('terms') }}" style="color: #71717a;">{{ __('Terms') }}</a> · <a href="{{ route('privacy') }}" style="color: #71717a;">{{ __('Privacy') }}</a>
-    </p>
-</div>
+
+    <x-slot:footer>
+        {{ __("Sent by Hub on behalf of :workspace. Don't want these reminders? Reply and let :workspace know.", ['workspace' => $workspace->name]) }}
+    </x-slot:footer>
+</x-mail.layout>

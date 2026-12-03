@@ -23,7 +23,8 @@ it('tags reminder mail with email_log_id metadata and log type', function () {
         clientName: 'Avery',
         purchaseTitle: 'Retainer',
         formattedAmount: '$100.00',
-        dueDateFormatted: 'May 10, 2025',
+        dueDate: CarbonImmutable::parse('2025-05-10', 'UTC'),
+        stage: 'd-3',
         emailLogId: '01JLOG0000000000000000001',
     );
 

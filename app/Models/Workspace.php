@@ -21,6 +21,8 @@ class Workspace extends Model
         'timezone',
         'country_code',
         'contact_email',
+        'payment_instructions',
+        'payment_link',
         'plan',
         'client_reminders_enabled',
         'client_reminders_enabled_at',

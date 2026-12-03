@@ -67,6 +67,7 @@ class SendClientReminderJob implements ShouldQueue
                 return;
             }
 
+            $sentOverdueCount = 0;
             if ($log->type === 'client_overdue') {
                 $sentOverdueCount = EmailLog::withoutGlobalScope('workspace')
                     ->where('charge_id', $charge->id)
@@ -86,12 +87,21 @@ class SendClientReminderJob implements ShouldQueue
             $period = null;
 
             if ($charge->period_start !== null && $charge->period_end !== null) {
-                $start = CarbonImmutable::parse($charge->period_start)->format('M j');
-                $end = CarbonImmutable::parse($charge->period_end)->format('M j, Y');
-                $period = "{$start} – {$end}";
+                $startDate = CarbonImmutable::parse($charge->period_start, $workspace->timezone)->toMutable();
+                $startDate->locale(app()->getLocale());
+                $endDate = CarbonImmutable::parse($charge->period_end, $workspace->timezone)->toMutable();
+                $endDate->locale(app()->getLocale());
+                $period = "{$startDate->isoFormat('MMM D')} – {$endDate->isoFormat('MMM D, YYYY')}";
             }
 
-            $dueDateFormatted = CarbonImmutable::parse($charge->due_date)->format('M j, Y');
+            $dueDate = CarbonImmutable::parse($charge->due_date, $workspace->timezone)->startOfDay();
+            $daysOverdue = max(0, (int) $dueDate->diffInDays($workspace->today(), false));
+            $stage = match (true) {
+                str_ends_with($log->dedupe_key, ':d-3') => 'd-3',
+                str_ends_with($log->dedupe_key, ':d0') => 'd0',
+                str_ends_with($log->dedupe_key, ':o10') => 'o10',
+                default => 'o3',
+            };
             $formattedAmount = Currency::format($charge->amount_minor, $charge->currency);
 
             Mail::to($log->recipient_email)->send(new ClientPaymentReminderMail(
@@ -100,7 +110,10 @@ class SendClientReminderJob implements ShouldQueue
                 clientName: $client->name,
                 purchaseTitle: $purchase->title,
                 formattedAmount: $formattedAmount,
-                dueDateFormatted: $dueDateFormatted,
+                dueDate: $dueDate,
+                stage: $stage,
+                daysOverdue: $daysOverdue,
+                isSecondOverdue: $log->type === 'client_overdue' && $sentOverdueCount > 0,
                 periodFormatted: $period,
                 emailLogId: $log->id,
             ));
