@@ -173,113 +173,120 @@ new class extends Component
 
 <x-ui.bottom-sheet
     wire:model="open"
-    :title="__('Send feedback')"
+    :flush="true"
     x-on:open-feedback-sheet.window="$wire.openSheet($event.detail?.type ?? null, window.location.pathname + window.location.search)"
 >
-    <form wire:submit="submit" class="space-y-4">
-        <div class="grid grid-cols-2 gap-2">
-            <button
-                type="button"
-                wire:click="setType('bug')"
-                @class([
-                    'flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors',
-                    'border-accent bg-accent text-white' => $type === 'bug',
-                    'border-border-subtle bg-surface text-ink-muted hover:bg-surface-subtle hover:text-ink' => $type !== 'bug',
-                ])
-            >
-                <x-ui.icon name="bug" class="text-xs" />
-                <span>{{ __('Report a bug') }}</span>
-            </button>
-            <button
-                type="button"
-                wire:click="setType('feature')"
-                @class([
-                    'flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors',
-                    'border-accent bg-accent text-white' => $type === 'feature',
-                    'border-border-subtle bg-surface text-ink-muted hover:bg-surface-subtle hover:text-ink' => $type !== 'feature',
-                ])
-            >
-                <x-ui.icon name="lightbulb" class="text-xs" />
-                <span>{{ __('Request a feature') }}</span>
-            </button>
+    <form wire:submit="submit" class="flex min-h-0 flex-1 flex-col">
+        <div class="shrink-0 border-b border-border-subtle px-6 py-4">
+            <x-ui.heading size="lg">{{ __('Send feedback') }}</x-ui.heading>
+            <x-ui.text class="mt-0.5">{{ __('Report a bug or request a feature for Hub.') }}</x-ui.text>
         </div>
 
-        <div>
-            <x-ui.input
-                wire:model="title"
-                :label="__('Title')"
-                :placeholder="$type === 'bug' ? __('What went wrong?') : __('What would help your workflow?')"
-                maxlength="120"
-                required
-                :error="$errors->first('title')"
-            />
-        </div>
-
-        <div>
-            <x-ui.textarea
-                wire:model="description"
-                :label="__('Details')"
-                :placeholder="$type === 'bug' ? __('Steps to reproduce, what you expected, and what happened instead.') : __('Describe what you are trying to do and why it would help.')"
-                rows="4"
-                maxlength="5000"
-                required
-                :error="$errors->first('description')"
-            />
-        </div>
-
-        <div class="space-y-2">
-            <label class="block text-sm font-medium text-ink">
-                {{ __('Screenshots (optional, up to 3 PNG/JPG/WebP, max 3 MB each)') }}
-            </label>
-            <input
-                type="file"
-                wire:model="attachments"
-                multiple
-                accept="image/png,image/jpeg,image/webp"
-                class="block w-full text-sm text-ink-muted file:mr-3 file:rounded-lg file:border file:border-border-subtle file:bg-surface-subtle file:px-3 file:py-2 file:text-xs file:font-medium file:text-ink hover:file:bg-surface"
-            />
-            @error('attachments')
-                <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
-            @enderror
-            @error('attachments.*')
-                <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
-            @enderror
-
-            @if (count($attachments) > 0)
-                <ul class="space-y-1.5">
-                    @foreach ($attachments as $index => $file)
-                        <li class="flex items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3 py-1.5 text-xs text-ink">
-                            <span class="truncate">{{ $file->getClientOriginalName() }}</span>
-                            <button type="button" wire:click="removeAttachment({{ $index }})" class="ml-2 text-ink-muted hover:text-ink">
-                                {{ __('Remove') }}
-                            </button>
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </div>
-
-        @if ($type === 'feature')
-            <div class="rounded-xl border border-border-subtle bg-surface-subtle p-3.5">
-                <label class="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-ink">
-                    <input
-                        type="checkbox"
-                        wire:model.live="featureConsent"
-                        class="mt-0.5 size-4 rounded border-border-subtle text-accent focus:ring-accent"
-                    />
-                    <span>{{ config('hub.feedback.feature_consent.text') }}</span>
-                </label>
-                @error('featureConsent')
-                    <p class="mt-1.5 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
-                @enderror
+        <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+            <div class="grid grid-cols-2 gap-2">
+                <button
+                    type="button"
+                    wire:click="setType('bug')"
+                    @class([
+                        'flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors',
+                        'border-accent bg-accent text-accent-foreground shadow-xs' => $type === 'bug',
+                        'border-border-subtle bg-surface text-ink-muted hover:bg-surface-subtle hover:text-ink' => $type !== 'bug',
+                    ])
+                >
+                    <x-ui.icon name="bug" class="text-xs" />
+                    <span>{{ __('Report a bug') }}</span>
+                </button>
+                <button
+                    type="button"
+                    wire:click="setType('feature')"
+                    @class([
+                        'flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors',
+                        'border-accent bg-accent text-accent-foreground shadow-xs' => $type === 'feature',
+                        'border-border-subtle bg-surface text-ink-muted hover:bg-surface-subtle hover:text-ink' => $type !== 'feature',
+                    ])
+                >
+                    <x-ui.icon name="lightbulb" class="text-xs" />
+                    <span>{{ __('Request a feature') }}</span>
+                </button>
             </div>
-        @endif
 
-        <p class="text-xs text-ink-muted">
-            {{ __("We'll include: page, browser") }}@if ($pageUrl) ({{ $pageUrl }})@endif.
-        </p>
+            <div>
+                <x-ui.input
+                    wire:model="title"
+                    :label="__('Title')"
+                    :placeholder="$type === 'bug' ? __('What went wrong?') : __('What would help your workflow?')"
+                    maxlength="120"
+                    required
+                    :error="$errors->first('title')"
+                />
+            </div>
 
-        <div class="flex items-center justify-end gap-2 pt-1">
+            <div>
+                <x-ui.textarea
+                    wire:model="description"
+                    :label="__('Details')"
+                    :placeholder="$type === 'bug' ? __('Steps to reproduce, what you expected, and what happened instead.') : __('Describe what you are trying to do and why it would help.')"
+                    rows="4"
+                    maxlength="5000"
+                    required
+                    :error="$errors->first('description')"
+                />
+            </div>
+
+            <div class="space-y-2">
+                <label class="block text-sm font-medium text-ink">
+                    {{ __('Screenshots (optional, up to 3 PNG/JPG/WebP, max 3 MB each)') }}
+                </label>
+                <input
+                    type="file"
+                    wire:model="attachments"
+                    multiple
+                    accept="image/png,image/jpeg,image/webp"
+                    class="block w-full text-sm text-ink-muted file:mr-3 file:rounded-lg file:border file:border-border-subtle file:bg-surface-subtle file:px-3 file:py-2 file:text-xs file:font-medium file:text-ink hover:file:bg-surface"
+                />
+                @error('attachments')
+                    <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                @enderror
+                @error('attachments.*')
+                    <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                @enderror
+
+                @if (count($attachments) > 0)
+                    <ul class="space-y-1.5">
+                        @foreach ($attachments as $index => $file)
+                            <li class="flex items-center justify-between rounded-lg border border-border-subtle bg-surface-subtle px-3 py-1.5 text-xs text-ink">
+                                <span class="truncate">{{ $file->getClientOriginalName() }}</span>
+                                <button type="button" wire:click="removeAttachment({{ $index }})" class="ml-2 text-ink-muted hover:text-ink">
+                                    {{ __('Remove') }}
+                                </button>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+
+            @if ($type === 'feature')
+                <div class="rounded-xl border border-border-subtle bg-surface-subtle p-3.5">
+                    <label class="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-ink">
+                        <input
+                            type="checkbox"
+                            wire:model.live="featureConsent"
+                            class="mt-0.5 size-4 rounded border-border-subtle text-accent focus:ring-accent"
+                        />
+                        <span>{{ config('hub.feedback.feature_consent.text') }}</span>
+                    </label>
+                    @error('featureConsent')
+                        <p class="mt-1.5 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                    @enderror
+                </div>
+            @endif
+
+            <p class="text-xs text-ink-muted">
+                {{ __("We'll include: page, browser") }}@if ($pageUrl) ({{ $pageUrl }})@endif.
+            </p>
+        </div>
+
+        <div class="flex shrink-0 items-center justify-end gap-3 border-t border-border-subtle bg-surface-subtle/70 px-6 py-4">
             <x-ui.button type="button" variant="ghost" x-on:click="$wire.set('open', false)">
                 {{ __('Cancel') }}
             </x-ui.button>
