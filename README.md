@@ -46,6 +46,7 @@ npm run build                 # Production Vite asset build
 | --- | --- |
 | [PRODUCT.md](PRODUCT.md) | Product purpose, target users, positioning, and v1 scope |
 | [DESIGN.md](DESIGN.md) | Visual direction, color tokens, typography, and component system |
+| [documentation/droplet-setup.md](documentation/droplet-setup.md) | Copy-paste server setup: nginx, PHP 8.5, MySQL, Cloudflare, deploy script, worker, cron, backups |
 | [documentation/launch-checklist.md](documentation/launch-checklist.md) | Ordered DigitalOcean droplet production launch & smoke-test checklist |
 | [documentation/v1-release.md](documentation/v1-release.md) | V1 implementation plan, phase specs, and release status |
 

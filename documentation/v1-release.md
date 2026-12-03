@@ -1305,3 +1305,7 @@ After these, set Phase 13 to READY FOR REVIEW and stop.
 - **The test run still reports 1 warning.** Run `php artisan test -v` (or `--display-warnings`), find the source and fix it.
 - **The reset-link test sets `forceRootUrl` itself** instead of going through `AppServiceProvider`, so it would still pass if the provider stopped forcing the URL. Extract the production URL setup into a small method (e.g. `configureUrls(bool $production)`), call it from `configureDefaults()`, and have the test call that method.
 
+**Pre-launch item (owner approval needed for the new dependency)**
+
+- **Error tracking isn't installed.** `.env.production.example` and the launch checklist mention `NIGHTWATCH_TOKEN`, but `laravel/nightwatch` isn't in `composer.json`, so production errors only reach log files. Once the owner approves: `composer require laravel/nightwatch`, keep `NIGHTWATCH_TOKEN` in `.env.production.example`, and make sure tests run without a token. The Supervisor entry for `nightwatch:agent` is already in `documentation/droplet-setup.md`.
+

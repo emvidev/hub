@@ -1,6 +1,6 @@
 # Hub Launch Checklist
 
-Ordered checklist for deploying and verifying Hub on a **DigitalOcean Droplet** (single server, persistent disk). Local disks are fine here, so keep `HUB_EXPORT_DISK=local`, `HUB_LOGO_DISK=public`, and `HUB_FEEDBACK_DISK=local`.
+Ordered checklist for deploying and verifying Hub on a **DigitalOcean Droplet** (single server, persistent disk). Exact commands for sections 1–4: [`droplet-setup.md`](droplet-setup.md). Local disks are fine here, so keep `HUB_EXPORT_DISK=local`, `HUB_LOGO_DISK=public`, and `HUB_FEEDBACK_DISK=local`.
 
 ## 1. Provisioning & Security (DigitalOcean Droplet)
 - [ ] Provision Ubuntu LTS with nginx, PHP 8.5-FPM (`intl`, `zip`, `pdo_mysql` or `pdo_pgsql`, `mbstring`, `gd` or `imagick`, `bcmath`), Composer, and Node (for the build step only). *(Optional shortcut: Laravel Forge or Ploi handles provisioning and deploys automatically.)*
@@ -21,7 +21,7 @@ Ordered checklist for deploying and verifying Hub on a **DigitalOcean Droplet** 
 
 ## 3. Backups
 - [ ] Back up `storage/app/public/logos` (workspace logos).
-- [ ] Back up `storage/app/feedback` (feedback screenshots).
+- [ ] Back up `storage/app/private/feedback` (feedback screenshots).
 - [ ] Store `.env` separately in a password manager (exports in `storage/app/exports` are temporary and do not need backing up).
 - [ ] Enable **DigitalOcean droplet backups** as a second layer and perform at least **one test restore** to verify backups are valid.
 
