@@ -868,6 +868,96 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 > - Verified `scrollWidth === innerWidth` at `360px` on dashboard, purchases, purchase detail, clients, client detail, settings, and login. `npm run build`, Pint, Larastan (`0` errors), and Pest (`110` tests, `999` assertions) all pass.
 > - Screenshots saved under `storage/app/screenshots/`: `dashboard-{390,1280}-{light,dark}.png`, `dashboard-create-sheet-390-light.png`, `purchases-{390,1280}-light.png`, `purchase-detail-{390,1280}-light.png`, `client-detail-{390,1280}-light.png`, `settings-{390,1280}-light.png`, `login-390-light.png`, `login-1280-dark.png`.
 
+
+### Phase 13 — Launch readiness
+**Status:** NOT STARTED
+
+**Why:** the features are done, but what a real person sees on a real server was never covered: Laravel-branded auth emails, default error pages, HTTPS behind a proxy, a seeder with a known password, and no production settings template. Plus three small things the owner needs to run the launch: a way for users to reach them, a next step at the free limit, and usage numbers. Do the "Phases 11 & 12 — polish" items first if they aren't done. Use the Phase 11/12 design (tokens, mail components, ink accent) for everything here.
+
+**1. Branded account emails**
+- Verify email and reset password use Laravel's default notification template. Replace both in `AppServiceProvider` with `VerifyEmail::toMailUsing(...)` and `ResetPassword::toMailUsing(...)` returning a `MailMessage` that renders our `x-mail.layout` (Hub logo, ink accent, button component) **plus a plain-text version**. Keep the URLs and expiry that Fortify generates.
+- **Verify email:** subject *Confirm your email for Hub*. Body: *Hi {name}, confirm your email address to finish setting up Hub.* Button: *Confirm email*. Note: *This link expires in {n} minutes. If you didn't create a Hub account, you can ignore this email.*
+- **Reset password:** subject *Reset your Hub password*. Body: *We got a request to reset the password for your Hub account.* Button: *Reset password*. Note: *This link expires in {n} minutes. If you didn't ask for this, you can ignore this email; your password won't change.*
+- Read `{n}` from config (`auth.verification.expire`, `auth.passwords.users.expire`); don't hardcode it.
+- `APP_NAME=Hub` in `.env.example`, and replace every `config('app.name', 'Laravel')` fallback in views with `'Hub'`.
+- Grep for any other notification still using the default template (e.g. from Fortify or passkeys) and brand it the same way.
+- Tests: both emails render the Hub layout, contain the right copy and link, and never contain "Laravel".
+
+**2. Error pages**
+- Add `resources/views/errors/` pages for **403, 404, 419, 429, 500, 503**, with one minimal standalone layout (Hub logo, tokens, light/dark, mobile-first). **No database, session, workspace or Livewire calls**, so the 500 and 503 pages still work when those are down.
+- **Copy:**
+  - **404:** *We couldn't find that page.* / *It may have been moved or deleted.* Buttons: *Go to dashboard* (or *Log in* when logged out).
+  - **403:** *You don't have access to this page.* Button: *Go to dashboard*.
+  - **419:** *This page expired.* / *For your security, pages expire after a while. Reload and try again.* Buttons: *Reload* (`location.reload()`), *Go to dashboard*.
+  - **429:** *Too many requests.* / *Please wait a minute and try again.*
+  - **500:** *Something went wrong on our side.* / *We've been notified. Please try again in a moment.*
+  - **503:** *Hub is being updated.* / *We'll be back in a few minutes.*
+- Tests: a 404 route renders the custom page; the 500 and 503 views render with no database connection (render the views directly).
+
+**3. HTTPS behind a proxy**
+- Most hosts terminate HTTPS at a load balancer, so without trusted proxies Laravel thinks requests are `http`. Signed export links then fail with "invalid signature", and generated URLs can be `http://`.
+- In `bootstrap/app.php`: `$middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_AWS_ELB)`. Add a comment that `'*'` assumes the app is only reachable through the host's load balancer, and list it in the launch checklist.
+- In production only, `URL::forceScheme('https')`.
+- Test: a signed export URL validates when the request arrives with `X-Forwarded-Proto: https`.
+
+**4. Seeder safety**
+- `DatabaseSeeder` creates `owner@hub.test` with the factory password. In `production` it must refuse: print an error and return without creating anything. Test with the environment set to production.
+
+**5. Production settings template + launch checklist**
+- Add **`.env.production.example`** with every setting the live server needs and a short comment on each:
+  - `APP_NAME=Hub`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://…` (generate `APP_KEY`)
+  - `LOG_LEVEL=warning`
+  - database: recommend a managed MySQL or Postgres, and say why SQLite is risky for backups on most hosts
+  - `SESSION_SECURE_COOKIE=true`
+  - queue and cache (`database` is fine at launch)
+  - `MAIL_MAILER=postmark`, `POSTMARK_TOKEN`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME=Hub`
+  - `POSTMARK_WEBHOOK_USERNAME` / `POSTMARK_WEBHOOK_PASSWORD`
+  - `NIGHTWATCH_TOKEN`
+  - `SUPPORT_EMAIL` and `HUB_ADMIN_EMAIL` (items 6–8)
+- Write **`documentation/launch-checklist.md`** (requested by the owner): one ordered list of everything the owner must do, collected from the ops notes in Phases 6–12:
+  - Postmark domain (SPF/DKIM) and webhook URL with credentials
+  - queue worker command, scheduler cron, `storage:link`, `APP_URL`
+  - error tracking and alerts, daily backups and one restore test
+  - legal text, final `.env` review, `php artisan migrate --force`
+  - and a **smoke test**: register, verify email, onboarding, add a client and a monthly purchase, enable reminders with your own email as the client, receive the reminder, reply to it, mark it received, export data, delete a test account.
+
+**6. "Send feedback" link**
+- New config `hub.support_email` (env `SUPPORT_EMAIL`). When set, show **Send feedback** in the desktop sidebar (under Settings) and in the mobile "More" sheet. It's a `mailto:` with subject `Hub feedback` and the workspace name in the body. No form, no storage. Hidden when the email isn't set.
+
+**7. A next step at the free limit**
+- Wherever the free-plan limit message appears (clients, catalog, purchases, restore), add: *Need more? Contact us to upgrade.* as a `mailto:` to `SUPPORT_EMAIL` with subject `Upgrade Hub — {workspace}`. Hidden when the email isn't set.
+- **Settings → Workspace** gets a small "Plan" card: *Free plan · {12} of {25} clients · {3} of {25} catalog items · {18} of {50} active purchases*, read from `PlanEntitlements`, with the same contact link.
+- Tests: the link shows at the limit when the email is set and is hidden when it isn't; the plan card shows the right counts.
+
+**8. Usage report**
+- Artisan command **`hub:stats`**: **counts only, no names or emails**, across all workspaces (`withoutGlobalScope`):
+  - users: total, new in the last 7 and 30 days, verified;
+  - workspaces: total, with at least one purchase, active in the last 7 days (any activity row);
+  - clients, purchases (one-time and recurring);
+  - payments marked received in the last 7 days;
+  - client reminders sent in the last 7 and 30 days; bounces and complaints in the last 30 days; digests sent in the last 7 days.
+- If `HUB_ADMIN_EMAIL` is set, a scheduled weekly email (Monday 08:00 in the app timezone) sends the same numbers to it, using the owner-email design.
+- Tests: the counts are correct across two workspaces, and the output contains no names or emails.
+
+**9. Legal text the owner can edit**
+- Move the Terms and Privacy content into `resources/legal/terms.md` and `resources/legal/privacy.md`, rendered with `Str::markdown()` (HTML input disabled) inside the existing pages, with a "Last updated" date from the file's front line. The owner then edits Markdown, not Blade. Keep the current placeholder text and mark it clearly as *placeholder, replace before launch* at the top of each file.
+
+**Not in scope:** payments, paid plans or checkout; an admin panel; in-app chat or feedback forms; analytics scripts or cookies.
+
+**Done when:**
+- [ ] Verify and reset emails use the Hub layout and copy, with plain-text versions; no "Laravel" in any email or page title.
+- [ ] Custom 403/404/419/429/500/503 pages; 500/503 render without the database.
+- [ ] Trusted proxies set; a signed export URL validates behind `X-Forwarded-Proto: https`; HTTPS forced in production.
+- [ ] The seeder refuses to run in production.
+- [ ] `.env.production.example` and `documentation/launch-checklist.md` exist and match what the app needs.
+- [ ] Feedback link and upgrade contact appear only when `SUPPORT_EMAIL` is set; the plan card shows correct usage.
+- [ ] `hub:stats` and the weekly admin email work and contain counts only.
+- [ ] Legal pages render from Markdown.
+- [ ] Larastan, Pint, full test suite green; `npm run build` passes.
+
+**AG notes:**
+> 
+
 ------------------------------------------------------------------------
 
 ## 10. Deviations (AG writes here)
