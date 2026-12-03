@@ -153,7 +153,7 @@ new #[Title('Client details')] class extends Component
                     method: 'toggleArchive'
                 })"
             >{{ $client->archived_at === null ? __('Archive') : __('Restore') }}</x-ui.button>
-            <x-ui.button variant="primary" icon="plus" :href="route('purchases.index', ['client' => $client->id])" wire:navigate>{{ __('New purchase for this client') }}</x-ui.button>
+            <x-ui.button variant="primary" icon="plus" x-on:click="$dispatch('open-create-purchase')">{{ __('New purchase for this client') }}</x-ui.button>
         </div>
     </div>
 
@@ -296,7 +296,20 @@ new #[Title('Client details')] class extends Component
                                     </span>
 
                                     @if ($isPaid)
-                                        <x-ui.button size="sm" variant="ghost" wire:click="markUnpaid('{{ $charge->id }}')">
+                                        <x-ui.button
+                                            size="sm"
+                                            variant="ghost"
+                                            :data-confirm="\Illuminate\Support\Js::from([
+                                                'title' => __('Mark payment unpaid'),
+                                                'message' => __('Mark this payment as unpaid? It will become open again and may trigger overdue reminders if past due.'),
+                                                'confirmLabel' => __('Mark unpaid'),
+                                                'variant' => 'danger',
+                                                'componentId' => $this->getId(),
+                                                'method' => 'markUnpaid',
+                                                'params' => [$charge->id],
+                                            ])"
+                                            x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                                        >
                                             {{ __('Undo') }}
                                         </x-ui.button>
                                     @elseif (! $isVoided)
@@ -312,4 +325,6 @@ new #[Title('Client details')] class extends Component
             </section>
         </div>
     </div>
+
+    <livewire:pages::purchases.create-form :locked-client-id="$client->id" />
 </div>

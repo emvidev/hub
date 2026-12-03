@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 class CreateWorkspace
 {
     /**
-     * @param  array{name: string, currency: string, timezone: string, contact_email?: string|null, country_code?: string|null}  $data
+     * @param  array{name: string, currency: string, timezone: string, contact_email?: string|null}  $data
      */
     public function handle(User $user, array $data): Workspace
     {
@@ -29,7 +29,6 @@ class CreateWorkspace
                 'currency' => $data['currency'],
                 'timezone' => $data['timezone'],
                 'contact_email' => $data['contact_email'] ?? $lockedUser->email,
-                'country_code' => $data['country_code'] ?? null,
                 'plan' => 'free',
             ]);
 

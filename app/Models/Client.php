@@ -41,6 +41,11 @@ class Client extends Model
         ];
     }
 
+    public function displayName(): string
+    {
+        return $this->company_name ?: $this->name;
+    }
+
     /**
      * @return HasMany<Purchase, $this>
      */

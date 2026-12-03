@@ -2,7 +2,7 @@
     use App\Support\Currency;
     use Carbon\CarbonImmutable;
 @endphp
-<x-mail.layout :workspace-name="$workspace->name" :preheader="$workspace->name . ' · ' . $localDate">
+<x-mail.layout :workspace-name="$workspace->name" :preheader="$workspace->name . ' · ' . $localDate" :logo-url="rtrim((string) config('app.url'), '/').'/images/hub-logo.png'" :logo-alt="config('app.name', 'Hub')" :logo-height="32">
     <p style="margin: 0 0 16px 0; font-size: 13px; color: #71717a;">
         {{ __('Daily summary') }} · {{ $localDate }}
     </p>
@@ -39,7 +39,7 @@
                 @endphp
                 <li style="margin-bottom: 6px;">
                     <a href="{{ route('purchases.show', $charge->purchase) }}" style="color: #18181b; font-weight: 600;">{{ $charge->purchase->title }}</a>
-                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ trans_choice(':count day overdue|:count days overdue', $daysOverdue, ['count' => $daysOverdue]) }}@if ($charge->invoice_number) · {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}@endif
+                    ({{ $charge->purchase->client->displayName() }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ trans_choice(':count day overdue|:count days overdue', $daysOverdue, ['count' => $daysOverdue]) }}@if ($charge->invoice_number) · {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}@endif
                 </li>
             @endforeach
         </ul>
@@ -58,7 +58,7 @@
             @foreach ($sections['due_today']->take(10) as $charge)
                 <li style="margin-bottom: 6px;">
                     <a href="{{ route('purchases.show', $charge->purchase) }}" style="color: #18181b; font-weight: 600;">{{ $charge->purchase->title }}</a>
-                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }}@if ($charge->invoice_number) · {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}@endif
+                    ({{ $charge->purchase->client->displayName() }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }}@if ($charge->invoice_number) · {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}@endif
                 </li>
             @endforeach
         </ul>
@@ -77,7 +77,7 @@
             @foreach ($sections['invoice_to_send']->take(10) as $charge)
                 <li style="margin-bottom: 6px;">
                     <a href="{{ route('purchases.show', $charge->purchase) }}" style="color: #18181b; font-weight: 600;">{{ $charge->purchase->title }}</a>
-                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
+                    ({{ $charge->purchase->client->displayName() }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
                 </li>
             @endforeach
         </ul>
@@ -96,7 +96,7 @@
             @foreach ($sections['due_soon']->take(10) as $charge)
                 <li style="margin-bottom: 6px;">
                     <a href="{{ route('purchases.show', $charge->purchase) }}" style="color: #18181b; font-weight: 600;">{{ $charge->purchase->title }}</a>
-                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}@if ($charge->invoice_number) · {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}@endif
+                    ({{ $charge->purchase->client->displayName() }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}@if ($charge->invoice_number) · {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}@endif
                 </li>
             @endforeach
         </ul>
@@ -115,7 +115,7 @@
             @foreach ($sections['deadlines']->take(10) as $purchase)
                 <li style="margin-bottom: 6px;">
                     <a href="{{ route('purchases.show', $purchase) }}" style="color: #18181b; font-weight: 600;">{{ $purchase->title }}</a>
-                    ({{ $purchase->client->name }}) · {{ $purchase->deadline?->format('M j, Y') }}
+                    ({{ $purchase->client->displayName() }}) · {{ $purchase->deadline?->format('M j, Y') }}
                 </li>
             @endforeach
         </ul>
@@ -134,7 +134,7 @@
             @foreach ($sections['generated_yesterday']->take(10) as $charge)
                 <li style="margin-bottom: 6px;">
                     <a href="{{ route('purchases.show', $charge->purchase) }}" style="color: #18181b; font-weight: 600;">{{ $charge->purchase->title }}</a>
-                    ({{ $charge->purchase->client->name }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
+                    ({{ $charge->purchase->client->displayName() }}) — {{ Currency::format($charge->amount_minor, $charge->currency) }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
                 </li>
             @endforeach
         </ul>

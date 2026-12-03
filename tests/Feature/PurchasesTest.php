@@ -32,7 +32,7 @@ it('creates one-time and recurring purchases with snapshots, inline client, and 
     ]);
 
     Livewire::actingAs($user)
-        ->test('pages::purchases.index')
+        ->test('pages::purchases.create-form')
         ->call('startCreating')
         ->set('creatingInlineClient', true)
         ->set('inlineClientName', 'inline Co')
@@ -59,7 +59,7 @@ it('creates one-time and recurring purchases with snapshots, inline client, and 
     $backdatedAnchor = CarbonImmutable::now('UTC')->subMonths(2)->startOfDay()->toDateString();
 
     Livewire::actingAs($user)
-        ->test('pages::purchases.index')
+        ->test('pages::purchases.create-form')
         ->call('startCreating')
         ->set('clientId', (string) $purchase->client_id)
         ->set('title', 'Monthly Retainer')
@@ -95,7 +95,7 @@ it('rejects foreign workspace clients when creating a purchase', function () {
     ]);
 
     Livewire::actingAs($user)
-        ->test('pages::purchases.index')
+        ->test('pages::purchases.create-form')
         ->call('startCreating')
         ->set('clientId', (string) $foreignClient->id)
         ->set('title', 'Attempted Cross-Tenant')
@@ -146,7 +146,7 @@ it('filters purchases on index and enforces active_purchases limit on free plan'
 
     // 6th active purchase blocked on free plan
     Livewire::actingAs($user)
-        ->test('pages::purchases.index')
+        ->test('pages::purchases.create-form')
         ->call('startCreating')
         ->set('clientId', (string) $client->id)
         ->set('title', 'Over Limit Purchase')

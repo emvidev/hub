@@ -1,6 +1,9 @@
 @props([
     'workspaceName',
     'preheader' => '',
+    'logoUrl' => null,
+    'logoAlt' => null,
+    'logoHeight' => 48,
 ])
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -23,7 +26,11 @@
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="max-width: 600px; width: 100%; background-color: #ffffff; border: 1px solid #e4e4e7; border-radius: 10px; overflow: hidden;">
                 <tr>
                     <td style="padding: 20px 28px; border-bottom: 1px solid #e4e4e7;">
-                        <span style="font-size: 16px; font-weight: 700; color: #18181b;">{{ $workspaceName }}</span>
+                        @if ($logoUrl)
+                            <img src="{{ $logoUrl }}" alt="{{ $logoAlt ?: $workspaceName }}" height="{{ $logoHeight }}" style="display: block; max-height: {{ $logoHeight }}px; width: auto; height: auto; border: 0;" />
+                        @else
+                            <span style="font-size: 16px; font-weight: 700; color: #18181b;">{{ $workspaceName }}</span>
+                        @endif
                     </td>
                 </tr>
                 <tr>

@@ -119,8 +119,7 @@ new #[Title('Purchases')] class extends Component
 
     public function startCreating(): void
     {
-        $this->resetForm();
-        $this->showCreateModal = true;
+        $this->dispatch('open-create-purchase', clientId: $this->client !== '' ? $this->client : null);
     }
 
     public function savePurchase(CreatePurchase $action, PlanEntitlements $entitlements): void
@@ -397,7 +396,7 @@ new #[Title('Purchases')] class extends Component
                                     </a>
                                 </td>
                                 <td class="px-6 py-4 text-zinc-700 dark:text-zinc-300">
-                                    <a href="{{ route('clients.show', $purchase->client) }}" wire:navigate class="hover:underline">{{ $purchase->client->company_name ?: $purchase->client->name }}</a>
+                                    <a href="{{ route('clients.show', $purchase->client) }}" wire:navigate class="hover:underline">{{ $purchase->client->displayName() }}</a>
                                 </td>
                                 <td class="px-6 py-4 text-zinc-600 dark:text-zinc-300">
                                     {{ $purchase->type === 'one_time' ? __('One-time') : __('Recurring (:frequency)', ['frequency' => ucfirst((string) $purchase->frequency)]) }}
@@ -442,111 +441,5 @@ new #[Title('Purchases')] class extends Component
         @endif
     </section>
 
-    <x-ui.modal wire:model="showCreateModal" :flush="true" class="max-w-2xl">
-        <form wire:submit="savePurchase" class="flex min-h-0 flex-1 flex-col">
-            <div class="shrink-0 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
-                <x-ui.heading size="lg">{{ __('Add purchase') }}</x-ui.heading>
-                <x-ui.text class="mt-0.5">{{ __('Record an agreement once. Hub tracks its expected payments and due dates.') }}</x-ui.text>
-            </div>
-
-            <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-                <div class="space-y-3">
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm font-medium text-zinc-800 dark:text-zinc-200">{{ __('Client') }}</span>
-                        <button type="button" wire:click="$toggle('creatingInlineClient')" class="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
-                            {{ $creatingInlineClient ? __('Choose existing client') : __('+ New client') }}
-                        </button>
-                    </div>
-
-                    @if ($creatingInlineClient)
-                        <div class="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 sm:grid-cols-2 dark:border-zinc-800 dark:bg-zinc-800/40">
-                            <x-ui.input name="inlineClientName" wire:model="inlineClientName" :label="__('Client name')" required />
-                            <x-ui.input name="inlineClientEmail" wire:model="inlineClientEmail" type="email" :label="__('Email (optional)')" />
-                        </div>
-                    @else
-                        <x-ui.select name="clientId" wire:model.live="clientId" :searchable="true" required>
-                            <option value="">{{ __('Choose a client') }}</option>
-                            @foreach ($this->clients as $clientOption)
-                                <option value="{{ $clientOption->id }}">{{ $clientOption->company_name ? $clientOption->name.' ('.$clientOption->company_name.')' : $clientOption->name }}</option>
-                            @endforeach
-                        </x-ui.select>
-                    @endif
-                </div>
-
-                <x-ui.select name="catalogItemId" wire:model.live="catalogItemId" :label="__('Catalog item (optional)')" :searchable="true">
-                    <option value="">{{ __('Custom purchase') }}</option>
-                    @foreach ($this->catalogItems as $itemOption)
-                        <option value="{{ $itemOption->id }}">{{ $itemOption->name }}</option>
-                    @endforeach
-                </x-ui.select>
-
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <x-ui.input name="title" wire:model="title" :label="__('Title')" placeholder="Website Redesign" required />
-                    <x-ui.input name="amount" wire:model="amount" :label="__('Amount (:currency)', ['currency' => $this->currency])" type="number" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
-                </div>
-
-                <div class="grid gap-2">
-                    <span class="text-sm font-medium text-zinc-800 dark:text-zinc-200">{{ __('Type') }}</span>
-                    <div class="inline-flex w-fit rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800" role="radiogroup">
-                        @foreach (['one_time' => __('One-time'), 'recurring' => __('Recurring')] as $typeKey => $typeLabel)
-                            <button
-                                type="button"
-                                wire:click="$set('type', '{{ $typeKey }}')"
-                                @class([
-                                    'rounded-md px-4 py-1.5 text-xs font-medium transition-colors duration-150',
-                                    'bg-white text-zinc-950 shadow-xs dark:bg-zinc-900 dark:text-white' => $type === $typeKey,
-                                    'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white' => $type !== $typeKey,
-                                ])
-                            >{{ $typeLabel }}</button>
-                        @endforeach
-                    </div>
-                </div>
-
-                @if ($type === 'one_time')
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <x-ui.date-picker name="dueDate" wire:model="dueDate" :label="__('Payment due date')" required />
-                        <x-ui.select name="workStatus" wire:model="workStatus" :label="__('Work status')">
-                            <option value="not_started">{{ __('Not started') }}</option>
-                            <option value="in_progress">{{ __('In progress') }}</option>
-                            <option value="completed">{{ __('Completed') }}</option>
-                        </x-ui.select>
-                    </div>
-                @else
-                    <div class="grid gap-4 sm:grid-cols-3">
-                        <x-ui.select name="frequency" wire:model="frequency" :label="__('Frequency')">
-                            <option value="monthly">{{ __('Monthly') }}</option>
-                            <option value="yearly">{{ __('Yearly') }}</option>
-                        </x-ui.select>
-                        <x-ui.date-picker name="anchorDate" wire:model="anchorDate" :label="__('First payment date')" required />
-                        <x-ui.date-picker name="endDate" wire:model="endDate" :label="__('End date (optional)')" />
-                    </div>
-                @endif
-
-                <div class="border-t border-zinc-200 pt-3 dark:border-zinc-800">
-                    <button type="button" wire:click="$toggle('showMoreOptions')" class="inline-flex items-center gap-2 text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white">
-                        <x-ui.icon name="chevron-down" class="transition-transform duration-150 {{ $showMoreOptions ? 'rotate-180' : '' }}" />
-                        <span>{{ __('More options') }}</span>
-                    </button>
-
-                    @if ($showMoreOptions)
-                        <div class="mt-4 space-y-4">
-                            @if ($type === 'one_time')
-                                <x-ui.date-picker name="deadline" wire:model="deadline" :label="__('Project deadline (optional)')" />
-                            @endif
-                            <x-ui.textarea name="description" wire:model="description" :label="__('Description')" rows="2" />
-                            <x-ui.textarea name="internalNotes" wire:model="internalNotes" :label="__('Internal notes')" rows="2" />
-                            @if ($this->showClientReminderToggle)
-                                <x-ui.switch wire:model="clientRemindersEnabled" :label="__('Send this client email reminders')" :description="__('Clients only receive reminders when workspace client reminders are turned on.')" />
-                            @endif
-                        </div>
-                    @endif
-                </div>
-            </div>
-
-            <div class="flex shrink-0 justify-end gap-3 border-t border-zinc-200 bg-zinc-50/80 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-900">
-                <x-ui.button type="button" variant="ghost" icon="xmark" wire:click="$set('showCreateModal', false)">{{ __('Cancel') }}</x-ui.button>
-                <x-ui.button type="submit" variant="primary" icon="floppy-disk">{{ __('Save purchase') }}</x-ui.button>
-            </div>
-        </form>
-    </x-ui.modal>
+    <livewire:pages::purchases.create-form :initial-client-id="$client" />
 </div>

@@ -622,7 +622,7 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 
 
 ### Phase 10 — Owner feedback: usability, catalog detail, logos
-**Status:** NOT STARTED
+**Status:** READY FOR REVIEW
 
 **Why:** feedback from the owner after using the app. Do the Phase 9 polish items first if they aren't done yet.
 
@@ -672,20 +672,27 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 - Ops note for the owner's checklist: run `php artisan storage:link`, and `APP_URL` must be the real public URL, or logos won't show in emails.
 
 **Done when (tests):**
-- [ ] No unmapped icons (test fails on an unknown name); purchase detail buttons show the right icons.
-- [ ] Pause, Resume, Mark unpaid and work-status changes go through the confirm modal (the method isn't called on button click alone); no native `confirm` or `wire:confirm` left in `resources/`.
-- [ ] From a client page, the create form has the client locked; saving redirects to the new purchase.
-- [ ] Client select shows company first; client emails still greet by person name.
-- [ ] Work status hidden and refused for recurring purchases.
-- [ ] CSV template downloads, and importing it unchanged creates one client.
-- [ ] Catalog detail: owner sees their item, purchases and totals; another workspace's item → 404; the button pre-selects the item.
-- [ ] `country_code` gone from schema, forms and export.
-- [ ] Logo: upload validation (type, size, dimensions, SVG refused); file deleted on replace, remove and account deletion; client email shows the workspace logo when set and never the Hub logo; owner emails show the Hub logo.
+- [x] No unmapped icons (test fails on an unknown name); purchase detail buttons show the right icons.
+- [x] Pause, Resume, Mark unpaid and work-status changes go through the confirm modal (the method isn't called on button click alone); no native `confirm` or `wire:confirm` left in `resources/`.
+- [x] From a client page, the create form has the client locked; saving redirects to the new purchase.
+- [x] Client select shows company first; client emails still greet by person name.
+- [x] Work status hidden and refused for recurring purchases.
+- [x] CSV template downloads, and importing it unchanged creates one client.
+- [x] Catalog detail: owner sees their item, purchases and totals; another workspace's item → 404; the button pre-selects the item.
+- [x] `country_code` gone from schema, forms and export.
+- [x] Logo: upload validation (type, size, dimensions, SVG refused); file deleted on replace, remove and account deletion; client email shows the workspace logo when set and never the Hub logo; owner emails show the Hub logo.
 - [ ] Manual: purchase detail, client detail, catalog detail and settings at 360px and desktop, light/dark. List them in AG notes.
-- [ ] Larastan, Pint, full test suite green.
+- [x] Larastan, Pint, full test suite green.
 
 **AG notes:**
-> 
+> - Mapped `pause`, `play`, `pencil`, `circle-check`, `x-mark`, and `database` in `components/ui/icon.blade.php` and threw `InvalidArgumentException` in `local`/`testing` for unknown icon names.
+> - Added `confirm-action` confirmation modals (`Js::from`) for Pause, Resume, Mark unpaid (on both `purchases/show` and `clients/show`), and Work status changes; hid Work status for recurring purchases and refused it in `updateWorkStatus()`.
+> - Extracted `pages/purchases/⚡create-form.blade.php` (`lockedClientId`, `lockedCatalogItemId`, `initialClientId`, `{company_name} — {name}` client options sorted by `displayName()`, searchable when `> 10` clients) and wired it into `purchases/index`, `clients/show`, and the new `catalog/show` (`catalog/{catalogItem}`).
+> - Added `Client::displayName()` across owner-facing views/digests (while keeping `Hi {name}` in client emails), added `clients.template` (`clients-template.csv` with UTF-8 BOM + example row), and removed `country_code` via migration, `CreateWorkspace`, `Workspace`, `WorkspaceFactory`, `settings/workspace`, and `ExportWorkspaceData`.
+> - Added workspace logo upload/replace/remove on `settings/workspace` (PNG/JPG only, max 1 MB, max 1000×1000 px, stored on `public` disk, cleaned up in `DeleteAccount`), `public/images/hub-logo.png`, sidebar workspace logo, workspace logo in client emails (never Hub logo), and Hub logo in owner emails.
+> - **Ops note:** Run `php artisan storage:link` on production and ensure `APP_URL` is set to the public HTTPS URL so workspace and Hub logos load in emails.
+> - Added `tests/Feature/Phase10Test.php` and ran `php artisan migrate --no-interaction`; `npm run build`, `pint`, `composer types:check` (0 errors), and `php artisan test --compact` (105 passed, 721 assertions) all pass.
+> - *Manual check remaining for owner:* inspect purchase detail, client detail, catalog detail, and settings at 360px and desktop in light and dark mode.
 
 ------------------------------------------------------------------------
 

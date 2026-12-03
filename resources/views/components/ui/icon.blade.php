@@ -16,9 +16,11 @@
         'bars' => 'fa-bars',
         'check' => 'fa-check',
         'chevron-down' => 'fa-chevron-down',
+        'circle-check' => 'fa-circle-check',
         'circle-info' => 'fa-circle-info',
         'calendar-days' => 'fa-calendar-days',
         'copy' => 'fa-copy',
+        'database' => 'fa-database',
         'desktop' => 'fa-desktop',
         'download' => 'fa-download',
         'envelope' => 'fa-envelope',
@@ -37,7 +39,10 @@
         'moon' => 'fa-moon',
         'paper-plane' => 'fa-paper-plane',
         'palette' => 'fa-palette',
+        'pause' => 'fa-pause',
         'pen' => 'fa-pen-to-square',
+        'pencil' => 'fa-pen',
+        'play' => 'fa-play',
         'plus' => 'fa-plus',
         'qrcode' => 'fa-qrcode',
         'right-from-bracket' => 'fa-right-from-bracket',
@@ -52,8 +57,10 @@
         'user-plus' => 'fa-user-plus',
         'users' => 'fa-users',
         'x-circle' => 'fa-circle-xmark',
-        'xmark' => 'fa-xmark',
-        default => 'fa-circle-question',
+        'x-mark', 'xmark' => 'fa-xmark',
+        default => app()->environment(['local', 'testing'])
+            ? throw new \InvalidArgumentException("Unmapped icon [{$name}].")
+            : 'fa-circle-question',
     };
 @endphp
 

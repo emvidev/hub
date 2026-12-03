@@ -380,9 +380,9 @@ new #[Title('Clients')] class extends Component
                             @endphp
                             <tr wire:key="client-{{ $client->id }}" class="text-zinc-700 transition-colors duration-150 hover:bg-zinc-50/70 dark:text-zinc-200 dark:hover:bg-zinc-800/40">
                                 <td class="px-6 py-4">
-                                    <a href="{{ route('clients.show', $client) }}" wire:navigate class="font-medium text-zinc-950 transition-colors duration-150 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400">{{ $client->name }}</a>
-                                    @if ($client->company_name)
-                                        <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ $client->company_name }}</div>
+                                    <a href="{{ route('clients.show', $client) }}" wire:navigate class="font-medium text-zinc-950 transition-colors duration-150 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400">{{ $client->displayName() }}</a>
+                                    @if ($client->company_name && $client->name !== $client->company_name)
+                                        <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{{ $client->name }}</div>
                                     @endif
                                 </td>
                                 <td class="px-6 py-4">
@@ -477,11 +477,18 @@ new #[Title('Clients')] class extends Component
 
             <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
                 <div class="grid gap-2">
-                    <label class="text-sm font-medium text-zinc-800 dark:text-zinc-200">{{ __('CSV file') }}</label>
-                    <input type="file" wire:model="csvFile" accept=".csv,text/csv" class="block w-full rounded-lg border border-zinc-300 bg-white p-2 text-sm text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200" />
-                    @error('csvFile')
-                        <p class="text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
-                    @enderror
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="text-sm font-medium text-zinc-800 dark:text-zinc-200">{{ __('CSV file') }}</label>
+                        <a href="{{ route('clients.template') }}" class="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+                            <x-ui.icon name="download" class="w-3" />
+                            <span>{{ __('Download template') }}</span>
+                        </a>
+                    </div>
+                    <input type="file" wire:model="csvFile" accept=".csv,text/csv" class="block w-full text-sm text-zinc-700 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-xs file:font-medium file:text-zinc-800 hover:file:bg-zinc-200 dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-200" />
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                        {{ __('Only name is required. Use commas or semicolons. Clients with an email that already exists are skipped.') }}
+                    </p>
+                    @error('csvFile') <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                 </div>
 
                 @if ($importPreview !== null)

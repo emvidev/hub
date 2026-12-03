@@ -1,4 +1,4 @@
-<x-mail.layout :workspace-name="$workspace->name" :preheader="$preheader">
+<x-mail.layout :workspace-name="$workspace->name" :preheader="$preheader" :logo-url="$workspace->logoUrl()" :logo-alt="$workspace->name" :logo-height="48">
     @if ($stage === 'd-3')
         <p style="margin: 0 0 18px 0;">
             {!! __('Hi :client, just a heads-up that your payment for <strong>:title</strong> is due on <strong>:date</strong>.', [

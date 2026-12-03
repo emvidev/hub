@@ -30,6 +30,7 @@ class DeleteAccount
 
         foreach ($workspaces as $workspace) {
             Storage::disk('local')->deleteDirectory("exports/{$workspace->id}");
+            Storage::disk('public')->deleteDirectory("logos/{$workspace->id}");
         }
     }
 

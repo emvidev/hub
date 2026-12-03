@@ -19,8 +19,17 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     Route::livewire('dashboard', 'pages::dashboard.index')->name('dashboard');
     Route::livewire('clients', 'pages::clients.index')->name('clients.index');
+    Route::get('clients/template', function () {
+        $csv = "\xEF\xBB\xBFname,company_name,email,phone,address,notes\nAvery Chen,Kestrel Coffee,avery@kestrel.test,+1 555 0100,\"123 Main St, Portland OR\",Monthly retainer client\n";
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="clients-template.csv"',
+        ]);
+    })->name('clients.template');
     Route::livewire('clients/{client}', 'pages::clients.show')->name('clients.show');
     Route::livewire('catalog', 'pages::catalog.index')->name('catalog.index');
+    Route::livewire('catalog/{catalogItem}', 'pages::catalog.show')->name('catalog.show');
     Route::livewire('purchases', 'pages::purchases.index')->name('purchases.index');
     Route::livewire('purchases/{purchase}', 'pages::purchases.show')->name('purchases.show');
 });

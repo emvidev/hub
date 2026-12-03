@@ -3,14 +3,19 @@
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
 use App\Support\Currency;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 new #[Title('Workspace settings')] class extends Component
 {
+    use WithFileUploads;
+
     public string $name = '';
 
     public string $currency = 'USD';
@@ -19,7 +24,7 @@ new #[Title('Workspace settings')] class extends Component
 
     public string $contactEmail = '';
 
-    public string $countryCode = '';
+    public mixed $logo = null;
 
     public function mount(): void
     {
@@ -29,7 +34,6 @@ new #[Title('Workspace settings')] class extends Component
         $this->currency = $workspace->currency;
         $this->timezone = $workspace->timezone;
         $this->contactEmail = $workspace->contact_email ?? '';
-        $this->countryCode = $workspace->country_code ?? '';
     }
 
     public function updateWorkspaceSettings(): void
@@ -44,15 +48,27 @@ new #[Title('Workspace settings')] class extends Component
                 : ['required', 'string', 'size:3', 'uppercase', Rule::in([...array_keys(Currency::FRACTION_DIGITS), $workspace->currency])],
             'timezone' => ['required', 'timezone'],
             'contactEmail' => [$workspace->client_reminders_enabled ? 'required' : 'nullable', 'email', 'max:255'],
-            'countryCode' => ['nullable', 'string', 'size:2', 'uppercase'],
+            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg', 'max:1024', 'dimensions:max_width=1000,max_height=1000'],
         ]);
+
+        $logoPath = $workspace->logo_path;
+        if ($this->logo instanceof TemporaryUploadedFile) {
+            if ($logoPath !== null && $logoPath !== '') {
+                Storage::disk('public')->delete($logoPath);
+            }
+
+            $extension = strtolower($this->logo->extension() ?: 'png');
+            $filename = Str::random(32).'.'.$extension;
+            $logoPath = $this->logo->storeAs("logos/{$workspace->id}", $filename, 'public') ?: $logoPath;
+            $this->logo = null;
+        }
 
         $workspace->update([
             'name' => $validated['name'],
             'currency' => $currencyLocked ? $workspace->currency : $validated['currency'],
             'timezone' => $validated['timezone'],
             'contact_email' => $validated['contactEmail'] ?: null,
-            'country_code' => $validated['countryCode'] ?: null,
+            'logo_path' => $logoPath,
         ]);
 
         if ($currencyLocked) {
@@ -60,6 +76,19 @@ new #[Title('Workspace settings')] class extends Component
         }
 
         $this->dispatch('notify', message: __('Workspace settings updated.'));
+    }
+
+    public function removeLogo(): void
+    {
+        $workspace = $this->workspace();
+
+        if ($workspace->logo_path !== null && $workspace->logo_path !== '') {
+            Storage::disk('public')->delete($workspace->logo_path);
+            $workspace->update(['logo_path' => null]);
+        }
+
+        $this->logo = null;
+        $this->dispatch('notify', message: __('Workspace logo removed.'));
     }
 
     #[Computed]
@@ -104,12 +133,30 @@ new #[Title('Workspace settings')] class extends Component
         <form wire:submit="updateWorkspaceSettings" class="space-y-6">
             <x-ui.input name="name" wire:model="name" :label="__('Business name')" autocomplete="organization" required />
 
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div class="grid gap-1.5">
-                    <x-ui.input name="contactEmail" wire:model="contactEmail" type="email" :label="__('Contact email')" placeholder="billing@yourstudio.com" :required="$this->workspace()->client_reminders_enabled" />
-                    <x-ui.text size="xs">{{ __("Clients' replies to reminders go here.") }}</x-ui.text>
+            <div class="grid gap-1.5">
+                <x-ui.input name="contactEmail" wire:model="contactEmail" type="email" :label="__('Contact email')" placeholder="billing@yourstudio.com" :required="$this->workspace()->client_reminders_enabled" />
+                <x-ui.text size="xs">{{ __("Clients' replies to reminders go here.") }}</x-ui.text>
+            </div>
+
+            <div class="grid gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <p class="text-sm font-medium text-zinc-950 dark:text-white">{{ __('Workspace logo (optional)') }}</p>
+                        <x-ui.text size="xs">{{ __('PNG or JPG, max 1 MB, up to 1000×1000 px. Shown in the sidebar and client emails.') }}</x-ui.text>
+                    </div>
+
+                    @if ($this->workspace()->logoUrl())
+                        <div class="flex items-center gap-3">
+                            <img src="{{ $this->workspace()->logoUrl() }}" alt="{{ $this->workspace()->name }}" class="h-10 max-w-32 rounded object-contain" />
+                            <x-ui.button type="button" size="sm" variant="ghost" wire:click="removeLogo">{{ __('Remove') }}</x-ui.button>
+                        </div>
+                    @endif
                 </div>
-                <x-ui.input name="countryCode" wire:model="countryCode" maxlength="2" :label="__('Country code (optional)')" placeholder="US" />
+
+                <input type="file" wire:model="logo" accept="image/png,image/jpeg" aria-label="{{ __('Workspace logo') }}" class="text-sm text-zinc-700 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-zinc-800 hover:file:bg-zinc-200 dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-200" />
+                @error('logo')
+                    <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                @enderror
             </div>
 
             <div class="grid gap-2">

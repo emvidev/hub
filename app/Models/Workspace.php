@@ -19,8 +19,8 @@ class Workspace extends Model
         'name',
         'currency',
         'timezone',
-        'country_code',
         'contact_email',
+        'logo_path',
         'payment_instructions',
         'payment_link',
         'plan',
@@ -52,6 +52,15 @@ class Workspace extends Model
     public function today(): CarbonImmutable
     {
         return CarbonImmutable::now($this->timezone)->startOfDay();
+    }
+
+    public function logoUrl(): ?string
+    {
+        if ($this->logo_path === null || $this->logo_path === '') {
+            return null;
+        }
+
+        return rtrim((string) config('app.url'), '/').'/storage/'.ltrim($this->logo_path, '/');
     }
 
     /**

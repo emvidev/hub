@@ -253,6 +253,12 @@ new #[Title('Purchase details')] class extends Component
     {
         Gate::authorize('update', $this->purchase);
 
+        if ($this->purchase->type !== 'one_time') {
+            throw ValidationException::withMessages([
+                'workStatus' => __('Recurring purchases do not have a work status.'),
+            ]);
+        }
+
         if (! in_array($status, ['not_started', 'in_progress', 'completed'], true)) {
             return;
         }
@@ -560,22 +566,62 @@ new #[Title('Purchase details')] class extends Component
             <x-ui.button variant="outline" icon="pencil" wire:click="openEditModal">{{ __('Edit') }}</x-ui.button>
 
             @if ($purchase->type === 'recurring' && $purchase->status === 'active')
-                <x-ui.button variant="outline" icon="pause" wire:click="pause">{{ __('Pause') }}</x-ui.button>
+                <x-ui.button
+                    variant="outline"
+                    icon="pause"
+                    :data-confirm="\Illuminate\Support\Js::from([
+                        'title' => __('Pause purchase'),
+                        'message' => __('Pause :title? Upcoming unpaid payments will be removed, and no new ones are created until you resume.', ['title' => $purchase->title]),
+                        'confirmLabel' => __('Pause'),
+                        'variant' => 'primary',
+                        'componentId' => $this->getId(),
+                        'method' => 'pause',
+                    ])"
+                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                >{{ __('Pause') }}</x-ui.button>
             @elseif ($purchase->type === 'recurring' && $purchase->status === 'paused')
-                <x-ui.button variant="primary" icon="play" wire:click="resume">{{ __('Resume') }}</x-ui.button>
+                <x-ui.button
+                    variant="primary"
+                    icon="play"
+                    :data-confirm="\Illuminate\Support\Js::from([
+                        'title' => __('Resume purchase'),
+                        'message' => __('Resume :title? Future payments will start generating again from today.', ['title' => $purchase->title]),
+                        'confirmLabel' => __('Resume'),
+                        'variant' => 'primary',
+                        'componentId' => $this->getId(),
+                        'method' => 'resume',
+                    ])"
+                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                >{{ __('Resume') }}</x-ui.button>
             @endif
 
             @if (in_array($purchase->status, ['active', 'paused'], true))
                 <x-ui.button
                     variant="outline"
                     icon="circle-check"
-                    x-on:click="$dispatch('confirm-action', { title: '{{ addslashes(__('End purchase')) }}', message: '{{ addslashes(__('Mark :title as ended? Existing unpaid charges remain due, and no future charges will be generated.', ['title' => $purchase->title])) }}', confirmLabel: '{{ addslashes(__('End purchase')) }}', variant: 'primary', componentId: $wire.__instance.id, method: 'end' })"
+                    :data-confirm="\Illuminate\Support\Js::from([
+                        'title' => __('End purchase'),
+                        'message' => __('Mark :title as ended? Existing unpaid charges remain due, and no future charges will be generated.', ['title' => $purchase->title]),
+                        'confirmLabel' => __('End purchase'),
+                        'variant' => 'primary',
+                        'componentId' => $this->getId(),
+                        'method' => 'end',
+                    ])"
+                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                 >{{ __('End') }}</x-ui.button>
 
                 <x-ui.button
                     variant="outline"
                     icon="x-mark"
-                    x-on:click="$dispatch('confirm-action', { title: '{{ addslashes(__('Cancel purchase')) }}', message: '{{ addslashes(__('Cancel :title? Any future unpaid charges will be voided.', ['title' => $purchase->title])) }}', confirmLabel: '{{ addslashes(__('Cancel purchase')) }}', variant: 'danger', componentId: $wire.__instance.id, method: 'cancel' })"
+                    :data-confirm="\Illuminate\Support\Js::from([
+                        'title' => __('Cancel purchase'),
+                        'message' => __('Cancel :title? Any future unpaid charges will be voided.', ['title' => $purchase->title]),
+                        'confirmLabel' => __('Cancel purchase'),
+                        'variant' => 'danger',
+                        'componentId' => $this->getId(),
+                        'method' => 'cancel',
+                    ])"
+                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                 >{{ __('Cancel') }}</x-ui.button>
             @endif
 
@@ -583,7 +629,15 @@ new #[Title('Purchase details')] class extends Component
                 <x-ui.button
                     variant="ghost"
                     icon="trash"
-                    x-on:click="$dispatch('confirm-action', { title: '{{ addslashes(__('Delete purchase')) }}', message: '{{ addslashes(__('Permanently delete :title and its unpaid charges? This cannot be undone.', ['title' => $purchase->title])) }}', confirmLabel: '{{ addslashes(__('Delete')) }}', variant: 'danger', componentId: $wire.__instance.id, method: 'deletePurchase' })"
+                    :data-confirm="\Illuminate\Support\Js::from([
+                        'title' => __('Delete purchase'),
+                        'message' => __('Permanently delete :title and its unpaid charges? This cannot be undone.', ['title' => $purchase->title]),
+                        'confirmLabel' => __('Delete'),
+                        'variant' => 'danger',
+                        'componentId' => $this->getId(),
+                        'method' => 'deletePurchase',
+                    ])"
+                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                 >{{ __('Delete') }}</x-ui.button>
             @endif
         </div>
@@ -697,7 +751,20 @@ new #[Title('Purchase details')] class extends Component
                                         </td>
                                         <td class="px-5 py-3.5 text-right">
                                             @if ($isPaid)
-                                                <x-ui.button size="sm" variant="ghost" wire:click="markUnpaid('{{ $charge->id }}')">
+                                                <x-ui.button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    :data-confirm="\Illuminate\Support\Js::from([
+                                                        'title' => __('Mark payment unpaid'),
+                                                        'message' => __('Mark this payment as unpaid? It will become open again and may trigger overdue reminders if past due.'),
+                                                        'confirmLabel' => __('Mark unpaid'),
+                                                        'variant' => 'danger',
+                                                        'componentId' => $this->getId(),
+                                                        'method' => 'markUnpaid',
+                                                        'params' => [$charge->id],
+                                                    ])"
+                                                    x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                                                >
                                                     {{ __('Undo') }}
                                                 </x-ui.button>
                                             @elseif (! $isVoided)
@@ -769,31 +836,43 @@ new #[Title('Purchase details')] class extends Component
 
         {{-- Right column: work status, reminder toggle, details --}}
         <div class="flex flex-col gap-6">
-            <section class="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-                <x-ui.heading size="lg">{{ __('Work status') }}</x-ui.heading>
-                <div class="grid grid-cols-1 gap-2">
-                    @foreach ([
-                        'not_started' => __('Not started'),
-                        'in_progress' => __('In progress'),
-                        'completed' => __('Done'),
-                    ] as $value => $label)
-                        <button
-                            type="button"
-                            wire:click="updateWorkStatus('{{ $value }}')"
-                            @class([
-                                'flex items-center justify-between rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
-                                'border-zinc-950 bg-zinc-950 text-white dark:border-white dark:bg-white dark:text-zinc-950' => $purchase->work_status === $value,
-                                'border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900' => $purchase->work_status !== $value,
-                            ])
-                        >
-                            <span>{{ $label }}</span>
-                            @if ($purchase->work_status === $value)
-                                <x-ui.icon name="check" />
-                            @endif
-                        </button>
-                    @endforeach
-                </div>
-            </section>
+            @if ($purchase->type === 'one_time')
+                <section class="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+                    <x-ui.heading size="lg">{{ __('Work status') }}</x-ui.heading>
+                    <div class="grid grid-cols-1 gap-2">
+                        @foreach ([
+                            'not_started' => __('Not started'),
+                            'in_progress' => __('In progress'),
+                            'completed' => __('Done'),
+                        ] as $value => $label)
+                            <button
+                                type="button"
+                                @if ($purchase->work_status !== $value)
+                                    x-on:click="$dispatch('confirm-action', @js([
+                                        'title' => __('Change work status'),
+                                        'message' => __('Change work status to :status?', ['status' => $label]),
+                                        'confirmLabel' => __('Update status'),
+                                        'variant' => 'primary',
+                                        'componentId' => $this->getId(),
+                                        'method' => 'updateWorkStatus',
+                                        'params' => [$value],
+                                    ]))"
+                                @endif
+                                @class([
+                                    'flex items-center justify-between rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+                                    'border-zinc-950 bg-zinc-950 text-white dark:border-white dark:bg-white dark:text-zinc-950' => $purchase->work_status === $value,
+                                    'border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900' => $purchase->work_status !== $value,
+                                ])
+                            >
+                                <span>{{ $label }}</span>
+                                @if ($purchase->work_status === $value)
+                                    <x-ui.icon name="check" />
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
 
             <section class="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex items-center justify-between gap-3">

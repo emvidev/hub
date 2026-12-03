@@ -341,7 +341,7 @@ new #[Title('Dashboard')] class extends Component
                                     {{ $charge->purchase->title }}
                                 </a>
                                 <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                                    {{ $charge->purchase->client->name }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
+                                    {{ $charge->purchase->client->displayName() }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
                                 </div>
                             </div>
                             <div class="flex items-center gap-3">
@@ -376,7 +376,7 @@ new #[Title('Dashboard')] class extends Component
                                     {{ $charge->purchase->title }}
                                 </a>
                                 <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                                    {{ $charge->purchase->client->name }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
+                                    {{ $charge->purchase->client->displayName() }} · {{ __('Due') }} {{ $charge->due_date->format('M j, Y') }}
                                 </div>
                             </div>
                             <div class="flex items-center gap-3">
@@ -408,7 +408,7 @@ new #[Title('Dashboard')] class extends Component
                                     {{ $purchase->title }}
                                 </a>
                                 <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                                    {{ $purchase->client->name }}
+                                    {{ $purchase->client->displayName() }}
                                 </div>
                             </div>
                             <span class="shrink-0 text-xs font-medium text-zinc-700 dark:text-zinc-300">

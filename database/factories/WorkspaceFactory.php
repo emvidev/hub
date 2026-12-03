@@ -16,7 +16,6 @@ class WorkspaceFactory extends Factory
             'name' => fake()->company(),
             'currency' => 'USD',
             'timezone' => 'UTC',
-            'country_code' => 'US',
             'contact_email' => fake()->companyEmail(),
             'plan' => 'free',
             'client_reminders_enabled' => false,

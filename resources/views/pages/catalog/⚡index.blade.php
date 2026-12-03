@@ -254,7 +254,9 @@ new #[Title('Catalog')] class extends Component
                         @foreach ($this->items as $item)
                             <tr wire:key="catalog-item-{{ $item->id }}" class="text-zinc-700 transition-colors duration-150 hover:bg-zinc-50/70 dark:text-zinc-200 dark:hover:bg-zinc-800/40">
                                 <td class="px-6 py-4">
-                                    <div class="font-medium text-zinc-950 dark:text-white">{{ $item->name }}</div>
+                                    <a href="{{ route('catalog.show', $item) }}" wire:navigate class="font-medium text-zinc-950 transition-colors duration-150 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400">
+                                        {{ $item->name }}
+                                    </a>
                                     @if ($item->description)
                                         <div class="mt-0.5 max-w-md truncate text-xs text-zinc-500 dark:text-zinc-400">{{ $item->description }}</div>
                                     @endif

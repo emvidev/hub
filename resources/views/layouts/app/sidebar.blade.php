@@ -8,7 +8,15 @@
             <div x-show="sidebarOpen" x-cloak x-transition.opacity class="fixed inset-0 z-40 bg-black/50 lg:hidden" @click="sidebarOpen = false"></div>
             <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'" class="fixed inset-y-0 left-0 z-50 flex w-68 shrink-0 flex-col border-r border-zinc-200 bg-white transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-zinc-800 dark:bg-zinc-900 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0">
                 <div class="flex h-16 shrink-0 items-center justify-between border-b border-zinc-200 px-5 dark:border-zinc-800">
-                    <x-app-logo href="{{ route('dashboard') }}" wire:navigate />
+                    @php $sidebarWorkspace = app(\App\Services\CurrentWorkspace::class)->get(); @endphp
+                    @if ($sidebarWorkspace?->logoUrl())
+                        <a href="{{ route('dashboard') }}" wire:navigate class="flex min-w-0 items-center gap-2.5">
+                            <img src="{{ $sidebarWorkspace->logoUrl() }}" alt="{{ $sidebarWorkspace->name }}" class="h-8 max-w-24 shrink-0 rounded object-contain" />
+                            <span class="truncate text-sm font-semibold text-zinc-950 dark:text-white">{{ $sidebarWorkspace->name }}</span>
+                        </a>
+                    @else
+                        <x-app-logo href="{{ route('dashboard') }}" wire:navigate />
+                    @endif
                     <button type="button" class="rounded-lg p-2 text-zinc-500 transition-colors duration-150 hover:bg-zinc-100 lg:hidden dark:hover:bg-zinc-800" @click="sidebarOpen = false" aria-label="{{ __('Close menu') }}"><x-ui.icon name="xmark" /></button>
                 </div>
                 <nav class="flex flex-1 flex-col overflow-y-auto p-3.5" aria-label="{{ __('Main navigation') }}">
