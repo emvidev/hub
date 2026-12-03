@@ -1227,6 +1227,82 @@ Do this after Phase 16. Use the Phase 12 design system (`DESIGN.md`).
   - under "Sign in with Apple for Email Communication", register `emvi.dev` and the sending address `hello@emvi.dev`, so emails reach hidden Apple addresses.
 - **Privacy policy:** mention that signing in with Google or Apple shares name and email with Hub.
 
+### Phase 18 — Clients: business, legal entity and person in charge
+**Status:** NOT STARTED
+
+**Why:** today a client mixes three different things in one flat form.
+- **"Client name"** (required) and **"Company"** (optional) don't say which is the business and which is the person.
+- One **email, phone and address** don't say whether they belong to the business or to the person.
+- `displayName()` is `company_name ?: name`, and reminders say "Hi {name}", so depending on how the owner filled the form, a reminder can greet a company or a person.
+
+The owner wants the usual business model, like "business address vs billing address":
+- the **business** (the trading name everyone knows, and its address);
+- the **legal entity** behind it (its registered name and billing address);
+- **one person in charge (PIC)** who receives reminders.
+
+Do this after Phase 17. Use the Phase 12 design system.
+
+**No new packages.**
+
+#### A. Data model (one migration, existing data converted)
+- [ ] `clients` columns after the change:
+  - `type`: `business` or `individual`, default `business`.
+  - `name`: the **business (trading) name**, or the person's full name for an individual. Required. Always the client's display name.
+  - `legal_name`: the registered legal entity (e.g. "PT Maju Jaya Sejahtera"), nullable. Business only.
+  - `tax_id`: tax ID (NPWP), nullable, max 32. Business only. Reviewer's call: Indonesian invoices usually need it, and Hub keeps it so the owner has it at hand when invoicing.
+  - `address`: the **business address**, or the person's address.
+  - `billing_address`: nullable; **null means "same as business address"**. Business only.
+  - `contact_name` and `contact_role` (e.g. "Finance manager"): the PIC, both nullable. Business only.
+  - `email` and `phone`: **the PIC's**, or the individual's. **Reminders keep going to `email`**, so bounce handling (`email_bounced_at`, the late-bounce rule) and `EmailLog.recipient_email` stay unchanged.
+  - drop `company_name` (converted below).
+- [ ] **Converting existing clients** (in the migration, tested):
+  - With a `company_name` → `type=business`, `name` = old `company_name`, `contact_name` = old `name` (unless it equals the company name), and `email`, `phone` and `address` unchanged.
+  - Without a `company_name` → `type=individual`, everything else unchanged.
+- [ ] `Client::displayName()` returns `name`.
+- [ ] Add `Client::greetingName()`: `contact_name` for a business when set, otherwise `name`.
+- [ ] `Client::billingAddress()` returns `billing_address ?? address`.
+
+#### B. Create and edit client (the modal on Clients, and anywhere else a client is created, e.g. the purchase create form)
+- [ ] At the top, a segmented control: **Business | Individual** (default Business).
+- [ ] **Business** shows three titled groups:
+  1. **Business:** Business name\* (help text: "The name your client is known by"), and Business address.
+  2. **Person in charge:**
+     - Name, and Role (placeholder "e.g. Finance");
+     - Email, with the help text **"Payment reminders are sent here."**;
+     - Phone.
+  3. **Legal entity & billing:** collapsed by default, labelled "Optional". It holds:
+     - Legal name (placeholder "e.g. PT Maju Jaya Sejahtera");
+     - Tax ID (NPWP);
+     - a **"Billing address same as business address"** checkbox, checked by default; unchecking it reveals a Billing address field.
+     When editing a client that has any of these filled in, open it expanded.
+- [ ] **Individual** shows Full name\*, Email ("Payment reminders are sent here."), Phone, Address.
+- [ ] Both types show Internal notes and the "Allow email reminders" switch, as today.
+- [ ] Switching type keeps what was typed in the shared fields. Business-only fields are cleared on save when the type is Individual.
+- [ ] **Mobile:** single column; the modal is a bottom sheet as today; the groups are separated by small headings, not cards inside cards.
+
+#### C. Where clients are shown
+- [ ] **Lists and pickers** (clients list, purchase create client picker, purchases list, dashboard, digest): show `name` (the business) as the main line. The second, muted line is the PIC name for a business, and the email for an individual.
+- [ ] **Client detail page:** three sections, matching the form: Business, Person in charge, Legal entity & billing. A business with no legal details shows a quiet "Add legal details" link instead of empty rows. An individual shows one "Contact" section.
+- [ ] **Payment reminder email:** greets **`greetingName()`** ("Hi Sari,"). Any line naming the client's company uses `name`. Plain-text version too.
+- [ ] **Owner digest:** unchanged apart from using `displayName()` (now `name`).
+- [ ] **Search** matches `name`, `legal_name`, `contact_name` and `email`.
+
+#### D. Import, export, template
+- [ ] CSV columns: `type` (`business`/`individual`, default `business` when `legal_name` or `contact_name` is present, otherwise `individual`), `name` (required), `legal_name`, `tax_id`, `address`, `billing_address`, `contact_name`, `contact_role`, `email`, `phone`, `notes`.
+- [ ] **Keep accepting the old template's `company_name` column:** convert it the same way as the migration, so old CSV files still work.
+- [ ] Update the downloadable template, with one business row and one individual row as examples.
+- [ ] The data export (`clients.csv`) gets the new columns.
+
+#### E. Tests
+- [ ] The migration converts a client with a company, and one without.
+- [ ] Creating and editing a business and an individual; business-only fields are cleared when switching to Individual; billing address falls back to the business address.
+- [ ] A reminder greets the PIC by name, falling back to the business name, and is sent to the PIC email. Bounce flagging still works (existing tests stay green).
+- [ ] Import with the new columns, and with the old `company_name` column; the template download contains the new header.
+- [ ] Search finds a client by legal name and by PIC name.
+- [ ] Update `ClientFactory` with `business()` and `individual()` states.
+- [ ] Playwright screenshots of the create modal (Business, with Legal expanded, and Individual) at 390 px and desktop, light and dark.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop.
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
