@@ -16,7 +16,7 @@
         <label for="{{ $fieldId }}" class="text-sm font-medium text-zinc-800 dark:text-zinc-200">{{ $label }}</label>
     @endif
 
-    @if ($searchable && $wireModel->value())
+    @if ($wireModel->value())
         <div
             x-data="{
                 value: $wire.entangle(@js($wireModel->value())){{ $wireModel->hasModifier('live') ? '.live' : '' }},
@@ -66,7 +66,7 @@
                 },
                 positionDropdown() {
                     const rect = this.$refs.trigger.getBoundingClientRect();
-                    const maxHeight = 280;
+                    const maxHeight = @js($searchable) ? 280 : 230;
                     const top = window.innerHeight - rect.bottom >= maxHeight + 12
                         ? rect.bottom + 6
                         : Math.max(12, rect.top - maxHeight - 6);
@@ -111,18 +111,20 @@
                 :style="popupStyle"
                 class="fixed z-[60] overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
             >
-                <div class="border-b border-zinc-200 p-2 dark:border-zinc-800">
-                    <div class="relative">
-                        <x-ui.icon name="magnifying-glass" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-zinc-400" />
-                        <input
-                            x-ref="searchInput"
-                            x-model="query"
-                            type="text"
-                            placeholder="{{ __('Search...') }}"
-                            class="w-full rounded-md border border-zinc-200 bg-zinc-50 py-1.5 pl-8 pr-3 text-sm text-zinc-900 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-indigo-400"
-                        />
+                @if ($searchable)
+                    <div class="border-b border-zinc-200 p-2 dark:border-zinc-800">
+                        <div class="relative">
+                            <x-ui.icon name="magnifying-glass" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-zinc-400" />
+                            <input
+                                x-ref="searchInput"
+                                x-model="query"
+                                type="text"
+                                placeholder="{{ __('Search...') }}"
+                                class="w-full rounded-md border border-zinc-200 bg-zinc-50 py-1.5 pl-8 pr-3 text-sm text-zinc-900 outline-none focus:border-indigo-500 focus:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:border-indigo-400"
+                            />
+                        </div>
                     </div>
-                </div>
+                @endif
 
                 <ul role="listbox" class="max-h-56 overflow-y-auto py-1 text-sm">
                     <template x-for="option in filteredOptions" :key="option.value + ':' + option.label">
