@@ -461,7 +461,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 
 
 ### Phase 7 — Bounce & complaint handling
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** R6 already says a hard bounce sets `clients.email_bounced_at`, and `ReminderPlanner` already skips bounced clients, but nothing ever sets the field. Without this, Hub keeps emailing dead addresses and spam-complainers, which damages sending reputation for **every** workspace. The provider is **Postmark** (reviewer's call: built for transactional mail, simple webhook auth). Adding `symfony/postmark-mailer` (and `symfony/http-client` if required) is approved.
 
@@ -504,7 +504,7 @@ Tenancy (every model + every action + jobs), ChargeScheduler date math (monthly 
 
 
 ### Phase 8 — Better emails
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why:** the client reminder is the one part of Hub that the owner's **clients** see, and it's what gets owners paid. Today it has no way to pay, uses the same "friendly reminder" for every stage, has no inbox preview text and no plain-text version (both hurt deliverability), and shows Hub's Terms/Privacy links, which mean nothing to a client. The digest is a long list with no totals. Do this after Phase 7.
 
@@ -647,6 +647,8 @@ Dates use `isoFormat` (`ddd, MMM D, YYYY` in subjects/preheaders, `dddd, MMMM D`
 | 5 | 2026-12-03 | APPROVED | Commit `964ed64`. The most sensitive phase and it's solid. The planner is pure and fully re-checked at send time (R5). The `email_logs` row with a unique `dedupe_key` is written before dispatch (R6). The R4 no-surprise rule covers both backdated charges and the enable date (`client_reminders_enabled_at`, a sensible addition). Overdue emails are capped at 2. Sending happens at local 08:00. Mark-paid skips queued emails. From name is the workspace, Reply-To is the contact email, and a test proves internal notes never leak. Phase 4 carry-overs done. 82 tests, Larastan, Pint green. Two small carry-overs below. Phase 6 may start. |
 | 6 | 2026-12-03 | CHANGES REQUESTED | Commit `bd87914`. Both Phase 5 carry-overs done (`ActionRateLimiter`, 3600s; footer line). Export is clean: queued, workspace-scoped, signed 24h link, and the download route re-checks membership (tested against another user). `DeleteAccount` removes every table in the right order inside a transaction. Rate limits, legal pages, `/` redirect, a11y notes and the ops checklist are all in. 86 tests, Larastan, Pint green. Two fixes before release, see below. |
 | 6 | 2026-12-03 | APPROVED | Re-review of commit `57e2bb7`. The starter-kit delete button and its components are gone from Profile (tested). `hub:prune-exports` runs daily and deletes exports older than 24h (tested). Emails are turned off synchronously when deletion is requested (tested), CSVs start with a BOM (tested), and wait times show in minutes. 86 tests, Larastan, Pint green. **V1 is code-complete.** What's left is the owner's ops checklist in the AG notes. |
+| 7 | 2026-12-03 | APPROVED | Commits `15c266d`. Basic auth with `hash_equals`; 404 when not configured; matches only by `Metadata.email_log_id` (no cross-tenant email matching, tested); idempotent with row locks; soft bounces ignored; recovery on email change; badge, callout and digest section. One nit and one process note below. |
+| 8 | 2026-12-03 | APPROVED | Commits `0477aac`, `6672fac`. Shared table layout with preheader and plain-text parts for all three emails; per-stage copy; second-overdue copy only after a sent overdue email; owner text is escaped inside the `{!! !!}` sentences; payment link `https`-only and instructions escaped with `nl2br(e())`; no Hub legal links in client emails; digest subject with counts, 10-row caps. Preview iframe fix is a nice touch. 93 tests, Larastan, Pint green. Carry-overs below. |
 
 **Phase 1 — required fixes**
 
@@ -727,4 +729,11 @@ After these, Phase 6 and V1 are done. Set Status to READY FOR REVIEW and stop.
 3. **Tests:** Reply-To falls back to the owner's email when `contact_email` is null; the settings form refuses to clear `contact_email` while client reminders are on.
 
 **Scope note (amends 2.2):** the Phase 8 `payment_link` is allowed. It is only a URL the owner pastes in; Hub still doesn't process payments. Invoices and PDFs stay out of scope.
+
+**Phases 7 & 8 carry-overs (do these first in Phase 9)**
+
+1. **The Phase 8 addition above** (Reply-To fallback to the owner's email; `contact_email` required while client reminders are on; tests).
+2. **A late bounce can flag a client's new address.** If the owner fixes a client's email and a bounce for the *old* address arrives afterwards, the webhook sets `email_bounced_at` on the corrected client and pauses reminders again. Only set it when `email_logs.recipient_email` equals the client's current `email` (case-insensitive); otherwise just update the log. One test.
+3. **Email `<html lang>`:** `components/mail/layout.blade.php` hardcodes `lang="en"`. Use the app locale.
+4. **Process:** the Phase 7 commit also changed `boost.json` and `.claude/skills/...` (removing Flux). Keep tooling changes in their own commit so phase commits only contain phase work.
 
