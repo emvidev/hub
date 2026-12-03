@@ -190,7 +190,6 @@ $ sudo systemctl restart php8.5-fpm
 ```
 
 `user`/`group` must say `emvi`; `listen.owner`/`listen.group` stay `www-data` so nginx can still talk to PHP.
-```
 
 Deploy key (read-only access to this one repository). GitHub won't accept the same deploy key on two repositories, so each app gets its own key and an SSH alias (`github-hub`) that picks it:
 
