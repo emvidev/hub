@@ -1,5 +1,12 @@
 # Hub — DigitalOcean droplet setup (manual)
 
+**This droplet is shared by EMVI's apps.** Hub is the first; others can be added later. So the guide has two kinds of steps:
+
+- **Server-wide, done once:** steps 1–5, the PHP-FPM reload rule in step 9, the origin certificate in step 11, rclone and the backup user in step 14, and step 15. Named generically (`deploy` user, `emvi-apps` hostname, `99-apps.ini`, `origin.pem`, `emvi-backups`), never after one app.
+- **Per app, repeated for each app:** its database and DB user (step 6), folder `/var/www/<app>` and GitHub deploy key (7), `.env` (8), deploy script `~/deploy-<app>.sh` (9–10), nginx site (11), Supervisor worker (12), cron line (13) and a line in the backup script (14). Below they're written for `hub`; for another app, replace `hub` with its name.
+
+Watch memory as apps are added: each app's queue worker uses ~50–100 MB. 2 GB with swap is fine for a few small apps; resize when DigitalOcean's memory alert fires.
+
 Step-by-step commands to run Hub on **one DigitalOcean droplet** with **MySQL on the droplet** and **Cloudflare proxying the site** (orange cloud). Follow it top to bottom. It pairs with [`launch-checklist.md`](launch-checklist.md); the smoke test at the end of that file is the last step.
 
 **Replace these everywhere:**
@@ -29,7 +36,7 @@ Step-by-step commands to run Hub on **one DigitalOcean droplet** with **MySQL on
 ```bash
 # apt update && apt -y upgrade
 # timedatectl set-timezone UTC
-# hostnamectl set-hostname hub
+# hostnamectl set-hostname emvi-apps
 ```
 
 Swap (needed on 1 GB droplets, harmless on bigger ones):
@@ -128,10 +135,10 @@ $ curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt 
 $ node -v && npm -v
 ```
 
-PHP upload limits. Logos are up to 1 MB and feedback has up to 3 × 3 MB screenshots, so allow 12 MB:
+PHP upload limits (server-wide). Hub's logos are up to 1 MB and feedback has up to 3 × 3 MB screenshots, so allow 12 MB:
 
 ```bash
-$ sudo tee /etc/php/8.5/fpm/conf.d/99-hub.ini >/dev/null <<'EOF'
+$ sudo tee /etc/php/8.5/fpm/conf.d/99-apps.ini >/dev/null <<'EOF'
 upload_max_filesize = 12M
 post_max_size = 14M
 memory_limit = 256M
@@ -142,7 +149,7 @@ $ sudo systemctl restart php8.5-fpm
 
 ---
 
-## 6. MySQL
+## 6. MySQL (install once, then one database and user per app)
 
 ```bash
 $ sudo mysql_secure_installation   # remove anonymous users, disallow remote root, remove test DB: answer Yes
@@ -164,7 +171,7 @@ MySQL on Ubuntu listens on `127.0.0.1` only by default. Confirm with `$ sudo ss 
 
 ---
 
-## 7. App folders and GitHub deploy key
+## 7. App folder and GitHub deploy key (per app)
 
 ```bash
 $ sudo mkdir -p /var/www/hub/{releases,shared}
@@ -173,17 +180,25 @@ $ mkdir -p /var/www/hub/shared/storage/{app/public,app/private,framework/{cache/
 $ chmod -R 775 /var/www/hub/shared/storage
 ```
 
-Deploy key (read-only access to the repository):
+Deploy key (read-only access to this one repository). GitHub won't accept the same deploy key on two repositories, so each app gets its own key and an SSH alias (`github-hub`) that picks it:
 
 ```bash
-$ ssh-keygen -t ed25519 -C "hub-droplet" -f ~/.ssh/id_ed25519 -N ""
-$ cat ~/.ssh/id_ed25519.pub
+$ ssh-keygen -t ed25519 -C "emvi-apps hub" -f ~/.ssh/deploy_hub -N ""
+$ cat >> ~/.ssh/config <<'EOF'
+Host github-hub
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/deploy_hub
+    IdentitiesOnly yes
+EOF
+$ chmod 600 ~/.ssh/config
+$ cat ~/.ssh/deploy_hub.pub
 ```
 
 On GitHub: **emvidev/hub → Settings → Deploy keys → Add deploy key**. Paste the key and leave "Allow write access" **off**. Then test it:
 
 ```bash
-$ ssh -T git@github.com    # answer "yes"; expect "successfully authenticated"
+$ ssh -T github-hub    # answer "yes"; expect "successfully authenticated"
 ```
 
 ---
@@ -193,7 +208,7 @@ $ ssh -T git@github.com    # answer "yes"; expect "successfully authenticated"
 Get the template from the repository and fill it in on the server. The real `.env` never goes into git:
 
 ```bash
-$ git clone --depth 1 git@github.com:emvidev/hub.git /tmp/hub-template
+$ git clone --depth 1 github-hub:emvidev/hub.git /tmp/hub-template
 $ cp /tmp/hub-template/.env.production.example /var/www/hub/shared/.env && rm -rf /tmp/hub-template
 $ chmod 640 /var/www/hub/shared/.env
 $ nano /var/www/hub/shared/.env
@@ -233,17 +248,17 @@ If Cloudflare ever changes its IP list, update both the firewall (step 3) and `T
 
 Each deploy builds a fresh folder in `releases/`, links the shared `.env` and `storage`, and switches the `current` link only when everything succeeded. The live site never runs half-built code.
 
-Allow `deploy` to reload PHP-FPM without a password (that one command only):
+Allow `deploy` to reload PHP-FPM without a password (server-wide, once; that one command only):
 
 ```bash
-$ echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.5-fpm' | sudo tee /etc/sudoers.d/hub-deploy
-$ sudo chmod 440 /etc/sudoers.d/hub-deploy && sudo visudo -c
+$ echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.5-fpm' | sudo tee /etc/sudoers.d/deploy-php-reload
+$ sudo chmod 440 /etc/sudoers.d/deploy-php-reload && sudo visudo -c
 ```
 
 Create the script:
 
 ```bash
-$ cat > ~/deploy.sh <<'EOF'
+$ cat > ~/deploy-hub.sh <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -251,7 +266,7 @@ APP=/var/www/hub
 RELEASE="$APP/releases/$(date +%Y%m%d%H%M%S)"
 
 echo "→ Cloning into $RELEASE"
-git clone --depth 1 --branch master git@github.com:emvidev/hub.git "$RELEASE"
+git clone --depth 1 --branch master github-hub:emvidev/hub.git "$RELEASE"
 cd "$RELEASE"
 
 echo "→ Linking shared .env and storage"
@@ -280,7 +295,7 @@ ls -1dt "$APP"/releases/* | tail -n +6 | xargs -r rm -rf
 
 echo "✓ Deployed $(git rev-parse --short HEAD)"
 EOF
-$ chmod +x ~/deploy.sh
+$ chmod +x ~/deploy-hub.sh
 ```
 
 **Never run `php artisan db:seed` on the server.** The seeder refuses in production anyway.
@@ -290,7 +305,7 @@ $ chmod +x ~/deploy.sh
 ## 10. First deploy
 
 ```bash
-$ ~/deploy.sh
+$ ~/deploy-hub.sh
 ```
 
 It should end with `✓ Deployed <commit>`. If any step fails, the live site isn't touched; fix the error and run it again.
@@ -308,17 +323,17 @@ With Cloudflare proxied, the simplest secure setup is a **Cloudflare Origin Cert
 1. **DNS:** an `A` record `hub.example.com` → `DROPLET_IP`, **Proxied** (orange cloud). Add an `AAAA` record too if the droplet has IPv6.
 2. **SSL/TLS → Overview:** set mode to **Full (strict)**.
 3. **SSL/TLS → Edge Certificates:** turn on **Always Use HTTPS** and **Automatic HTTPS Rewrites**. Minimum TLS version: **1.2**.
-4. **SSL/TLS → Origin Server → Create Certificate:** RSA, hostnames `hub.example.com`, 15 years. Copy the **certificate** and the **private key** (the key is shown only once).
+4. **SSL/TLS → Origin Server → Create Certificate:** RSA, hostnames `example.com` and `*.example.com` (one certificate covers every app on a subdomain), 15 years. Copy the **certificate** and the **private key** (the key is shown only once).
 5. **Security → WAF → Custom rules:** add a rule *"Skip for Postmark webhook"*: when `URI Path equals /webhooks/postmark`, action **Skip** (all remaining custom rules, Bot Fight Mode / Super Bot Fight Mode, and managed rules). Otherwise Cloudflare may block Postmark's bounce reports. The endpoint is still protected by its username and password.
 6. **Caching:** leave the defaults (Cloudflare doesn't cache HTML). Don't add "Cache Everything" rules: Hub pages are per user.
 
-**On the droplet**, save the certificate and key:
+**On the droplet**, save the certificate and key (once; every app's nginx site reuses them):
 
 ```bash
 $ sudo mkdir -p /etc/ssl/cloudflare
-$ sudo nano /etc/ssl/cloudflare/hub.pem    # paste the Origin Certificate
-$ sudo nano /etc/ssl/cloudflare/hub.key    # paste the private key
-$ sudo chmod 600 /etc/ssl/cloudflare/hub.key
+$ sudo nano /etc/ssl/cloudflare/origin.pem    # paste the Origin Certificate
+$ sudo nano /etc/ssl/cloudflare/origin.key    # paste the private key
+$ sudo chmod 600 /etc/ssl/cloudflare/origin.key
 ```
 
 nginx site:
@@ -341,8 +356,8 @@ server {
     root /var/www/hub/current/public;
     index index.php;
 
-    ssl_certificate     /etc/ssl/cloudflare/hub.pem;
-    ssl_certificate_key /etc/ssl/cloudflare/hub.key;
+    ssl_certificate     /etc/ssl/cloudflare/origin.pem;
+    ssl_certificate_key /etc/ssl/cloudflare/origin.key;
     ssl_protocols TLSv1.2 TLSv1.3;
 
     client_max_body_size 14M;
@@ -376,6 +391,19 @@ server {
 EOF
 $ sudo ln -sf /etc/nginx/sites-available/hub /etc/nginx/sites-enabled/hub
 $ sudo rm -f /etc/nginx/sites-enabled/default
+$ sudo tee /etc/nginx/sites-available/00-reject >/dev/null <<'EOF'
+# Once, server-wide: requests for unknown hostnames (or the bare IP) reach no app
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    ssl_certificate     /etc/ssl/cloudflare/origin.pem;
+    ssl_certificate_key /etc/ssl/cloudflare/origin.key;
+    return 444;
+}
+EOF
+$ sudo ln -sf /etc/nginx/sites-available/00-reject /etc/nginx/sites-enabled/00-reject
 $ sudo nginx -t && sudo systemctl reload nginx
 ```
 
@@ -431,7 +459,7 @@ Check: `$ cd /var/www/hub/current && php artisan schedule:list` shows `hub:gener
 Three layers:
 
 1. **DigitalOcean droplet backups:** in DigitalOcean → droplet → **Backups → Enable** (weekly or daily, about 20–30% of the droplet price). This restores the whole server.
-2. **Nightly database and file backup, copied off the droplet** to **DigitalOcean Spaces** (S3-compatible storage). Create a Space (e.g. `hub-backups`, **private**, same region), then **API → Spaces Keys → Generate** a key pair.
+2. **Nightly database and file backup, copied off the droplet** to **DigitalOcean Spaces** (S3-compatible storage). Create one Space for all apps (e.g. `emvi-backups`, **private**, same region as the droplet: `sgp1`), then **API → Spaces Keys → Generate** a key pair.
 3. **`.env` in your password manager** (from steps 8 and 10).
 
 Install rclone and connect it to Spaces:
@@ -443,50 +471,60 @@ $ rclone config
 #   access_key_id / secret_access_key: your Spaces key pair
 #   endpoint: <region>.digitaloceanspaces.com  (e.g. sgp1.digitaloceanspaces.com)
 #   accept the other defaults
-$ rclone lsd spaces:    # should list hub-backups
+$ rclone lsd spaces:    # should list emvi-backups
 ```
 
-MySQL credentials for the backup (so the password isn't in the script):
+A read-only MySQL user for backups that can dump **every** app's database (so new apps need no new credentials):
 
 ```bash
+$ openssl rand -base64 24          # BACKUP_DB_PASSWORD
+$ sudo mysql -e "CREATE USER 'backup'@'localhost' IDENTIFIED BY 'PASTE_BACKUP_DB_PASSWORD'; GRANT SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER, PROCESS ON *.* TO 'backup'@'localhost'; FLUSH PRIVILEGES;"
 $ cat > ~/.my.cnf <<'EOF'
 [mysqldump]
-user=hub
-password=PASTE_DB_PASSWORD_HERE
+user=backup
+password=PASTE_BACKUP_DB_PASSWORD
 EOF
 $ chmod 600 ~/.my.cnf
 ```
 
-Backup script:
+Backup script for all apps. Each app is one line in `APPS`: its name, its database, and the folders under `storage/app` to keep. Add a line when you add an app:
 
 ```bash
 $ cat > ~/backup.sh <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 STAMP=$(date +%Y%m%d-%H%M)
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
 
-mysqldump --single-transaction --quick --routines hub | gzip > "$TMP/db-$STAMP.sql.gz"
-mkdir -p /var/www/hub/shared/storage/app/public/logos /var/www/hub/shared/storage/app/private/feedback
-tar -czf "$TMP/files-$STAMP.tar.gz" -C /var/www/hub/shared/storage/app public/logos private/feedback
+# app-name | database | folders under /var/www/<app>/shared/storage/app
+APPS=(
+  "hub|hub|public/logos private/feedback"
+)
 
-rclone copy "$TMP" spaces:hub-backups/daily/
-rclone delete spaces:hub-backups/daily/ --min-age 30d
+for entry in "${APPS[@]}"; do
+  IFS='|' read -r APP DB DIRS <<< "$entry"
+  TMP=$(mktemp -d)
+  mysqldump --single-transaction --quick --routines "$DB" | gzip > "$TMP/db-$STAMP.sql.gz"
+  ROOT="/var/www/$APP/shared/storage/app"
+  for d in $DIRS; do mkdir -p "$ROOT/$d"; done
+  tar -czf "$TMP/files-$STAMP.tar.gz" -C "$ROOT" $DIRS
+  rclone copy "$TMP" "spaces:emvi-backups/$APP/daily/"
+  rclone delete "spaces:emvi-backups/$APP/daily/" --min-age 30d
+  rm -rf "$TMP"
+done
 EOF
-$ chmod +x ~/backup.sh && ~/backup.sh && rclone ls spaces:hub-backups/daily/
+$ chmod +x ~/backup.sh && ~/backup.sh && rclone ls spaces:emvi-backups/hub/daily/
 ```
 
 Run it every night at 02:30 UTC (`crontab -e`):
 
 ```cron
-30 2 * * * /home/deploy/backup.sh >> /var/www/hub/shared/storage/logs/backup.log 2>&1
+30 2 * * * /home/deploy/backup.sh >> /home/deploy/backup.log 2>&1
 ```
 
 **Test a restore once** before launch, into a scratch database:
 
 ```bash
-$ rclone copy spaces:hub-backups/daily/ /tmp/restore --include "db-*" --max-age 2d
+$ rclone copy spaces:emvi-backups/hub/daily/ /tmp/restore --include "db-*" --max-age 2d
 $ sudo mysql -e "CREATE DATABASE hub_restore_test"
 $ gunzip -c /tmp/restore/db-*.sql.gz | sudo mysql hub_restore_test
 $ sudo mysql -e "SELECT COUNT(*) FROM hub_restore_test.users; DROP DATABASE hub_restore_test;"
@@ -502,14 +540,14 @@ The `hub` user can't create other databases, which is why the restore test uses 
 - **DigitalOcean → Monitoring → Create alert policy:** CPU > 80% for 5 min, Memory > 80% for 5 min, Disk > 80%. Send them to `you@example.com`. Install the agent if prompted: `$ curl -sSL https://repos.insights.digitalocean.com/install.sh | sudo bash`.
 - **Uptime:** in DigitalOcean → Monitoring → **Uptime**, add a check on `https://hub.example.com/up` with an email alert.
 - **Error tracking:** not installed yet, see "Open item" below.
-- **Logs:** `/var/www/hub/shared/storage/logs/laravel-YYYY-MM-DD.log` (14 days kept), plus `worker.log` and `backup.log`.
+- **Logs:** `/var/www/hub/shared/storage/logs/laravel-YYYY-MM-DD.log` (14 days kept), plus `worker.log`; backups log to `/home/deploy/backup.log`.
 
 ---
 
 ## 16. Everyday commands
 
 ```bash
-$ ~/deploy.sh                                        # deploy the latest master
+$ ~/deploy-hub.sh                                        # deploy the latest master
 $ cd /var/www/hub/current && php artisan hub:stats   # usage numbers
 $ tail -f /var/www/hub/shared/storage/logs/laravel-$(date +%F).log
 $ sudo supervisorctl status                          # worker running?
