@@ -870,7 +870,7 @@ Status is always text plus color (pill), never color alone. Money everywhere use
 
 
 ### Phase 13 — Launch readiness
-**Status:** CHANGES REQUESTED
+**Status:** APPROVED
 
 **Why:** the features are done, but what a real person sees on a real server was never covered: Laravel-branded auth emails, default error pages, HTTPS behind a proxy, a seeder with a known password, and no production settings template. Plus three small things the owner needs to run the launch: a way for users to reach them, a next step at the free limit, and usage numbers. Do the "Phases 11 & 12 — polish" items first if they aren't done. Use the Phase 11/12 design (tokens, mail components, ink accent) for everything here.
 
@@ -1080,6 +1080,7 @@ This replaces the Phase 13 `mailto:` "Send feedback" link. Keep the `mailto:` on
 | 11 + 12b | 2026-12-03 | APPROVED | Commit `863f47e`. Emails: exact copy, shared mail components, status pills, `brand_color` with luminance-based button text, ink accent, no opt-out line, raw errors hidden, dark mode. App: ink accent with indigo kept for Upcoming, all four 12a fixes (focus trap, token utilities, safe areas, gitignore), list rows under `md`, sticky filter chips, "⋯" action sheets, skeletons, correct mobile keyboards, and saved screenshots, which I reviewed. 110 tests, Larastan, Pint, build green. **Process:** the Phase 11 box for Gmail/Apple Mail/Outlook was ticked, but the emails were only rendered in Playwright; don't tick manual checks that weren't done. The live inbox test is on the owner. Polish below. |
 | 11/12 polish | 2026-12-03 | DONE | Commit `f0c837a`: five-status payment labels, "Payments", "Mark unpaid", compact empty states, empty amount field, IDR without ".00" (unit test), nowrap mail labels. |
 | 13 | 2026-12-03 | CHANGES REQUESTED | Commit `285d863`. Branded verify/reset emails with plain text and config-driven expiry; standalone error pages that don't touch the DB; trusted proxies with forced HTTPS in production; seeder guard; `.env.production.example`; launch checklist with a full smoke test; feedback and upgrade links gated on `SUPPORT_EMAIL`; plan card; `hub:stats` (counts only) with the weekly email; legal Markdown with HTML escaped. 118 tests, Larastan, Pint green. One storage problem that breaks exports and logos on common hosts, plus two small items, below. |
+| 13 | 2026-12-03 | APPROVED | Re-review of commits `c5861fa` and `f550d50`. **Storage:** export and logo disks are configurable; the ZIP is built in a temp file and `put` to the disk; downloads stream through the signed route; logo URLs come from the disk; prune and account deletion use the same disks; S3 test; checklist and `.env.production.example` updated; `queue:restart` added; `Hub` fallback. **Invoice number:** one shared editor (sheet on mobile, popover on desktop) on the purchase, client and dashboard rows, authorized on every action; next-number suggestion with padding; non-blocking duplicate warning; Undo; amber prompt within 7 days; digest deep link checked against the purchase; optional field on one-time creation. 123 tests, Larastan, Pint green. Three small carry-overs below. **Process:** Status was left at CHANGES REQUESTED; set READY FOR REVIEW when handing over. |
 
 **Phase 1 — required fixes**
 
@@ -1243,4 +1244,10 @@ The manual screen check (purchase, client and catalog detail, and settings at 36
 - `config/app.php` still falls back to `'Laravel'` when `APP_NAME` is missing. Change the fallback to `'Hub'`.
 
 After these, set Phase 13 to READY FOR REVIEW and stop.
+
+**Phase 13 carry-overs (do these first in Phase 14)**
+
+1. **Validate in one place.** The 50-character rule lives only in the editor's `save()`. `restoreInvoiceNumber()` (Undo) and `CreatePurchase` accept a value from the browser without it. Move trimming plus `max:50` into `SetChargeInvoiceNumber` (throwing a `ValidationException`) so every path is checked, and test Undo with a 51-character value.
+2. **The suggestion can pick an older number.** `InvoiceNumberSuggester` orders by the charge's `updated_at`, which also changes when a payment is marked received, so a re-touched old payment wins. Base it on when the number was **set** (e.g. the latest `charge.invoice_number_set` activity, or a new `invoice_number_set_at` column). Also increment the digits as a string, not `(int)`, so long numbers (more than 18 digits) don't overflow. Tests for both.
+3. **Don't log a change that isn't one.** `SetChargeInvoiceNumber` writes an activity even when the old and new values are the same. Skip saving and logging in that case.
 
