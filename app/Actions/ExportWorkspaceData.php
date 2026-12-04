@@ -6,8 +6,10 @@ use App\Models\CatalogItem;
 use App\Models\Charge;
 use App\Models\Client;
 use App\Models\Feedback;
+use App\Models\Invoice;
 use App\Models\Purchase;
 use App\Models\Workspace;
+use App\Support\Currency;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\Storage;
@@ -39,6 +41,7 @@ class ExportWorkspaceData
             $zip->addFromString('catalog_items.csv', $this->catalogItemsCsv($workspace));
             $zip->addFromString('purchases.csv', $this->purchasesCsv($workspace));
             $zip->addFromString('charges.csv', $this->chargesCsv($workspace));
+            $zip->addFromString('invoices.csv', $this->invoicesCsv($workspace));
             $zip->addFromString('feedback.csv', $this->feedbackCsv($workspace));
             $zip->addFromString('social_accounts.csv', $this->socialAccountsCsv($workspace));
 
@@ -59,6 +62,34 @@ class ExportWorkspaceData
         }
 
         return $relativePath;
+    }
+
+    private function invoicesCsv(Workspace $workspace): string
+    {
+        $rows = [];
+        foreach (Invoice::withoutGlobalScope('workspace')->where('workspace_id', $workspace->id)->orderBy('created_at')->cursor() as $invoice) {
+            /** @var array<string, mixed> $snapshot */
+            $snapshot = $invoice->snapshot;
+            $amountMinor = is_int($snapshot['amount_minor'] ?? null) ? $snapshot['amount_minor'] : 0;
+            $currency = is_string($snapshot['currency'] ?? null) ? $snapshot['currency'] : $workspace->currency;
+
+            $rows[] = [
+                $invoice->number,
+                $invoice->status,
+                $invoice->issued_on->toDateString(),
+                $invoice->due_date?->toDateString(),
+                is_string($snapshot['client_name'] ?? null) ? $snapshot['client_name'] : null,
+                is_string($snapshot['purchase_title'] ?? null) ? $snapshot['purchase_title'] : null,
+                Currency::fromMinor($amountMinor, $currency),
+                $currency,
+                $this->formatDateTime($invoice->sent_at),
+            ];
+        }
+
+        return $this->buildCsv(
+            ['number', 'status', 'issued_on', 'due_date', 'client', 'purchase', 'amount', 'currency', 'sent_at'],
+            $rows,
+        );
     }
 
     private function workspaceCsv(Workspace $workspace): string

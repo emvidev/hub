@@ -47,6 +47,7 @@ class Purchase extends Model
         'resumed_at',
         'cancelled_at',
         'client_reminders_enabled',
+        'auto_invoice',
         'internal_notes',
         'created_by',
     ];
@@ -54,6 +55,7 @@ class Purchase extends Model
     protected $attributes = [
         'status' => 'active',
         'client_reminders_enabled' => true,
+        'auto_invoice' => true,
     ];
 
     protected function casts(): array
@@ -67,6 +69,7 @@ class Purchase extends Model
             'resumed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'client_reminders_enabled' => 'boolean',
+            'auto_invoice' => 'boolean',
         ];
     }
 

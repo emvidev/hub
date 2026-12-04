@@ -4,7 +4,9 @@ use App\Http\Controllers\ResendWebhookController;
 use App\Http\Controllers\SocialAuthController;
 use App\Models\Feedback;
 use App\Models\FeedbackAttachment;
+use App\Models\Invoice;
 use App\Services\CurrentWorkspace;
+use App\Services\InvoicePdfRenderer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -43,6 +45,20 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     Route::livewire('catalog/{catalogItem}', 'pages::catalog.show')->name('catalog.show');
     Route::livewire('purchases', 'pages::purchases.index')->name('purchases.index');
     Route::livewire('purchases/{purchase}', 'pages::purchases.show')->name('purchases.show');
+    Route::get('invoices/{invoice}/pdf', function (string $invoice) {
+        $workspace = app(CurrentWorkspace::class)->get() ?? abort(404);
+        $record = Invoice::withoutGlobalScope('workspace')
+            ->where('workspace_id', $workspace->id)
+            ->findOrFail($invoice);
+
+        $pdf = app(InvoicePdfRenderer::class)->render($record);
+        $safeNumber = preg_replace('/[^A-Za-z0-9\-_.]/', '-', $record->number) ?: 'invoice';
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$safeNumber.'.pdf"',
+        ]);
+    })->name('invoices.pdf');
     Route::livewire('feedback', 'pages::feedback.index')->name('feedback.index');
 });
 

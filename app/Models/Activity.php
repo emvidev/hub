@@ -69,7 +69,16 @@ class Activity extends Model
             'purchase.work_status_changed' => __('Work status updated'),
             'purchase.delivered' => __('Work delivered'),
             'purchase.reminders_toggled' => __('Reminders updated'),
-            'invoice.sent' => __('Invoice sent'),
+            'invoice_settings.enabled' => __('Hub invoices turned on'),
+            'invoice.issued' => is_array($props) && is_string($props['number'] ?? null)
+                ? __('Invoice :number issued', ['number' => $props['number']])
+                : __('Invoice issued'),
+            'invoice.voided' => is_array($props) && is_string($props['number'] ?? null)
+                ? __('Invoice :number voided', ['number' => $props['number']])
+                : __('Invoice voided'),
+            'invoice.sent' => is_array($props) && is_string($props['number'] ?? null) && is_string($props['recipient'] ?? null)
+                ? __('Invoice :number sent to :recipient', ['number' => $props['number'], 'recipient' => $props['recipient']])
+                : __('Invoice sent'),
             'email.sent' => __('Reminder email sent'),
             'email.bounced' => __('Email bounced'),
             'email.complained' => __('Email marked as spam'),

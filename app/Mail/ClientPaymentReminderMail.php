@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -50,6 +51,8 @@ class ClientPaymentReminderMail extends Mailable
         public readonly string $chargeKind = Charge::KIND_RECURRING,
         public readonly string $clientBusinessName = '',
         public readonly ?CarbonImmutable $invoiceSentAt = null,
+        public readonly ?string $attachedInvoiceNumber = null,
+        public readonly ?string $pdfBytes = null,
     ) {
         $localizedDue = $dueDate->toMutable();
         $localizedDue->locale(app()->getLocale());
@@ -131,5 +134,22 @@ class ClientPaymentReminderMail extends Mailable
             view: 'mail.client-payment-reminder',
             text: 'mail.client-payment-reminder-text',
         );
+    }
+
+    /**
+     * @return list<Attachment>
+     */
+    public function attachments(): array
+    {
+        if ($this->pdfBytes === null || $this->attachedInvoiceNumber === null || $this->attachedInvoiceNumber === '') {
+            return [];
+        }
+
+        $safeNumber = preg_replace('/[^A-Za-z0-9\-_.]/', '-', $this->attachedInvoiceNumber) ?: 'invoice';
+
+        return [
+            Attachment::fromData(fn (): string => $this->pdfBytes, $safeNumber.'.pdf')
+                ->withMime('application/pdf'),
+        ];
     }
 }

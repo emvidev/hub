@@ -23,7 +23,7 @@
                 {{ __('Track your subscriptions and retainers, and get paid on time.') }}
             </h2>
             <p class="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                {{ __("One-off projects too, with a deposit and a balance on delivery. Hub isn't an invoicing app — keep invoicing the way you do today.") }}
+                {{ __('Use your own invoices, or let Hub send simple ones for you (no tax). Need a tax invoice? Attach your official one.') }}
             </p>
             <ul class="mt-3 space-y-1.5 text-xs text-ink">
                 <li class="flex items-start gap-2">
@@ -51,7 +51,7 @@
                 {{ __('Track your subscriptions and retainers, and get paid on time.') }}
             </h2>
             <p class="text-sm leading-relaxed text-zinc-300">
-                {{ __("One-off projects too, with a deposit and a balance on delivery. Hub isn't an invoicing app — keep invoicing the way you do today.") }}
+                {{ __('Use your own invoices, or let Hub send simple ones for you (no tax). Need a tax invoice? Attach your official one.') }}
             </p>
         </div>
 

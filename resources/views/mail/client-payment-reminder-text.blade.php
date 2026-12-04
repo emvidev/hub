@@ -26,6 +26,10 @@
 @else
 {{ __("Our records show that your payment for :title, due on :date, hasn't been received yet.", ['title' => $purchaseTitle, 'date' => $dueLongSentence]) }}
 @endif
+@if (! empty($attachedInvoiceNumber))
+
+{{ __('Your invoice :number is attached.', ['number' => $attachedInvoiceNumber]) }}
+@endif
 
 <x-mail.payment-request-summary-text
     :workspace-name="$workspace->name"

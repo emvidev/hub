@@ -14,7 +14,7 @@
                 default => null,
             };
             $mobileTitle = $title ?? ($isHome ? ($sidebarWorkspace?->name ?? __('Dashboard')) : config('app.name', 'Hub'));
-            $isMoreActive = request()->routeIs(['catalog.*', 'workspace.settings', 'settings.reminders', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit', 'feedback.*']);
+            $isMoreActive = request()->routeIs(['catalog.*', 'workspace.settings', 'settings.reminders', 'settings.invoices*', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit', 'feedback.*']);
         @endphp
 
         <div x-data="{ moreOpen: false }" class="min-h-screen lg:flex">
@@ -60,7 +60,7 @@
                     </div>
 
                     <div class="mt-auto space-y-1 border-t border-border-subtle pt-3">
-                        @php $settingsActive = request()->routeIs(['workspace.settings', 'settings.reminders', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit']); @endphp
+                        @php $settingsActive = request()->routeIs(['workspace.settings', 'settings.reminders', 'settings.invoices*', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit']); @endphp
                         <a
                             href="{{ route('workspace.settings') }}"
                             wire:navigate

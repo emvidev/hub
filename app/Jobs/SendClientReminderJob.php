@@ -2,11 +2,15 @@
 
 namespace App\Jobs;
 
+use App\Actions\IssueInvoice;
 use App\Mail\ClientPaymentReminderMail;
 use App\Models\Charge;
 use App\Models\EmailLog;
+use App\Models\Invoice;
+use App\Models\InvoiceSettings;
 use App\Services\ActivityLogger;
 use App\Services\CurrentWorkspace;
+use App\Services\InvoicePdfRenderer;
 use App\Services\ReminderPlanner;
 use App\Support\Currency;
 use Carbon\CarbonImmutable;
@@ -36,6 +40,8 @@ class SendClientReminderJob implements ShouldQueue
         ReminderPlanner $planner,
         ActivityLogger $activities,
         CurrentWorkspace $currentWorkspace,
+        IssueInvoice $issueInvoice,
+        InvoicePdfRenderer $pdfRenderer,
     ): void {
         $log = EmailLog::withoutGlobalScope('workspace')->find($this->emailLogId);
 
@@ -104,6 +110,49 @@ class SendClientReminderJob implements ShouldQueue
             };
             $formattedAmount = Currency::format($charge->amount_minor, $charge->currency);
 
+            $hasEarlierClientReminder = EmailLog::withoutGlobalScope('workspace')
+                ->where('charge_id', $charge->id)
+                ->whereIn('type', ['client_due_soon', 'client_due_today', 'client_overdue'])
+                ->whereIn('status', ['sent', 'delivered'])
+                ->exists();
+            $isFirstClientEmail = ! $hasEarlierClientReminder;
+            $invoiceToAttach = null;
+            $attachedInvoiceNumber = null;
+            $pdfBytes = null;
+
+            $existingUnsentInvoice = Invoice::withoutGlobalScope('workspace')
+                ->where('charge_id', $charge->id)
+                ->where('status', Invoice::STATUS_ISSUED)
+                ->whereNull('sent_at')
+                ->first();
+
+            if ($existingUnsentInvoice !== null) {
+                $invoiceToAttach = $existingUnsentInvoice;
+            } elseif ($isFirstClientEmail) {
+                try {
+                    $invoiceSettings = InvoiceSettings::forWorkspace($workspace);
+                    if ($issueInvoice->canIssue($charge, $invoiceSettings, manual: false)) {
+                        $invoiceToAttach = $issueInvoice->handle($charge, null, manual: false);
+                        $charge->refresh();
+                    }
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $invoiceToAttach = null;
+                }
+            }
+
+            if ($invoiceToAttach !== null) {
+                try {
+                    $pdfBytes = $pdfRenderer->render($invoiceToAttach);
+                    $attachedInvoiceNumber = $invoiceToAttach->number;
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $invoiceToAttach = null;
+                    $attachedInvoiceNumber = null;
+                    $pdfBytes = null;
+                }
+            }
+
             Mail::to($log->recipient_email)->send(new ClientPaymentReminderMail(
                 workspace: $workspace,
                 reminderType: $log->type,
@@ -122,12 +171,20 @@ class SendClientReminderJob implements ShouldQueue
                 invoiceSentAt: $charge->invoice_sent_at !== null
                     ? CarbonImmutable::parse($charge->invoice_sent_at)
                     : null,
+                attachedInvoiceNumber: $attachedInvoiceNumber,
+                pdfBytes: $pdfBytes,
             ));
 
+            $sentAt = now();
             $log->update([
                 'status' => 'sent',
-                'sent_at' => now(),
+                'sent_at' => $sentAt,
             ]);
+
+            if ($invoiceToAttach !== null) {
+                $invoiceToAttach->update(['sent_at' => $sentAt]);
+                $charge->forceFill(['invoice_sent_at' => $sentAt])->save();
+            }
 
             $activities->log($workspace, $purchase, 'email.sent', properties: [
                 'type' => $log->type,

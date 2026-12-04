@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\InvoiceSettings;
 use App\Models\Workspace;
+use App\Services\CurrentWorkspace;
+use App\Services\InvoicePdfRenderer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +31,17 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     Route::livewire('settings/appearance', 'pages::settings.appearance')->name('appearance.edit');
     Route::livewire('settings/workspace', 'pages::settings.workspace')->name('workspace.settings');
     Route::livewire('settings/reminders', 'pages::settings.reminders')->name('settings.reminders');
+    Route::livewire('settings/invoices', 'pages::settings.invoices')->name('settings.invoices');
+    Route::get('settings/invoices/sample', function () {
+        $workspace = app(CurrentWorkspace::class)->get() ?? abort(404);
+        $settings = InvoiceSettings::forWorkspace($workspace);
+        $pdf = app(InvoicePdfRenderer::class)->renderSample($workspace, $settings);
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="sample-invoice.pdf"',
+        ]);
+    })->name('settings.invoices.sample');
     Route::livewire('settings/data', 'pages::settings.data')->name('settings.data');
 
     Route::livewire('settings/security', 'pages::settings.security')

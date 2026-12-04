@@ -6,6 +6,7 @@ use App\Mail\OwnerDailyDigestMail;
 use App\Models\Charge;
 use App\Models\Client;
 use App\Models\EmailLog;
+use App\Models\InvoiceSettings;
 use App\Models\Purchase;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
@@ -68,11 +69,14 @@ class SendOwnerDigestJob implements ShouldQueue
                 ->orderBy('id')
                 ->get();
 
+            $hubInvoicesOn = InvoiceSettings::forWorkspace($workspace)->enabled;
+            $hubInvoicesOn = InvoiceSettings::forWorkspace($workspace)->enabled;
             $invoiceToSend = $workspace->invoice_reminders_enabled
                 ? Charge::query()
                     ->with(['purchase.client'])
                     ->dueBetween($today, $today->addDays(7))
                     ->whereNull('invoice_sent_at')
+                    ->when($hubInvoicesOn, fn ($query) => $query->whereHas('purchase', fn ($purchaseQuery) => $purchaseQuery->where('auto_invoice', false)))
                     ->orderBy('due_date')
                     ->get()
                 : collect();

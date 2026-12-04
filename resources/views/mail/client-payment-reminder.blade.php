@@ -80,6 +80,10 @@
         @endif
     </p>
 
+    @if (! empty($attachedInvoiceNumber))
+        <p style="margin: 0 0 18px;">{{ __('Your invoice :number is attached.', ['number' => $attachedInvoiceNumber]) }}</p>
+    @endif
+
     <x-mail.payment-request-summary
         :workspace-name="$workspace->name"
         :client-business-name="$resolvedClientBusinessName"

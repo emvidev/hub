@@ -20,7 +20,7 @@ Users record clients and what those clients bought — monthly or yearly recurri
 
 ## Positioning
 
-Hub isn't an invoicing app. Owners keep invoicing the way they do today. Hub tracks every payment, tells them when it's time to send an invoice, and reminds clients when one is due.
+Use your own invoices, or let Hub send simple ones for you (no tax). Need a tax invoice? Attach your official one. Hub tracks every payment, tells you when it's time to send an invoice, and reminds clients when one is due.
 
 ## Core Capabilities & Boundaries
 

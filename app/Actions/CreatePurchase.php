@@ -44,6 +44,7 @@ class CreatePurchase
      *   anchor_date?: ?string,
      *   end_date?: ?string,
      *   client_reminders_enabled?: bool,
+     *   auto_invoice?: bool,
      *   internal_notes?: ?string,
      * }  $data
      */
@@ -126,6 +127,7 @@ class CreatePurchase
                 'anchor_date' => $isOneTime ? null : ($data['anchor_date'] ?? null),
                 'end_date' => $isOneTime ? null : ($data['end_date'] ?? null),
                 'client_reminders_enabled' => $data['client_reminders_enabled'] ?? true,
+                'auto_invoice' => $data['auto_invoice'] ?? true,
                 'internal_notes' => $data['internal_notes'] ?? null,
                 'created_by' => $actor->id,
             ]);

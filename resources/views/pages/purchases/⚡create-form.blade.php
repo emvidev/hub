@@ -3,6 +3,7 @@
 use App\Actions\CreatePurchase;
 use App\Models\CatalogItem;
 use App\Models\Client;
+use App\Models\InvoiceSettings;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Models\Workspace;
@@ -76,6 +77,8 @@ new class extends Component
     public string $internalNotes = '';
 
     public bool $clientRemindersEnabled = true;
+
+    public bool $autoInvoice = true;
 
     public bool $showMoreOptions = false;
 
@@ -162,6 +165,12 @@ new class extends Component
     public function catalogItems(): Collection
     {
         return CatalogItem::query()->whereNull('archived_at')->orderBy('name')->get();
+    }
+
+    #[Computed]
+    public function hubInvoicesEnabled(): bool
+    {
+        return InvoiceSettings::forWorkspace($this->workspace())->enabled;
     }
 
     #[Computed]
@@ -294,6 +303,7 @@ new class extends Component
             'description' => ['nullable', 'string', 'max:5000'],
             'internalNotes' => ['nullable', 'string', 'max:5000'],
             'clientRemindersEnabled' => ['boolean'],
+            'autoInvoice' => ['boolean'],
         ]);
 
         if ($this->lockedClientId !== null) {
@@ -338,6 +348,7 @@ new class extends Component
             'anchor_date' => $validated['type'] === 'recurring' ? $validated['anchorDate'] : null,
             'end_date' => $validated['type'] === 'recurring' ? ($validated['endDate'] ?: null) : null,
             'client_reminders_enabled' => $validated['clientRemindersEnabled'],
+            'auto_invoice' => $validated['autoInvoice'] ?? true,
             'internal_notes' => $validated['internalNotes'] ?: null,
         ]);
 
@@ -561,6 +572,9 @@ new class extends Component
                         <x-ui.textarea name="internalNotes" wire:model="internalNotes" :label="__('Internal notes')" :placeholder="__('Private notes for your team...')" rows="2" />
                         @if ($this->showClientReminderToggle)
                             <x-ui.switch wire:model="clientRemindersEnabled" :label="__('Send this client email reminders')" :description="__('Clients only receive reminders when workspace client reminders are turned on.')" />
+                        @endif
+                        @if ($this->hubInvoicesEnabled)
+                            <x-ui.switch wire:model="autoInvoice" :label="__('Let Hub invoice this purchase')" :description="__('Turn off if you send an official or taxed invoice for this client.')" />
                         @endif
                     </div>
                 @endif

@@ -38,6 +38,7 @@ class ClientInvoiceMail extends Mailable
         public readonly string $chargeKind = Charge::KIND_RECURRING,
         public readonly ?string $attachmentPath = null,
         public readonly ?string $attachmentName = null,
+        public readonly ?string $pdfBytes = null,
     ) {
         if ($dueDate !== null) {
             $localizedDue = $dueDate->toMutable();
@@ -97,6 +98,13 @@ class ClientInvoiceMail extends Mailable
      */
     public function attachments(): array
     {
+        if ($this->pdfBytes !== null) {
+            return [
+                Attachment::fromData(fn (): string => $this->pdfBytes, $this->attachmentName ?: 'invoice.pdf')
+                    ->withMime('application/pdf'),
+            ];
+        }
+
         if ($this->attachmentPath === null || ! is_file($this->attachmentPath)) {
             return [];
         }

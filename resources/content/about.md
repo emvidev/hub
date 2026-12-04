@@ -13,7 +13,7 @@ Hub helps freelancers and small service businesses keep track of recurring subsc
 
 ## What Hub doesn't do
 
-Hub isn't an invoicing or accounting app and doesn't take payments. Keep making invoices the way you do today, then attach the PDF in Hub to email it to your client. Hub doesn't keep the file, and it adds the invoice number to your client's reminders.
+Use your own invoices, or let Hub send simple ones for you (no tax). Need a tax invoice? Attach your official one. Hub doesn't keep uploaded PDFs, and it adds the invoice number to your client's reminders.
 
 ## Who it's for
 

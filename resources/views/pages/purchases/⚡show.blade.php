@@ -3,22 +3,28 @@
 use App\Actions\CancelPurchase;
 use App\Actions\DeletePurchase;
 use App\Actions\EndPurchase;
+use App\Actions\IssueInvoice;
 use App\Actions\MarkChargePaid;
 use App\Actions\MarkChargeUnpaid;
 use App\Actions\PausePurchase;
 use App\Actions\ResumePurchase;
 use App\Actions\SetChargeInvoiceNumber;
 use App\Actions\UpdatePurchaseWorkStatus;
+use App\Actions\VoidInvoice;
 use App\Jobs\SendClientInvoiceJob;
+use App\Jobs\SendHubInvoiceJob;
 use App\Models\Activity;
 use App\Models\Charge;
 use App\Models\EmailLog;
+use App\Models\Invoice;
+use App\Models\InvoiceSettings;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\ActivityLogger;
 use App\Services\ChargeGenerator;
 use App\Services\CurrentWorkspace;
+use App\Services\InvoiceNumberAllocator;
 use App\Support\ActionRateLimiter;
 use App\Support\Currency;
 use Carbon\CarbonImmutable;
@@ -77,7 +83,21 @@ new #[Title('Purchase details')] class extends Component
 
     public string $sendInvoiceNumber = '';
 
+    public ?string $sendInvoiceExistingHubNumber = null;
+
     public mixed $invoicePdf = null;
+
+    public bool $showCreateInvoiceModal = false;
+
+    public ?string $createInvoiceChargeId = null;
+
+    public string $createInvoicePreviewNumber = '';
+
+    public string $createInvoiceLineLabel = '';
+
+    public string $createInvoiceAmount = '';
+
+    public string $createInvoiceDueDate = '';
 
     public ?string $initialInvoiceChargeId = null;
 
@@ -86,6 +106,8 @@ new #[Title('Purchase details')] class extends Component
     public string $internalNotes = '';
 
     public bool $clientRemindersEnabled = true;
+
+    public bool $autoInvoice = true;
 
     public function mount(Purchase $purchase): void
     {
@@ -120,10 +142,16 @@ new #[Title('Purchase details')] class extends Component
     public function charges(): Collection
     {
         return $this->purchase->charges()
-            ->with('paidBy')
+            ->with(['paidBy', 'issuedInvoice'])
             ->orderByDesc('due_date')
             ->orderByDesc('id')
             ->get();
+    }
+
+    #[Computed]
+    public function invoiceSettings(): InvoiceSettings
+    {
+        return InvoiceSettings::forWorkspace($this->workspace());
     }
 
     /**
@@ -289,6 +317,7 @@ new #[Title('Purchase details')] class extends Component
         $this->resetValidation();
         $this->sendInvoiceChargeId = $charge->id;
         $this->sendInvoiceNumber = $charge->invoice_number ?? '';
+        $this->sendInvoiceExistingHubNumber = $charge->issuedInvoice?->number;
         $this->invoicePdf = null;
         $this->sendInvoiceModalTitle = $afterDelivery
             ? __('Send the invoice for the balance?')
@@ -322,12 +351,18 @@ new #[Title('Purchase details')] class extends Component
         ]);
 
         $charge = $this->purchase->charges()
+            ->with('issuedInvoice')
             ->whereNull('paid_at')
             ->whereNull('voided_at')
             ->findOrFail((string) $this->sendInvoiceChargeId);
 
         $actor = Auth::user();
         $actorUser = $actor instanceof User ? $actor : null;
+
+        if ($charge->issuedInvoice !== null) {
+            app(VoidInvoice::class)->handle($charge->issuedInvoice, $actorUser);
+            $charge->refresh();
+        }
 
         $trimmedNumber = trim((string) ($validated['sendInvoiceNumber'] ?? ''));
         if ($trimmedNumber !== ($charge->invoice_number ?? '')) {
@@ -351,9 +386,150 @@ new #[Title('Purchase details')] class extends Component
 
         SendClientInvoiceJob::dispatch($log->id, (string) $storedPath);
 
-        $this->reset(['showSendInvoiceModal', 'sendInvoiceChargeId', 'sendInvoiceNumber', 'invoicePdf']);
+        $this->reset(['showSendInvoiceModal', 'sendInvoiceChargeId', 'sendInvoiceNumber', 'sendInvoiceExistingHubNumber', 'invoicePdf']);
         $this->refreshPurchase();
         $this->dispatch('notify', message: __('Invoice sent to :name', ['name' => $client->greetingName()]));
+    }
+
+    public function openCreateInvoicePreview(string $chargeId, IssueInvoice $issueInvoice, InvoiceNumberAllocator $allocator): void
+    {
+        Gate::authorize('update', $this->purchase);
+
+        $charge = $this->purchase->charges()
+            ->whereNull('paid_at')
+            ->whereNull('voided_at')
+            ->findOrFail($chargeId);
+
+        $workspace = $this->workspace();
+        $settings = InvoiceSettings::forWorkspace($workspace);
+
+        if (! $issueInvoice->canIssue($charge, $settings, manual: true)) {
+            $this->dispatch('notify', message: __('This payment is not eligible for a Hub invoice.'));
+
+            return;
+        }
+
+        $this->resetValidation();
+        $this->createInvoiceChargeId = $charge->id;
+        $this->createInvoicePreviewNumber = $allocator->previewNext($settings, $workspace);
+        $this->createInvoiceLineLabel = $this->purchase->type === 'recurring' && $charge->period_start !== null && $charge->period_end !== null
+            ? $charge->period_start->format('M j').' – '.$charge->period_end->format('M j, Y')
+            : ($charge->kindLabel() ?? __('Full payment'));
+        $this->createInvoiceAmount = Currency::format($charge->amount_minor, $charge->currency);
+        $this->createInvoiceDueDate = $charge->due_date?->format('M j, Y') ?? __('Due on delivery');
+        $this->showCreateInvoiceModal = true;
+    }
+
+    public function issueAndSendInvoice(IssueInvoice $issueInvoice): void
+    {
+        Gate::authorize('update', $this->purchase);
+        $workspace = $this->workspace();
+        $client = $this->purchase->client;
+
+        if (! is_string($client->email) || $client->email === '' || $client->email_bounced_at !== null) {
+            $this->addError('createInvoice', __('Update the email first.'));
+
+            return;
+        }
+
+        $retryAfter = ActionRateLimiter::hitOrFail('send-invoice', $workspace->id, 30);
+        if ($retryAfter !== null) {
+            $minutes = ActionRateLimiter::minutesRemaining($retryAfter);
+            $this->addError('createInvoice', trans_choice('Too many invoice sends. Please try again in :count minute.|Too many invoice sends. Please try again in :count minutes.', $minutes, ['count' => $minutes]));
+
+            return;
+        }
+
+        $charge = $this->purchase->charges()
+            ->whereNull('paid_at')
+            ->whereNull('voided_at')
+            ->findOrFail((string) $this->createInvoiceChargeId);
+
+        $actor = Auth::user();
+        $actorUser = $actor instanceof User ? $actor : null;
+
+        $invoice = $issueInvoice->handle($charge, $actorUser, manual: true);
+        $this->queueHubInvoiceEmail($workspace, $client, $charge, $invoice, $actorUser);
+
+        $this->reset(['showCreateInvoiceModal', 'createInvoiceChargeId']);
+        $this->refreshPurchase();
+        $this->dispatch('notify', message: __('Invoice :number sent to :name', ['number' => $invoice->number, 'name' => $client->greetingName()]));
+    }
+
+    public function resendHubInvoice(string $invoiceId): void
+    {
+        Gate::authorize('update', $this->purchase);
+        $workspace = $this->workspace();
+        $client = $this->purchase->client;
+
+        if (! is_string($client->email) || $client->email === '' || $client->email_bounced_at !== null) {
+            $this->dispatch('notify', message: __('Update the email first.'));
+
+            return;
+        }
+
+        $retryAfter = ActionRateLimiter::hitOrFail('send-invoice', $workspace->id, 30);
+        if ($retryAfter !== null) {
+            $minutes = ActionRateLimiter::minutesRemaining($retryAfter);
+            $this->dispatch('notify', message: trans_choice('Too many invoice sends. Please try again in :count minute.|Too many invoice sends. Please try again in :count minutes.', $minutes, ['count' => $minutes]));
+
+            return;
+        }
+
+        $invoice = Invoice::withoutGlobalScope('workspace')
+            ->where('workspace_id', $workspace->id)
+            ->where('status', Invoice::STATUS_ISSUED)
+            ->findOrFail($invoiceId);
+
+        $charge = $this->purchase->charges()->findOrFail($invoice->charge_id);
+        $actor = Auth::user();
+        $actorUser = $actor instanceof User ? $actor : null;
+
+        $this->queueHubInvoiceEmail($workspace, $client, $charge, $invoice, $actorUser);
+
+        $this->refreshPurchase();
+        $this->dispatch('notify', message: __('Invoice :number resent to :name', ['number' => $invoice->number, 'name' => $client->greetingName()]));
+    }
+
+    public function voidHubInvoice(string $invoiceId, VoidInvoice $voidInvoice): void
+    {
+        Gate::authorize('update', $this->purchase);
+        $workspace = $this->workspace();
+
+        $invoice = Invoice::withoutGlobalScope('workspace')
+            ->where('workspace_id', $workspace->id)
+            ->findOrFail($invoiceId);
+
+        $actor = Auth::user();
+        $voidInvoice->handle($invoice, $actor instanceof User ? $actor : null);
+
+        $this->refreshPurchase();
+        $this->dispatch('notify', message: __('Invoice :number voided.', ['number' => $invoice->number]));
+    }
+
+    private function queueHubInvoiceEmail(
+        Workspace $workspace,
+        \App\Models\Client $client,
+        Charge $charge,
+        Invoice $invoice,
+        ?User $actorUser,
+    ): void {
+        $safeNumber = preg_replace('/[^A-Za-z0-9\-_.]/', '-', $invoice->number) ?: 'invoice';
+        $attachmentName = $safeNumber.'.pdf';
+
+        $log = EmailLog::withoutGlobalScope('workspace')->create([
+            'workspace_id' => $workspace->id,
+            'type' => EmailLog::TYPE_CLIENT_INVOICE,
+            'charge_id' => $charge->id,
+            'client_id' => $client->id,
+            'user_id' => $actorUser?->id,
+            'recipient_email' => (string) $client->email,
+            'attachment_name' => $attachmentName,
+            'dedupe_key' => EmailLog::TYPE_CLIENT_INVOICE.':'.$charge->id.':'.Str::ulid(),
+            'status' => 'queued',
+        ]);
+
+        SendHubInvoiceJob::dispatch($log->id, $invoice->id);
     }
 
     public function toggleReminders(ActivityLogger $activityLogger): void
@@ -397,6 +573,7 @@ new #[Title('Purchase details')] class extends Component
             'endDate' => ['nullable', 'date'],
             'internalNotes' => ['nullable', 'string', 'max:5000'],
             'clientRemindersEnabled' => ['boolean'],
+            'autoInvoice' => ['boolean'],
         ];
 
         if (! $oneTimeLocked) {
@@ -446,6 +623,7 @@ new #[Title('Purchase details')] class extends Component
                 'end_date' => $this->purchase->type === 'recurring' && $validated['endDate'] !== '' ? $validated['endDate'] : null,
                 'internal_notes' => $validated['internalNotes'] !== '' ? trim((string) $validated['internalNotes']) : null,
                 'client_reminders_enabled' => (bool) $validated['clientRemindersEnabled'],
+                'auto_invoice' => (bool) ($validated['autoInvoice'] ?? true),
             ];
 
             if ($this->purchase->type === 'recurring' && ! $this->hasCharges) {
@@ -620,12 +798,13 @@ new #[Title('Purchase details')] class extends Component
         $this->deadline = $this->purchase->deadline?->toDateString() ?? '';
         $this->internalNotes = $this->purchase->internal_notes ?? '';
         $this->clientRemindersEnabled = $this->purchase->client_reminders_enabled;
+        $this->autoInvoice = $this->purchase->auto_invoice;
     }
 
     private function refreshPurchase(): void
     {
         $this->purchase->refresh()->load(['client', 'catalogItem']);
-        unset($this->charges, $this->activities, $this->emailLogs, $this->hasCharges, $this->hasPaidCharges, $this->paymentState);
+        unset($this->charges, $this->activities, $this->emailLogs, $this->hasCharges, $this->hasPaidCharges, $this->paymentState, $this->invoiceSettings);
     }
 
     private function workspace(): Workspace
@@ -983,6 +1162,14 @@ new #[Title('Purchase details')] class extends Component
                                         : null,
                                     $charge->invoice_number ? __('Invoice #:number', ['number' => $charge->invoice_number]) : null,
                                 ]);
+                                $issuedInvoice = $charge->issuedInvoice;
+                                $canCreateHubInvoice = $this->invoiceSettings->enabled
+                                    && ! $isPaid
+                                    && ! $isVoided
+                                    && $charge->due_date !== null
+                                    && $charge->invoice_sent_at === null
+                                    && ($charge->invoice_number === null || $charge->invoice_number === '')
+                                    && $issuedInvoice === null;
                             @endphp
                             <x-ui.list-row
                                 wire:key="charge-mobile-{{ $charge->id }}"
@@ -1016,9 +1203,37 @@ new #[Title('Purchase details')] class extends Component
                                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                                         >{{ __('Mark unpaid') }}</x-ui.button>
                                     @elseif (! $isVoided)
-                                        <x-ui.button size="sm" variant="outline" icon="paper-plane" wire:click="openSendInvoice('{{ $charge->id }}')">
-                                            {{ $charge->invoice_sent_at !== null ? __('Send again') : __('Send invoice') }}
-                                        </x-ui.button>
+                                        @if ($issuedInvoice !== null)
+                                            <x-ui.button size="sm" variant="outline" icon="download" :href="route('invoices.pdf', $issuedInvoice)" target="_blank">
+                                                {{ __('Download PDF') }}
+                                            </x-ui.button>
+                                            <x-ui.button size="sm" variant="outline" icon="paper-plane" wire:click="resendHubInvoice('{{ $issuedInvoice->id }}')">
+                                                {{ __('Resend') }}
+                                            </x-ui.button>
+                                            <x-ui.button
+                                                size="sm"
+                                                variant="ghost"
+                                                data-confirm="{{ json_encode([
+                                                    'title' => __('Void invoice'),
+                                                    'message' => __('Void Hub invoice :number? A new invoice can be issued afterwards.', ['number' => $issuedInvoice->number]),
+                                                    'confirmLabel' => __('Void'),
+                                                    'variant' => 'danger',
+                                                    'componentId' => $this->getId(),
+                                                    'method' => 'voidHubInvoice',
+                                                    'params' => [$issuedInvoice->id],
+                                                ], JSON_THROW_ON_ERROR) }}"
+                                                x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                                            >{{ __('Void') }}</x-ui.button>
+                                        @else
+                                            @if ($canCreateHubInvoice)
+                                                <x-ui.button size="sm" variant="outline" icon="file-lines" wire:click="openCreateInvoicePreview('{{ $charge->id }}')">
+                                                    {{ __('Create invoice') }}
+                                                </x-ui.button>
+                                            @endif
+                                            <x-ui.button size="sm" variant="outline" icon="paper-plane" wire:click="openSendInvoice('{{ $charge->id }}')">
+                                                {{ $charge->invoice_sent_at !== null ? __('Send again') : __('Send invoice') }}
+                                            </x-ui.button>
+                                        @endif
                                         <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
                                             {{ __('Mark received') }}
                                         </x-ui.button>
@@ -1048,6 +1263,19 @@ new #[Title('Purchase details')] class extends Component
                                         $isOverdue = ! $isPaid && ! $isVoided && $charge->due_date !== null && $charge->due_date->toDateString() < $today;
                                         $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date !== null && $charge->due_date->toDateString() === $today;
                                         $overdueDays = $isOverdue ? max(1, (int) $charge->due_date->diffInDays($this->workspace()->today())) : 0;
+                                        $issuedInvoice = $charge->issuedInvoice;
+                                        $canCreateHubInvoice = $this->invoiceSettings->enabled
+                                            && ! $isPaid
+                                            && ! $isVoided
+                                            && $charge->due_date !== null
+                                            && $charge->invoice_sent_at === null
+                                            && ($charge->invoice_number === null || $charge->invoice_number === '')
+                                            && $issuedInvoice === null;
+                                        $invoiceMismatch = $issuedInvoice !== null
+                                            && (
+                                                $charge->amount_minor !== ($issuedInvoice->snapshot['amount_minor'] ?? null)
+                                                || $charge->due_date?->toDateString() !== $issuedInvoice->due_date?->toDateString()
+                                            );
                                     @endphp
                                     <tr wire:key="charge-{{ $charge->id }}" class="transition-colors hover:bg-surface-subtle/40">
                                         <td class="px-4 py-3.5 align-middle sm:px-5">
@@ -1076,6 +1304,11 @@ new #[Title('Purchase details')] class extends Component
                                                     </span>
                                                 @endif
                                             </div>
+                                            @if ($invoiceMismatch)
+                                                <p class="mt-1.5 text-xs text-status-due-today-text">
+                                                    {{ __('This payment changed after invoice :number was issued. Void it and create a new one?', ['number' => $issuedInvoice->number]) }}
+                                                </p>
+                                            @endif
                                         </td>
                                         <td class="whitespace-nowrap px-4 py-3.5 align-middle text-sm font-semibold tabular-nums text-ink">
                                             <x-ui.money :amount-minor="$charge->amount_minor" :currency="$charge->currency" />
@@ -1121,10 +1354,39 @@ new #[Title('Purchase details')] class extends Component
                                                     {{ __('Mark unpaid') }}
                                                 </x-ui.button>
                                             @elseif (! $isVoided)
-                                                <div class="inline-flex items-center justify-end gap-2">
-                                                    <x-ui.button size="sm" variant="outline" icon="paper-plane" class="whitespace-nowrap" wire:click="openSendInvoice('{{ $charge->id }}')">
-                                                        {{ $charge->invoice_sent_at !== null ? __('Send again') : __('Send invoice') }}
-                                                    </x-ui.button>
+                                                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                                    @if ($issuedInvoice !== null)
+                                                        <x-ui.button size="sm" variant="outline" icon="download" class="whitespace-nowrap" :href="route('invoices.pdf', $issuedInvoice)" target="_blank">
+                                                            {{ __('Download PDF') }}
+                                                        </x-ui.button>
+                                                        <x-ui.button size="sm" variant="outline" icon="paper-plane" class="whitespace-nowrap" wire:click="resendHubInvoice('{{ $issuedInvoice->id }}')">
+                                                            {{ __('Resend') }}
+                                                        </x-ui.button>
+                                                        <x-ui.button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            class="whitespace-nowrap"
+                                                            data-confirm="{{ json_encode([
+                                                                'title' => __('Void invoice'),
+                                                                'message' => __('Void Hub invoice :number? A new invoice can be issued afterwards.', ['number' => $issuedInvoice->number]),
+                                                                'confirmLabel' => __('Void'),
+                                                                'variant' => 'danger',
+                                                                'componentId' => $this->getId(),
+                                                                'method' => 'voidHubInvoice',
+                                                                'params' => [$issuedInvoice->id],
+                                                            ], JSON_THROW_ON_ERROR) }}"
+                                                            x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
+                                                        >{{ __('Void') }}</x-ui.button>
+                                                    @else
+                                                        @if ($canCreateHubInvoice)
+                                                            <x-ui.button size="sm" variant="outline" icon="file-lines" class="whitespace-nowrap" wire:click="openCreateInvoicePreview('{{ $charge->id }}')">
+                                                                {{ __('Create invoice') }}
+                                                            </x-ui.button>
+                                                        @endif
+                                                        <x-ui.button size="sm" variant="outline" icon="paper-plane" class="whitespace-nowrap" wire:click="openSendInvoice('{{ $charge->id }}')">
+                                                            {{ $charge->invoice_sent_at !== null ? __('Send again') : __('Send invoice') }}
+                                                        </x-ui.button>
+                                                    @endif
                                                     <x-ui.button size="sm" variant="primary" class="whitespace-nowrap" wire:click="markPaid('{{ $charge->id }}')">
                                                         {{ __('Mark received') }}
                                                     </x-ui.button>
@@ -1404,6 +1666,10 @@ new #[Title('Purchase details')] class extends Component
                     <input type="checkbox" wire:model="clientRemindersEnabled" class="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900" />
                     <span>{{ __('Send automatic client payment reminders') }}</span>
                 </label>
+
+                @if ($this->invoiceSettings->enabled)
+                    <x-ui.switch wire:model="autoInvoice" :label="__('Let Hub invoice this purchase')" :description="__('Turn off if you send an official or taxed invoice for this client.')" />
+                @endif
             </div>
 
             <div class="flex shrink-0 items-center justify-end gap-2 border-t border-zinc-200 px-6 py-4 dark:border-zinc-800">
@@ -1411,6 +1677,55 @@ new #[Title('Purchase details')] class extends Component
                 <x-ui.button type="submit" variant="primary">{{ __('Save changes') }}</x-ui.button>
             </div>
         </form>
+    </x-ui.modal>
+
+    <x-ui.modal wire:model="showCreateInvoiceModal" :flush="true" class="max-w-md">
+        <div class="flex min-h-0 flex-1 flex-col">
+            <div class="shrink-0 border-b border-border-subtle px-6 py-4">
+                <x-ui.heading size="lg">{{ __('Create invoice') }}</x-ui.heading>
+                <x-ui.text class="mt-0.5 text-xs text-ink-muted">{{ __('Review the details before issuing and sending this PDF invoice.') }}</x-ui.text>
+            </div>
+
+            <div class="flex-1 space-y-3 px-6 py-5 text-sm">
+                @error('createInvoice')
+                    <x-ui.callout color="amber" :heading="__('Cannot send invoice')">
+                        {{ $message }}
+                    </x-ui.callout>
+                @enderror
+
+                <div class="rounded-xl border border-border-subtle bg-surface-subtle/60 p-4 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs text-ink-muted">{{ __('Invoice number') }}</span>
+                        <span class="font-semibold tabular-nums text-ink">{{ $createInvoicePreviewNumber }}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs text-ink-muted">{{ __('Client') }}</span>
+                        <span class="font-medium text-ink">{{ $purchase->client->displayName() }}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs text-ink-muted">{{ __('For') }}</span>
+                        <span class="font-medium text-ink">{{ $purchase->title }} · {{ $createInvoiceLineLabel }}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs text-ink-muted">{{ __('Due date') }}</span>
+                        <span class="text-ink">{{ $createInvoiceDueDate }}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
+                        <span class="text-xs font-medium text-ink-muted">{{ __('Total') }}</span>
+                        <span class="text-base font-semibold tabular-nums text-ink">{{ $createInvoiceAmount }}</span>
+                    </div>
+                </div>
+
+                <p class="text-xs text-ink-muted">
+                    {{ __('This invoice does not include VAT or other taxes and is not a tax invoice.') }}
+                </p>
+            </div>
+
+            <div class="flex shrink-0 justify-end gap-3 border-t border-border-subtle bg-surface-subtle/60 px-6 py-4">
+                <x-ui.button type="button" variant="ghost" wire:click="$set('showCreateInvoiceModal', false)">{{ __('Cancel') }}</x-ui.button>
+                <x-ui.button type="button" variant="primary" icon="paper-plane" wire:click="issueAndSendInvoice">{{ __('Issue and send') }}</x-ui.button>
+            </div>
+        </div>
     </x-ui.modal>
 
     @include('partials.send-invoice-modal')

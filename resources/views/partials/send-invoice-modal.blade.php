@@ -13,6 +13,12 @@
         </div>
 
         <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+            @if (! empty($sendInvoiceExistingHubNumber))
+                <x-ui.callout color="amber" :heading="__('Existing Hub invoice')">
+                    {{ __('Void Hub invoice :number and send yours instead?', ['number' => $sendInvoiceExistingHubNumber]) }}
+                </x-ui.callout>
+            @endif
+
             @if ($isSendBlocked)
                 <x-ui.callout color="amber" :heading="$isBounced ? __('Email bounced') : __('No email on file')">
                     {{ __('Update the email first.') }}

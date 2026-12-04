@@ -129,18 +129,18 @@ it('shows Hub explanation panel on login and register with dynamic free client l
     $this->get(route('login'))
         ->assertOk()
         ->assertSee('Track your subscriptions and retainers, and get paid on time.')
-        ->assertSee("Hub isn't an invoicing app")
+        ->assertSee('Use your own invoices, or let Hub send simple ones for you (no tax). Need a tax invoice? Attach your official one.')
         ->assertSee('Free for up to 42 clients.');
 
     $this->get(route('register'))
         ->assertOk()
         ->assertSee('Track your subscriptions and retainers, and get paid on time.')
-        ->assertSee("Hub isn't an invoicing app")
+        ->assertSee('Use your own invoices, or let Hub send simple ones for you (no tax). Need a tax invoice? Attach your official one.')
         ->assertSee('Free for up to 42 clients.');
 
     $this->get(route('password.request'))
         ->assertOk()
-        ->assertDontSee("Hub isn't an invoicing app");
+        ->assertDontSee('Use your own invoices, or let Hub send simple ones for you (no tax).');
 
     $this->get(route('terms'))
         ->assertOk()

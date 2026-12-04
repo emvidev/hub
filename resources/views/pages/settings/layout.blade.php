@@ -14,6 +14,7 @@
         @foreach ([
             ['workspace.settings', 'workspace.*', 'Workspace', 'building'],
             ['settings.reminders', 'settings.reminders*', 'Reminders', 'bell'],
+            ['settings.invoices', 'settings.invoices*', 'Invoices', 'file-lines'],
             ['settings.data', 'settings.data*', 'Data', 'database'],
             ['profile.edit', 'profile.*', 'Profile', 'user'],
             ['security.edit', 'security.*', 'Security', 'shield-halved'],
@@ -36,6 +37,7 @@
         @foreach ([
             ['workspace.settings', 'workspace.*', 'Workspace', 'building'],
             ['settings.reminders', 'settings.reminders*', 'Reminders', 'bell'],
+            ['settings.invoices', 'settings.invoices*', 'Invoices', 'file-lines'],
             ['settings.data', 'settings.data*', 'Data', 'database'],
             ['profile.edit', 'profile.*', 'Profile', 'user'],
             ['security.edit', 'security.*', 'Security', 'shield-halved'],
