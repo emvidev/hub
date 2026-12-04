@@ -1827,6 +1827,83 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
    - **Tests:** the job is queued; the limit applies.
 4. [x] Then commit all Phase 25 work. Set **READY FOR REVIEW** and stop. **Don't push.**
 
+### Phase 26 — Three invoice styles the user chooses from
+**Status:** NOT STARTED
+
+**Why (owner decisions, 2026-12-05):** the invoice must look **professional and trustworthy** and show **payment instructions clearly**. The owner reviewed three mockups and wants **all three offered as a choice**, with **Payment first** as the default.
+
+**Replace AG's uncommitted rework of `resources/views/invoices/pdf.blade.php`.** Keep any of it that fits the new layouts, but this phase defines the result.
+
+**Problems in the current PDF (fixed in every style):**
+- serif fallback for the bold text: dates, line item, "Total";
+- payment instructions missing or hard to find;
+- the brand colour barely used;
+- the file is **880 KB** for one page.
+
+**Hub is live:** additive migrations only; `MigrationSafetyTest` passes untouched. **No new packages.**
+
+#### A. Data
+- [ ] New migration: `invoice_settings.template`, string(20), default `payment_first`. Values `classic`, `payment_first`, `minimal` (constants on `InvoiceSettings`).
+- [ ] Save the template **in the invoice snapshot** at issue (`snapshot.template`). Rendering uses the snapshot's template, so changing the setting only affects invoices issued afterwards. Old snapshots without `template` render as `payment_first`.
+
+#### B. The three styles (A4, one page)
+All three show the same content. Only the layout and emphasis differ.
+- [ ] **`classic` — Classic letterhead:**
+  - logo, business name, address, phone and registration no. at the top left;
+  - **INVOICE** (brand colour) and the number at the top right;
+  - a thin brand-colour rule;
+  - Bill to on the left, issue and due dates on the right;
+  - the line table, and **Total due** in bold;
+  - then a tinted **"How to pay"** box (light tint of the brand colour, brand-colour border) with the payment instructions, **Reference: {number}**, and the payment link.
+- [ ] **`payment_first` — Payment first (default):**
+  - a slim header: logo and business name on the left, "INVOICE {number}" on the right;
+  - then a **solid brand-colour panel** with white text:
+    - **Amount due** (largest text on the page) and **Due date**;
+    - a divider;
+    - the payment instructions, **Reference: {number}**, and the payment link;
+  - below the panel: Bill to (left) and From with address and registration no. (right), the line table and Total, then "Issued {date}" and the footer note.
+- [ ] **`minimal` — Editorial minimal:**
+  - a thin brand-colour stripe down the left edge;
+  - a large, light "Invoice" title, with the number and issue date beneath it and the logo at the top right;
+  - From and Bill to side by side;
+  - the line table;
+  - "Due by {date}" on the left and **Total due** (large) on the right;
+  - a heavy black rule, then a payment strip: **Pay to** (instructions), **Reference**, **Online** (link).
+- [ ] **In every style:**
+  - **Reference: {invoice number}** next to the payment instructions;
+  - the payment link printed as a readable URL (and clickable);
+  - the line label (Deposit, Balance, Full payment or the period);
+  - the footer note;
+  - the no-tax line at the bottom: "This invoice does not include VAT or other taxes and is not a tax invoice."
+- [ ] **If there are no payment instructions and no link,** the payment area shows "Contact {business} for payment details" with the workspace contact email. Never leave an empty box.
+- [ ] **Brand colour:** the workspace colour, falling back to `Workspace::INK_ACCENT`. On the `payment_first` panel, if the colour is too light for white text (contrast below 4.5:1), use dark text instead.
+- [ ] **Robust layout:**
+  - long business names, addresses (up to 6 lines), payment instructions (up to about 8 lines) and IDR amounts up to 13 digits must still fit **one page**;
+  - nothing overlaps (dompdf: use tables and simple blocks, not flex or grid);
+  - wide logos are scaled down to fit.
+
+#### C. Fonts and file size
+- [ ] **One font family** with regular and bold (and the weights the layouts use) registered for dompdf, so no serif fallback appears. A sans-serif with good Latin coverage (for example DejaVu Sans, which ships with dompdf, or a bundled Inter); state the choice in the AG notes.
+- [ ] Turn **font subsetting** on (`enable_font_subsetting`) and don't embed unused fonts. The logo is embedded at its displayed size.
+- [ ] **Size budget:** the sample invoice for each style is **≤ 150 KB**, with a test.
+
+#### D. Settings → Invoices
+- [ ] A new **"Invoice style"** section at the top of the tab: three selectable cards (small static preview image, name, one-line description), with the current one highlighted. Saving stores `template`. Owners and admins only, like the rest of the tab.
+  - Classic letterhead: "Business details up top, a clear "How to pay" box."
+  - Payment first: "Amount, due date and how to pay, at a glance."
+  - Editorial minimal: "Calm black and white, payment details at the foot."
+- [ ] **"Preview invoice"** renders the **selected** style (before saving too) with the workspace's real business details, payment instructions and logo, and a sample client, still marked SAMPLE.
+- [ ] The preview images on the cards are static files in `public/images/invoice-styles/` (light, about 400 px wide), generated from the sample PDFs.
+
+#### E. Tests
+- [ ] Each style renders, and the text contains the number, the amount, "Reference", the payment instructions, the payment link and the no-tax line.
+- [ ] The fallback text appears when there are no payment instructions and no link.
+- [ ] Snapshot freeze: issue with `classic`, change the setting to `minimal`, and the issued invoice still renders with `classic` (assert a style-specific marker, e.g. a `data-template` attribute or a hidden text marker). An old snapshot without `template` renders as `payment_first`.
+- [ ] The size budget (≤ 150 KB) for each style.
+- [ ] Settings: members can't change the style; the preview uses the unsaved selection.
+- [ ] Playwright screenshots of all three sample PDFs (as images), and the style picker at 390 px and desktop, light and dark.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
