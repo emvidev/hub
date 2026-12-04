@@ -177,7 +177,7 @@ new #[Title('Reminder settings')] class extends Component
                     <div>
                         <div class="text-sm font-medium text-zinc-950 dark:text-white">{{ __('Automatic client payment reminders') }}</div>
                         <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                            {{ __('When enabled, clients with a valid email receive gentle reminders 3 days before due date, on the due date, and 3 and 10 days after if still unpaid. Turning this on only applies to payments due from today onward.') }}
+                            {{ __('When enabled, clients with a valid email receive gentle reminders on the due date, and 3 and 10 days after if still unpaid. Subscription payments also get a heads-up 3 days before; one-off payments (deposit, balance or full payment) don't. Turning this on only applies to payments due from today onward.') }}
                         </p>
                     </div>
                 </label>
@@ -222,7 +222,7 @@ new #[Title('Reminder settings')] class extends Component
 
                 <div class="flex gap-1 overflow-x-auto rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800" role="tablist" aria-label="{{ __('Preview email stage') }}">
                     @foreach ([
-                        'client_due_soon' => __('3 days before'),
+                        'client_due_soon' => __('3 days before (subscriptions)'),
                         'client_due_today' => __('Due today'),
                         'client_overdue' => __('First overdue'),
                         'client_overdue_second' => __('Second overdue'),
