@@ -25,6 +25,16 @@ class ReminderPlanner
         $dueDay = CarbonImmutable::parse($charge->due_date, $workspace->timezone)->startOfDay();
         $todayDay = $today->startOfDay();
 
+        if ($charge->invoice_sent_at !== null) {
+            $invoiceSentDay = CarbonImmutable::parse($charge->invoice_sent_at)
+                ->timezone($workspace->timezone)
+                ->startOfDay();
+
+            if ($invoiceSentDay->equalTo($todayDay)) {
+                return null;
+            }
+        }
+
         $daysFromDue = (int) $dueDay->diffInDays($todayDay, false);
 
         $isOneTimeKind = in_array($charge->kind, [Charge::KIND_FULL, Charge::KIND_DEPOSIT, Charge::KIND_BALANCE], true);

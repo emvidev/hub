@@ -326,3 +326,53 @@ it('renders Payment request card in reminders with conditional invoice sent line
             && str_contains($html, 'We sent you the invoice on');
     });
 });
+
+it('skips automatic reminders on the same local day an invoice was sent without burning later stages', function () {
+    Queue::fake();
+    $this->travelTo(CarbonImmutable::parse('2026-05-10 14:00:00', 'UTC'));
+
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create([
+        'currency' => 'USD',
+        'timezone' => 'UTC',
+        'client_reminders_enabled' => true,
+        'client_reminders_enabled_at' => CarbonImmutable::parse('2026-05-01', 'UTC'),
+    ]);
+    $workspace->users()->attach($user->id, ['role' => 'owner']);
+    $client = Client::factory()->create([
+        'workspace_id' => $workspace->id,
+        'email' => 'sari@kopisenja.test',
+    ]);
+
+    // 1. Delivered and invoice sent the same day -> no "due today" reminder
+    $withInvoice = app(CreatePurchase::class)->handle($workspace, $user, [
+        'client_id' => $client->id,
+        'title' => 'With Invoice Job',
+        'type' => 'one_time',
+        'work_status' => Purchase::WORK_DELIVERED,
+        'amount_minor' => 50000,
+    ]);
+    $withInvoiceCharge = Charge::withoutGlobalScope('workspace')->where('purchase_id', $withInvoice->id)->firstOrFail();
+    $withInvoiceCharge->update(['invoice_sent_at' => CarbonImmutable::parse('2026-05-10 13:30:00', 'UTC')]);
+
+    // 2. Delivered without an invoice -> "due today" is sent
+    $withoutInvoice = app(CreatePurchase::class)->handle($workspace, $user, [
+        'client_id' => $client->id,
+        'title' => 'Without Invoice Job',
+        'type' => 'one_time',
+        'work_status' => Purchase::WORK_DELIVERED,
+        'amount_minor' => 50000,
+    ]);
+    $withoutInvoiceCharge = Charge::withoutGlobalScope('workspace')->where('purchase_id', $withoutInvoice->id)->firstOrFail();
+
+    Artisan::call('hub:send-emails');
+
+    expect(EmailLog::withoutGlobalScope('workspace')->where('charge_id', $withInvoiceCharge->id)->where('type', 'client_due_today')->exists())->toBeFalse()
+        ->and(EmailLog::withoutGlobalScope('workspace')->where('charge_id', $withoutInvoiceCharge->id)->where('type', 'client_due_today')->exists())->toBeTrue();
+
+    // 3. Invoice sent on day 0 -> +3 overdue reminder is still sent on day 3
+    $this->travelTo(CarbonImmutable::parse('2026-05-13 08:00:00', 'UTC'));
+    Artisan::call('hub:send-emails');
+
+    expect(EmailLog::withoutGlobalScope('workspace')->where('charge_id', $withInvoiceCharge->id)->where('type', 'client_overdue')->where('dedupe_key', "client_overdue:{$withInvoiceCharge->id}:o3")->exists())->toBeTrue();
+});

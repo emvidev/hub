@@ -1512,7 +1512,7 @@ Hub isn't live and the production database will be rebuilt, so **edit the existi
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ### Phase 22 — Send the real invoice with Hub; "Payment request" when there's none
-**Status:** APPROVED
+**Status:** READY FOR REVIEW
 
 **Why (owner decisions):** Hub's selling point is delivering the business's **own** invoice to the right person at the right moment, then following up until it's paid. Hub still **never generates invoices**. Two owner decisions:
 1. **Attaching = sending.** When the user attaches their invoice PDF to a payment, Hub emails it to the client's person in charge **right away**, then **deletes the file**. Hub doesn't store invoices.
@@ -1588,14 +1588,14 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 
 **Phase 22 — follow-up (small; do before launch)**
 
-- [ ] **Don't send an automatic client reminder on the same local day an invoice was sent for that charge.**
+- [x] **Don't send an automatic client reminder on the same local day an invoice was sent for that charge.**
   - **Why:** when the owner marks the job Delivered and sends the invoice, the hourly run would also send "due today", so the client gets two emails within an hour. The invoice email already contains the payment request summary.
   - **Rule:** in `ReminderPlanner` (or the dispatcher), skip a planned reminder when the charge's `invoice_sent_at` falls on the same workspace-local day. Don't create its email log, so the stage isn't burned; the next stage (+3) still goes out.
   - **Tests:**
     - delivered and invoice sent the same day → no "due today" reminder;
     - delivered without an invoice → "due today" is sent;
     - an invoice sent on day 0 → the +3 overdue reminder is still sent.
-- [ ] Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ## 10. Deviations (AG writes here)
 
