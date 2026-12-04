@@ -132,7 +132,7 @@ new #[Title('Client details')] class extends Component
 ?>
 
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:p-8" x-data="{ actionsOpen: false }">
-    <div class="hidden lg:block">
+    <div>
         <a href="{{ route('clients.index') }}" wire:navigate class="inline-flex w-fit items-center gap-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-ink">
             <x-ui.icon name="arrow-left" />
             <span>{{ __('Back to clients') }}</span>
@@ -140,8 +140,8 @@ new #[Title('Client details')] class extends Component
     </div>
 
     <x-ui.card>
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div class="space-y-1.5">
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div class="min-w-0 space-y-1.5">
                 <div class="flex flex-wrap items-center gap-2.5">
                     <x-ui.heading size="xl" level="1">{{ $client->name }}</x-ui.heading>
                     <x-ui.status-pill :status="$client->archived_at === null ? 'received' : 'neutral'" :label="$client->archived_at === null ? __('Active') : __('Archived')" />
@@ -168,14 +168,14 @@ new #[Title('Client details')] class extends Component
                     <x-ui.button
                         variant="outline"
                         icon="archive"
-                        :data-confirm="\Illuminate\Support\Js::from([
+                        data-confirm="{{ json_encode([
                             'title' => $client->archived_at === null ? __('Archive client') : __('Restore client'),
                             'message' => $client->archived_at === null ? __('Archive :name? They will be hidden from pickers and will not receive reminders.', ['name' => $client->name]) : __('Restore :name to active clients?', ['name' => $client->name]),
                             'confirmLabel' => $client->archived_at === null ? __('Archive') : __('Restore'),
                             'variant' => $client->archived_at === null ? 'danger' : 'primary',
                             'componentId' => $this->getId(),
                             'method' => 'toggleArchive',
-                        ])"
+                        ], JSON_THROW_ON_ERROR) }}"
                         x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                     >{{ $client->archived_at === null ? __('Archive') : __('Restore') }}</x-ui.button>
                 </div>
@@ -199,14 +199,14 @@ new #[Title('Client details')] class extends Component
             <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" aria-hidden="true"></div>
             <button
                 type="button"
-                :data-confirm="\Illuminate\Support\Js::from([
+                data-confirm="{{ json_encode([
                     'title' => $client->archived_at === null ? __('Archive client') : __('Restore client'),
                     'message' => $client->archived_at === null ? __('Archive :name? They will be hidden from pickers and will not receive reminders.', ['name' => $client->name]) : __('Restore :name to active clients?', ['name' => $client->name]),
                     'confirmLabel' => $client->archived_at === null ? __('Archive') : __('Restore'),
                     'variant' => $client->archived_at === null ? 'danger' : 'primary',
                     'componentId' => $this->getId(),
                     'method' => 'toggleArchive',
-                ])"
+                ], JSON_THROW_ON_ERROR) }}"
                 x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                 class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
             >
@@ -269,7 +269,11 @@ new #[Title('Client details')] class extends Component
                     <div>
                         <dt class="text-xs font-medium text-ink-muted">{{ __('Email') }}</dt>
                         <dd class="mt-1 flex flex-wrap items-center gap-2 text-ink">
-                            <span>{{ $client->email ?: '—' }}</span>
+                            @if ($client->email)
+                                <a href="mailto:{{ $client->email }}" class="underline decoration-border-subtle underline-offset-4 hover:decoration-ink">{{ $client->email }}</a>
+                            @else
+                                <span>—</span>
+                            @endif
                             @if ($client->email_bounced_at !== null)
                                 <x-ui.status-pill status="overdue" :label="__('Email bounced')" />
                             @endif
@@ -277,11 +281,19 @@ new #[Title('Client details')] class extends Component
                     </div>
                     <div>
                         <dt class="text-xs font-medium text-ink-muted">{{ __('Phone') }}</dt>
-                        <dd class="mt-1 tabular-nums text-ink">{{ $client->phone ?: '—' }}</dd>
+                        <dd class="mt-1 tabular-nums text-ink">
+                            @if ($client->phone)
+                                <a href="tel:{{ $client->phone }}" class="underline decoration-border-subtle underline-offset-4 hover:decoration-ink">{{ $client->phone }}</a>
+                            @else
+                                —
+                            @endif
+                        </dd>
                     </div>
                     <div>
                         <dt class="text-xs font-medium text-ink-muted">{{ __('Reminders') }}</dt>
-                        <dd class="mt-1 text-ink">{{ $client->reminders_enabled ? __('Enabled') : __('Disabled') }}</dd>
+                        <dd class="mt-1">
+                            <x-ui.status-pill :status="$client->reminders_enabled ? 'received' : 'neutral'" :label="$client->reminders_enabled ? __('Enabled') : __('Disabled')" />
+                        </dd>
                     </div>
                 </dl>
             </x-ui.card>
@@ -336,8 +348,9 @@ new #[Title('Client details')] class extends Component
             </x-ui.card>
 
             <x-ui.card :flush="true">
-                <div class="border-b border-border-subtle px-4 py-3.5 sm:px-5">
+                <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
                     <x-ui.heading size="lg">{{ __('Payments history') }}</x-ui.heading>
+                    <span class="text-xs tabular-nums text-ink-muted">{{ $this->charges->count() }} {{ __('total') }}</span>
                 </div>
 
                 @if ($this->charges->isEmpty())
@@ -399,7 +412,8 @@ new #[Title('Client details')] class extends Component
                                         <x-ui.button
                                             size="sm"
                                             variant="ghost"
-                                            :data-confirm="\Illuminate\Support\Js::from([
+                                            class="whitespace-nowrap"
+                                            data-confirm="{{ json_encode([
                                                 'title' => __('Mark payment unpaid'),
                                                 'message' => __('Mark this payment as unpaid? It will become open again and may trigger overdue reminders if past due.'),
                                                 'confirmLabel' => __('Mark unpaid'),
@@ -407,11 +421,11 @@ new #[Title('Client details')] class extends Component
                                                 'componentId' => $this->getId(),
                                                 'method' => 'markUnpaid',
                                                 'params' => [$charge->id],
-                                            ])"
+                                            ], JSON_THROW_ON_ERROR) }}"
                                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                                         >{{ __('Mark unpaid') }}</x-ui.button>
                                     @elseif (! $isVoided)
-                                        <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
+                                        <x-ui.button size="sm" variant="primary" class="whitespace-nowrap" wire:click="markPaid('{{ $charge->id }}')">
                                             {{ __('Mark received') }}
                                         </x-ui.button>
                                     @endif

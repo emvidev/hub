@@ -665,7 +665,7 @@ new #[Title('Purchase details')] class extends Component
         };
     @endphp
 
-    <div class="hidden items-center justify-between lg:flex">
+    <div class="flex items-center justify-between">
         <a href="{{ route('purchases.index') }}" wire:navigate class="inline-flex w-fit items-center gap-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-ink">
             <x-ui.icon name="arrow-left" />
             <span>{{ __('Back to purchases') }}</span>
@@ -673,8 +673,8 @@ new #[Title('Purchase details')] class extends Component
     </div>
 
     <x-ui.card>
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div class="min-w-0 space-y-2.5">
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div class="min-w-0 space-y-3">
                 <div class="flex flex-wrap items-center gap-2">
                     <x-ui.heading size="xl" level="1">{{ $purchase->title }}</x-ui.heading>
                     <x-ui.status-pill status="neutral" :label="$purchase->type === 'recurring' ? ucfirst($purchase->frequency ?? 'recurring') : __('One-time')" />
@@ -685,10 +685,22 @@ new #[Title('Purchase details')] class extends Component
                     <x-ui.status-pill :status="$paymentPillStatus" :label="$this->paymentState['label']" />
                 </div>
 
-                <div class="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
+                @php
+                    $paidMinor = (int) $this->charges->whereNotNull('paid_at')->sum('amount_minor');
+                    $paidCount = $this->charges->whereNotNull('paid_at')->count();
+                    $activeChargesCount = $this->charges->whereNull('voided_at')->count();
+                @endphp
+
+                <div class="flex flex-wrap items-baseline gap-x-5 gap-y-2">
                     <span class="text-2xl font-semibold tracking-tight tabular-nums text-ink">
                         <x-ui.money :amount-minor="$purchase->amount_minor" :currency="$purchase->currency" />
                     </span>
+                    @if ($purchase->type === 'one_time' && $activeChargesCount > 1)
+                        <span class="text-xs font-medium tabular-nums text-ink-muted">
+                            {{ __(':paid of :total payments received', ['paid' => $paidCount, 'total' => $activeChargesCount]) }}
+                            (<x-ui.money :amount-minor="$paidMinor" :currency="$purchase->currency" />)
+                        </span>
+                    @endif
                     <span class="text-sm text-ink-muted">
                         {{ __('Client:') }}
                         <a href="{{ route('clients.show', $purchase->client) }}" wire:navigate class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
@@ -704,7 +716,7 @@ new #[Title('Purchase details')] class extends Component
                         </span>
                     @endif
                     @if ($purchase->deadline)
-                        <span class="text-sm tabular-nums text-ink-muted">{{ __('Deadline:') }} {{ $purchase->deadline->format('M j, Y') }}</span>
+                        <span class="text-sm tabular-nums text-ink-muted">{{ __('Deadline:') }} <strong class="font-medium text-ink">{{ $purchase->deadline->format('M j, Y') }}</strong></span>
                     @endif
                 </div>
             </div>
@@ -715,14 +727,14 @@ new #[Title('Purchase details')] class extends Component
                     <x-ui.button
                         variant="primary"
                         icon="play"
-                        :data-confirm="\Illuminate\Support\Js::from([
+                        data-confirm="{{ json_encode([
                             'title' => __('Resume purchase'),
                             'message' => __('Resume :title? Future payments will start generating again from today.', ['title' => $purchase->title]),
                             'confirmLabel' => __('Resume'),
                             'variant' => 'primary',
                             'componentId' => $this->getId(),
                             'method' => 'resume',
-                        ])"
+                        ], JSON_THROW_ON_ERROR) }}"
                         x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                     >{{ __('Resume') }}</x-ui.button>
                 @endif
@@ -748,14 +760,14 @@ new #[Title('Purchase details')] class extends Component
                         <x-ui.button
                             variant="outline"
                             icon="pause"
-                            :data-confirm="\Illuminate\Support\Js::from([
+                            data-confirm="{{ json_encode([
                                 'title' => __('Pause purchase'),
                                 'message' => __('Pause :title? Upcoming unpaid payments will be removed, and no new ones are created until you resume.', ['title' => $purchase->title]),
                                 'confirmLabel' => __('Pause'),
                                 'variant' => 'primary',
                                 'componentId' => $this->getId(),
                                 'method' => 'pause',
-                            ])"
+                            ], JSON_THROW_ON_ERROR) }}"
                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                         >{{ __('Pause') }}</x-ui.button>
                     @endif
@@ -764,44 +776,44 @@ new #[Title('Purchase details')] class extends Component
                         <x-ui.button
                             variant="outline"
                             icon="circle-check"
-                            :data-confirm="\Illuminate\Support\Js::from([
+                            data-confirm="{{ json_encode([
                                 'title' => __('End purchase'),
                                 'message' => __('Mark :title as ended? Existing unpaid charges remain due, and no future charges will be generated.', ['title' => $purchase->title]),
                                 'confirmLabel' => __('End purchase'),
                                 'variant' => 'primary',
                                 'componentId' => $this->getId(),
                                 'method' => 'end',
-                            ])"
+                            ], JSON_THROW_ON_ERROR) }}"
                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                         >{{ __('End') }}</x-ui.button>
 
                         <x-ui.button
                             variant="outline"
                             icon="x-mark"
-                            :data-confirm="\Illuminate\Support\Js::from([
+                            data-confirm="{{ json_encode([
                                 'title' => __('Cancel purchase'),
                                 'message' => __('Cancel :title? Any future unpaid charges will be voided.', ['title' => $purchase->title]),
                                 'confirmLabel' => __('Cancel purchase'),
                                 'variant' => 'danger',
                                 'componentId' => $this->getId(),
                                 'method' => 'cancel',
-                            ])"
+                            ], JSON_THROW_ON_ERROR) }}"
                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                         >{{ __('Cancel') }}</x-ui.button>
                     @endif
 
                     @if (! $this->hasPaidCharges)
                         <x-ui.button
-                            variant="ghost"
+                            variant="danger"
                             icon="trash"
-                            :data-confirm="\Illuminate\Support\Js::from([
+                            data-confirm="{{ json_encode([
                                 'title' => __('Delete purchase'),
                                 'message' => __('Permanently delete :title and its unpaid charges? This cannot be undone.', ['title' => $purchase->title]),
                                 'confirmLabel' => __('Delete'),
                                 'variant' => 'danger',
                                 'componentId' => $this->getId(),
                                 'method' => 'deletePurchase',
-                            ])"
+                            ], JSON_THROW_ON_ERROR) }}"
                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                         >{{ __('Delete') }}</x-ui.button>
                     @endif
@@ -828,14 +840,14 @@ new #[Title('Purchase details')] class extends Component
                 @if ($purchase->type === 'recurring' && $purchase->status === 'active')
                     <button
                         type="button"
-                        :data-confirm="\Illuminate\Support\Js::from([
+                        data-confirm="{{ json_encode([
                             'title' => __('Pause purchase'),
                             'message' => __('Pause :title? Upcoming unpaid payments will be removed, and no new ones are created until you resume.', ['title' => $purchase->title]),
                             'confirmLabel' => __('Pause'),
                             'variant' => 'primary',
                             'componentId' => $this->getId(),
                             'method' => 'pause',
-                        ])"
+                        ], JSON_THROW_ON_ERROR) }}"
                         x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                         class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
                     >
@@ -847,14 +859,14 @@ new #[Title('Purchase details')] class extends Component
                 @if (in_array($purchase->status, ['active', 'paused'], true))
                     <button
                         type="button"
-                        :data-confirm="\Illuminate\Support\Js::from([
+                        data-confirm="{{ json_encode([
                             'title' => __('End purchase'),
                             'message' => __('Mark :title as ended? Existing unpaid charges remain due, and no future charges will be generated.', ['title' => $purchase->title]),
                             'confirmLabel' => __('End purchase'),
                             'variant' => 'primary',
                             'componentId' => $this->getId(),
                             'method' => 'end',
-                        ])"
+                        ], JSON_THROW_ON_ERROR) }}"
                         x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                         class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
                     >
@@ -864,14 +876,14 @@ new #[Title('Purchase details')] class extends Component
 
                     <button
                         type="button"
-                        :data-confirm="\Illuminate\Support\Js::from([
+                        data-confirm="{{ json_encode([
                             'title' => __('Cancel purchase'),
                             'message' => __('Cancel :title? Any future unpaid charges will be voided.', ['title' => $purchase->title]),
                             'confirmLabel' => __('Cancel purchase'),
                             'variant' => 'danger',
                             'componentId' => $this->getId(),
                             'method' => 'cancel',
-                        ])"
+                        ], JSON_THROW_ON_ERROR) }}"
                         x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                         class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-status-overdue-text hover:bg-status-overdue-bg/40"
                     >
@@ -883,14 +895,14 @@ new #[Title('Purchase details')] class extends Component
                 @if (! $this->hasPaidCharges)
                     <button
                         type="button"
-                        :data-confirm="\Illuminate\Support\Js::from([
+                        data-confirm="{{ json_encode([
                             'title' => __('Delete purchase'),
                             'message' => __('Permanently delete :title and its unpaid charges? This cannot be undone.', ['title' => $purchase->title]),
                             'confirmLabel' => __('Delete'),
                             'variant' => 'danger',
                             'componentId' => $this->getId(),
                             'method' => 'deletePurchase',
-                        ])"
+                        ], JSON_THROW_ON_ERROR) }}"
                         x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                         class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-status-overdue-text hover:bg-status-overdue-bg/40"
                     >
@@ -992,7 +1004,7 @@ new #[Title('Purchase details')] class extends Component
                                         <x-ui.button
                                             size="sm"
                                             variant="ghost"
-                                            :data-confirm="\Illuminate\Support\Js::from([
+                                            data-confirm="{{ json_encode([
                                                 'title' => __('Mark payment unpaid'),
                                                 'message' => __('Mark this payment as unpaid? It will become open again and may trigger overdue reminders if past due.'),
                                                 'confirmLabel' => __('Mark unpaid'),
@@ -1000,7 +1012,7 @@ new #[Title('Purchase details')] class extends Component
                                                 'componentId' => $this->getId(),
                                                 'method' => 'markUnpaid',
                                                 'params' => [$charge->id],
-                                            ])"
+                                            ], JSON_THROW_ON_ERROR) }}"
                                             x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                                         >{{ __('Mark unpaid') }}</x-ui.button>
                                     @elseif (! $isVoided)
@@ -1018,15 +1030,13 @@ new #[Title('Purchase details')] class extends Component
 
                     {{-- Desktop table (md+) --}}
                     <div class="hidden overflow-x-auto md:block">
-                        <table class="min-w-full divide-y divide-border-subtle">
+                        <table class="w-full divide-y divide-border-subtle">
                             <thead>
-                                <tr class="text-left text-xs font-medium uppercase tracking-wide text-ink-muted">
-                                    <th class="px-5 py-3">{{ __('Due date') }}</th>
-                                    <th class="px-5 py-3">{{ __('Period') }}</th>
-                                    <th class="px-5 py-3">{{ __('Invoice no.') }}</th>
-                                    <th class="px-5 py-3">{{ __('Amount') }}</th>
-                                    <th class="px-5 py-3">{{ __('Status') }}</th>
-                                    <th class="px-5 py-3 text-right">{{ __('Action') }}</th>
+                                <tr class="text-left text-xs font-medium text-ink-muted">
+                                    <th class="px-4 py-3 sm:px-5">{{ __('Payment') }}</th>
+                                    <th class="px-4 py-3">{{ __('Amount') }}</th>
+                                    <th class="px-4 py-3">{{ __('Status') }}</th>
+                                    <th class="px-4 py-3 text-right sm:px-5">{{ __('Actions') }}</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-border-subtle">
@@ -1039,31 +1049,38 @@ new #[Title('Purchase details')] class extends Component
                                         $isDueToday = ! $isPaid && ! $isVoided && $charge->due_date !== null && $charge->due_date->toDateString() === $today;
                                         $overdueDays = $isOverdue ? max(1, (int) $charge->due_date->diffInDays($this->workspace()->today())) : 0;
                                     @endphp
-                                    <tr wire:key="charge-{{ $charge->id }}">
-                                        <td class="px-5 py-3.5 text-sm font-medium text-ink">
-                                            <span>{{ $charge->due_date !== null ? $charge->due_date->format('M j, Y') : __('Due on delivery') }}</span>
-                                            @if ($charge->kindLabel())
-                                                <span class="ml-1.5 inline-flex items-center rounded-md bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-ink-muted">{{ $charge->kindLabel() }}</span>
-                                            @endif
+                                    <tr wire:key="charge-{{ $charge->id }}" class="transition-colors hover:bg-surface-subtle/40">
+                                        <td class="px-4 py-3.5 align-middle sm:px-5">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="whitespace-nowrap text-sm font-medium text-ink">
+                                                    {{ $charge->due_date !== null ? $charge->due_date->format('M j, Y') : __('Due on delivery') }}
+                                                </span>
+                                                @if ($charge->kindLabel())
+                                                    <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md bg-surface-subtle px-2 py-0.5 text-[11px] font-medium text-ink-muted">{{ $charge->kindLabel() }}</span>
+                                                @endif
+                                            </div>
+                                            <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+                                                <x-ui.invoice-pill
+                                                    :charge="$charge"
+                                                    :invoice-reminders-enabled="$this->workspace()->invoice_reminders_enabled"
+                                                    :today="$this->workspace()->today()"
+                                                />
+                                                @if ($charge->period_start && $charge->period_end)
+                                                    <span class="whitespace-nowrap">
+                                                        {{ $charge->period_start->format('M j') }} – {{ $charge->period_end->format('M j, Y') }}
+                                                    </span>
+                                                @endif
+                                                @if ($charge->invoice_sent_at !== null && ! $isPaid && ! $isVoided)
+                                                    <span class="whitespace-nowrap">
+                                                        {{ __('Invoice sent :date', ['date' => $charge->invoice_sent_at->timezone($this->workspace()->timezone)->format('j M')]) }}
+                                                    </span>
+                                                @endif
+                                            </div>
                                         </td>
-                                        <td class="px-5 py-3.5 text-xs text-ink-muted">
-                                            @if ($charge->period_start && $charge->period_end)
-                                                {{ $charge->period_start->format('M j') }} – {{ $charge->period_end->format('M j, Y') }}
-                                            @else
-                                                —
-                                            @endif
-                                        </td>
-                                        <td class="px-5 py-3.5 text-xs">
-                                            <x-ui.invoice-pill
-                                                :charge="$charge"
-                                                :invoice-reminders-enabled="$this->workspace()->invoice_reminders_enabled"
-                                                :today="$this->workspace()->today()"
-                                            />
-                                        </td>
-                                        <td class="px-5 py-3.5 text-sm font-medium tabular-nums text-ink">
+                                        <td class="whitespace-nowrap px-4 py-3.5 align-middle text-sm font-semibold tabular-nums text-ink">
                                             <x-ui.money :amount-minor="$charge->amount_minor" :currency="$charge->currency" />
                                         </td>
-                                        <td class="px-5 py-3.5">
+                                        <td class="whitespace-nowrap px-4 py-3.5 align-middle">
                                             @if ($isPaid)
                                                 <x-ui.status-pill status="received" :label="__('Received')" />
                                                 <div class="mt-1 text-xs text-ink-muted">
@@ -1084,12 +1101,13 @@ new #[Title('Purchase details')] class extends Component
                                                 <x-ui.status-pill status="upcoming" :label="__('Upcoming')" />
                                             @endif
                                         </td>
-                                        <td class="px-5 py-3.5 text-right">
+                                        <td class="whitespace-nowrap px-4 py-3.5 text-right align-middle sm:px-5">
                                             @if ($isPaid)
                                                 <x-ui.button
                                                     size="sm"
                                                     variant="ghost"
-                                                    :data-confirm="\Illuminate\Support\Js::from([
+                                                    class="whitespace-nowrap"
+                                                    data-confirm="{{ json_encode([
                                                         'title' => __('Mark payment unpaid'),
                                                         'message' => __('Mark this payment as unpaid? It will become open again and may trigger overdue reminders if past due.'),
                                                         'confirmLabel' => __('Mark unpaid'),
@@ -1097,22 +1115,17 @@ new #[Title('Purchase details')] class extends Component
                                                         'componentId' => $this->getId(),
                                                         'method' => 'markUnpaid',
                                                         'params' => [$charge->id],
-                                                    ])"
+                                                    ], JSON_THROW_ON_ERROR) }}"
                                                     x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                                                 >
                                                     {{ __('Mark unpaid') }}
                                                 </x-ui.button>
                                             @elseif (! $isVoided)
                                                 <div class="inline-flex items-center justify-end gap-2">
-                                                    @if ($charge->invoice_sent_at !== null)
-                                                        <span class="text-xs text-ink-muted">
-                                                            {{ __('Invoice sent :date', ['date' => $charge->invoice_sent_at->timezone($this->workspace()->timezone)->format('j M')]) }}
-                                                        </span>
-                                                    @endif
-                                                    <x-ui.button size="sm" variant="outline" icon="paper-plane" wire:click="openSendInvoice('{{ $charge->id }}')">
+                                                    <x-ui.button size="sm" variant="outline" icon="paper-plane" class="whitespace-nowrap" wire:click="openSendInvoice('{{ $charge->id }}')">
                                                         {{ $charge->invoice_sent_at !== null ? __('Send again') : __('Send invoice') }}
                                                     </x-ui.button>
-                                                    <x-ui.button size="sm" variant="primary" wire:click="markPaid('{{ $charge->id }}')">
+                                                    <x-ui.button size="sm" variant="primary" class="whitespace-nowrap" wire:click="markPaid('{{ $charge->id }}')">
                                                         {{ __('Mark received') }}
                                                     </x-ui.button>
                                                 </div>
@@ -1129,61 +1142,64 @@ new #[Title('Purchase details')] class extends Component
             </x-ui.card>
 
             {{-- Activity log --}}
-            <section class="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+            <x-ui.card>
                 <x-ui.heading size="lg">{{ __('Activity') }}</x-ui.heading>
 
                 @if ($this->activities->isEmpty())
-                    <x-ui.text class="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{{ __('No activity recorded yet.') }}</x-ui.text>
+                    <x-ui.text class="mt-3 text-sm text-ink-muted">{{ __('No activity recorded yet.') }}</x-ui.text>
                 @else
-                    <ul class="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+                    <ul class="mt-4 divide-y divide-border-subtle">
                         @foreach ($this->activities as $activity)
                             <li wire:key="activity-{{ $activity->id }}" class="flex items-start justify-between gap-4 py-2.5 text-sm">
                                 <div>
-                                    <span class="font-medium text-zinc-950 dark:text-white">
+                                    <span class="font-medium text-ink">
                                         {{ $activity->label() }}
                                     </span>
-                                    <span class="text-zinc-500 dark:text-zinc-400">
+                                    <span class="text-ink-muted">
                                         · {{ $activity->actor?->name ?? __('System') }}
                                     </span>
                                 </div>
-                                <span class="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
+                                <span class="shrink-0 text-xs text-ink-muted">
                                     {{ $activity->created_at?->diffForHumans() }}
                                 </span>
                             </li>
                         @endforeach
                     </ul>
                 @endif
-            </section>
+            </x-ui.card>
 
             {{-- Emails sent --}}
-            <section class="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+            <x-ui.card>
                 <x-ui.heading size="lg">{{ __('Emails sent') }}</x-ui.heading>
 
                 @if ($this->emailLogs->isEmpty())
-                    <x-ui.text class="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{{ __('No reminder emails have been sent for this purchase yet.') }}</x-ui.text>
+                    <x-ui.text class="mt-3 text-sm text-ink-muted">{{ __('No reminder emails have been sent for this purchase yet.') }}</x-ui.text>
                 @else
-                    <ul class="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+                    <ul class="mt-4 divide-y divide-border-subtle">
                         @foreach ($this->emailLogs as $log)
                             <li wire:key="email-log-{{ $log->id }}" class="flex items-center justify-between gap-4 py-2.5 text-sm">
-                                <div>
-                                    <div class="font-medium text-zinc-950 dark:text-white">{{ $log->subject }}</div>
-                                    <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ $log->to_email }} · {{ ucfirst($log->status) }}</div>
+                                <div class="min-w-0">
+                                    <div class="truncate font-medium text-ink">{{ $log->subject }}</div>
+                                    <div class="text-xs text-ink-muted">{{ $log->to_email }} · {{ ucfirst($log->status) }}</div>
                                 </div>
-                                <span class="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
+                                <span class="shrink-0 text-xs text-ink-muted">
                                     {{ ($log->sent_at ?? $log->created_at)?->format('M j, Y') }}
                                 </span>
                             </li>
                         @endforeach
                     </ul>
                 @endif
-            </section>
+            </x-ui.card>
         </div>
 
         {{-- Right column: work status, reminder toggle, details --}}
         <div class="flex flex-col gap-6">
             @if ($purchase->type === 'one_time')
-                <section class="flex flex-col gap-4 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-                    <x-ui.heading size="lg">{{ __('Work status') }}</x-ui.heading>
+                <x-ui.card class="flex flex-col gap-4">
+                    <div>
+                        <x-ui.heading size="lg">{{ __('Work status') }}</x-ui.heading>
+                        <x-ui.text class="mt-0.5 text-xs text-ink-muted">{{ __('Track delivery progress for this job.') }}</x-ui.text>
+                    </div>
                     <div class="grid grid-cols-1 gap-2">
                         @foreach ([
                             \App\Models\Purchase::WORK_NOT_STARTED => __('Not started'),
@@ -1204,9 +1220,9 @@ new #[Title('Purchase details')] class extends Component
                                     ]))"
                                 @endif
                                 @class([
-                                    'flex items-center justify-between rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
-                                    'border-zinc-950 bg-zinc-950 text-white dark:border-white dark:bg-white dark:text-zinc-950' => $purchase->work_status === $value,
-                                    'border-zinc-200 text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900' => $purchase->work_status !== $value,
+                                    'flex min-h-11 items-center justify-between rounded-xl border px-3.5 py-2 text-sm font-medium transition-colors',
+                                    'border-accent bg-accent/10 text-accent' => $purchase->work_status === $value,
+                                    'border-border-subtle bg-surface text-ink hover:bg-surface-subtle' => $purchase->work_status !== $value,
                                 ])
                             >
                                 <span>{{ $label }}</span>
@@ -1216,14 +1232,14 @@ new #[Title('Purchase details')] class extends Component
                             </button>
                         @endforeach
                     </div>
-                </section>
+                </x-ui.card>
             @endif
 
-            <section class="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+            <x-ui.card>
                 <div class="flex items-center justify-between gap-3">
                     <div>
                         <x-ui.heading size="lg">{{ __('Reminders') }}</x-ui.heading>
-                        <x-ui.text class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                        <x-ui.text class="mt-0.5 text-xs text-ink-muted">
                             {{ $purchase->client_reminders_enabled ? __('Automatic payment reminders are on.') : __('Muted for this purchase.') }}
                         </x-ui.text>
                     </div>
@@ -1231,44 +1247,53 @@ new #[Title('Purchase details')] class extends Component
                         {{ $purchase->client_reminders_enabled ? __('Mute') : __('Enable') }}
                     </x-ui.button>
                 </div>
-            </section>
+            </x-ui.card>
 
-            <section class="flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+            <x-ui.card class="flex flex-col gap-3">
                 <x-ui.heading size="lg">{{ __('Details') }}</x-ui.heading>
-                <dl class="flex flex-col gap-2.5 text-sm">
+                <dl class="flex flex-col gap-3 text-sm">
+                    @if ($purchase->type === 'one_time')
+                        <div>
+                            <dt class="text-xs font-medium text-ink-muted">{{ __('Payment terms') }}</dt>
+                            <dd class="mt-0.5 text-ink">
+                                {{ $purchase->payment_terms === \App\Models\Purchase::TERMS_DEPOSIT ? __('Deposit + balance') : __('Full payment') }}
+                            </dd>
+                        </div>
+                    @endif
+
                     @if ($purchase->description)
                         <div>
-                            <dt class="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{{ __('Description') }}</dt>
-                            <dd class="mt-1 whitespace-pre-line text-zinc-950 dark:text-white">{{ $purchase->description }}</dd>
+                            <dt class="text-xs font-medium text-ink-muted">{{ __('Description') }}</dt>
+                            <dd class="mt-1 whitespace-pre-line text-ink">{{ $purchase->description }}</dd>
                         </div>
                     @endif
 
                     @if ($purchase->type === 'recurring')
                         <div>
-                            <dt class="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{{ __('Anchor date') }}</dt>
-                            <dd class="mt-0.5 text-zinc-950 dark:text-white">{{ $purchase->anchor_date?->format('M j, Y') ?? '—' }}</dd>
+                            <dt class="text-xs font-medium text-ink-muted">{{ __('Anchor date') }}</dt>
+                            <dd class="mt-0.5 text-ink">{{ $purchase->anchor_date?->format('M j, Y') ?? '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{{ __('End date') }}</dt>
-                            <dd class="mt-0.5 text-zinc-950 dark:text-white">{{ $purchase->end_date?->format('M j, Y') ?? __('Ongoing') }}</dd>
+                            <dt class="text-xs font-medium text-ink-muted">{{ __('End date') }}</dt>
+                            <dd class="mt-0.5 text-ink">{{ $purchase->end_date?->format('M j, Y') ?? __('Ongoing') }}</dd>
                         </div>
                     @endif
 
                     @if ($purchase->catalogItem)
                         <div>
-                            <dt class="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{{ __('Catalog item') }}</dt>
-                            <dd class="mt-0.5 text-zinc-950 dark:text-white">{{ $purchase->catalogItem->name }}</dd>
+                            <dt class="text-xs font-medium text-ink-muted">{{ __('Catalog item') }}</dt>
+                            <dd class="mt-0.5 text-ink">{{ $purchase->catalogItem->name }}</dd>
                         </div>
                     @endif
 
                     @if ($purchase->internal_notes)
                         <div>
-                            <dt class="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{{ __('Internal notes') }}</dt>
-                            <dd class="mt-1 whitespace-pre-line text-zinc-700 dark:text-zinc-300">{{ $purchase->internal_notes }}</dd>
+                            <dt class="text-xs font-medium text-ink-muted">{{ __('Internal notes') }}</dt>
+                            <dd class="mt-1 whitespace-pre-line text-ink-muted">{{ $purchase->internal_notes }}</dd>
                         </div>
                     @endif
                 </dl>
-            </section>
+            </x-ui.card>
         </div>
     </div>
 
@@ -1285,7 +1310,7 @@ new #[Title('Purchase details')] class extends Component
                 @php $oneTimeLocked = $purchase->type === 'one_time' && $this->hasPaidCharges; @endphp
 
                 <div>
-                    <x-ui.input name="amount" wire:model="amount" :label="__('Amount') . ' (' . $purchase->currency . ')'" type="number" placeholder="1500" :step="Currency::step($purchase->currency)" min="0" :disabled="$oneTimeLocked" required />
+                    <x-ui.money-input name="amount" wire:model="amount" :currency="$purchase->currency" :label="__('Amount')" placeholder="1500" :disabled="$oneTimeLocked" required />
                     @if ($purchase->type === 'recurring')
                         <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                             {{ __('Changes apply to upcoming unpaid payments. Past payments keep their amount.') }}
@@ -1319,22 +1344,19 @@ new #[Title('Purchase details')] class extends Component
 
                         @if ($paymentTerms === \App\Models\Purchase::TERMS_DEPOSIT)
                             <div class="grid gap-4 sm:grid-cols-2">
-                                <x-ui.input
+                                <x-ui.money-input
                                     name="depositAmount"
                                     wire:model="depositAmount"
-                                    :label="__('Deposit amount') . ' (' . $purchase->currency . ')'"
-                                    type="number"
+                                    :currency="$purchase->currency"
+                                    :label="__('Deposit amount')"
                                     placeholder="500"
-                                    :step="Currency::step($purchase->currency)"
-                                    min="0"
                                     :disabled="$oneTimeLocked"
                                     required
                                 />
-                                <x-ui.input
+                                <x-ui.date-picker
                                     name="depositDueDate"
                                     wire:model="depositDueDate"
                                     :label="__('Deposit due date')"
-                                    type="date"
                                     :disabled="$oneTimeLocked"
                                     required
                                 />
@@ -1362,17 +1384,17 @@ new #[Title('Purchase details')] class extends Component
                         </div>
 
                         <div>
-                            <x-ui.input name="anchorDate" wire:model="anchorDate" :label="__('Anchor date')" type="date" :disabled="$this->hasCharges" />
+                            <x-ui.date-picker name="anchorDate" wire:model="anchorDate" :label="__('Anchor date')" :disabled="$this->hasCharges" />
                             @if ($this->hasCharges)
                                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Cannot change after payments exist.') }}</p>
                             @endif
                         </div>
                     </div>
 
-                    <x-ui.input name="endDate" wire:model="endDate" :label="__('End date (optional)')" type="date" />
+                    <x-ui.date-picker name="endDate" wire:model="endDate" :label="__('End date (optional)')" />
                 @endif
 
-                <x-ui.input name="deadline" wire:model="deadline" :label="__('Deadline (optional)')" type="date" />
+                <x-ui.date-picker name="deadline" wire:model="deadline" :label="__('Deadline (optional)')" />
 
                 <x-ui.textarea name="description" wire:model="description" :label="__('Description')" :placeholder="__('Scope, deliverables, or billing period...')" rows="2" />
 
@@ -1393,5 +1415,4 @@ new #[Title('Purchase details')] class extends Component
 
     @include('partials.send-invoice-modal')
     <livewire:pages::charges.invoice-number-editor :initial-charge-id="$initialInvoiceChargeId" />
-    <x-ui.confirm-modal />
 </div>

@@ -17,7 +17,7 @@
 
 @if ($isVoided)
     @if ($hasNumber)
-        <span class="inline-flex items-center rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-ink-muted">
+        <span class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-ink-muted">
             {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}
         </span>
     @endif
@@ -25,7 +25,7 @@
     <button
         type="button"
         x-on:click="Livewire.dispatch('open-invoice-editor', { chargeId: @js($charge->id) })"
-        class="inline-flex min-h-7 items-center rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
+        class="inline-flex min-h-7 shrink-0 items-center whitespace-nowrap rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink"
     >
         {{ __('Invoice #:number', ['number' => $charge->invoice_number]) }}
     </button>
@@ -33,7 +33,7 @@
     <button
         type="button"
         x-on:click="Livewire.dispatch('open-invoice-editor', { chargeId: @js($charge->id) })"
-        class="inline-flex min-h-7 items-center rounded-full bg-status-due-today-bg px-2.5 py-0.5 text-xs font-medium text-status-due-today-text transition-opacity hover:opacity-90"
+        class="inline-flex min-h-7 shrink-0 items-center whitespace-nowrap rounded-full bg-status-due-today-bg px-2.5 py-0.5 text-xs font-medium text-status-due-today-text transition-opacity hover:opacity-90"
     >
         {{ __('Add invoice no.') }}
     </button>
@@ -41,7 +41,7 @@
     <button
         type="button"
         x-on:click="Livewire.dispatch('open-invoice-editor', { chargeId: @js($charge->id) })"
-        class="inline-flex min-h-7 items-center text-xs font-medium text-ink-muted underline decoration-border-subtle underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+        class="inline-flex min-h-7 shrink-0 items-center whitespace-nowrap text-xs font-medium text-ink-muted underline decoration-border-subtle underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
     >
         {{ __('Add invoice no.') }}
     </button>

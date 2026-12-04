@@ -440,7 +440,7 @@ new class extends Component
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <x-ui.input name="title" wire:model="title" :label="__('Title')" placeholder="Website Redesign" required />
-                <x-ui.input name="amount" wire:model="amount" :label="__('Amount (:currency)', ['currency' => $this->currency])" type="number" inputmode="decimal" placeholder="1500" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
+                <x-ui.money-input name="amount" wire:model="amount" :currency="$this->currency" :label="__('Amount')" placeholder="1500" required />
             </div>
 
             <div class="grid gap-2">
@@ -484,16 +484,12 @@ new class extends Component
                     @else
                         <div class="grid gap-4 sm:grid-cols-2">
                             <div class="space-y-2">
-                                <x-ui.input
+                                <x-ui.money-input
                                     name="depositAmount"
                                     wire:model.live="depositAmount"
-                                    :label="__('Deposit amount (:currency)', ['currency' => $this->currency])"
-                                    type="number"
-                                    inputmode="decimal"
+                                    :currency="$this->currency"
+                                    :label="__('Deposit amount')"
                                     placeholder="500"
-                                    min="0"
-                                    max="9999999999"
-                                    :step="\App\Support\Currency::step($this->currency)"
                                     required
                                 />
                                 <div class="flex items-center gap-2">

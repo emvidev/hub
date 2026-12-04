@@ -53,31 +53,64 @@
     x-on:confirm-action.window="show($event.detail)"
     x-on:keydown.escape.window="if (open) cancel()"
     x-show="open"
+    x-trap.noscroll.inert="open"
     x-cloak
     class="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto p-4"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="confirm-modal-title"
 >
-    <button type="button" class="absolute inset-0 bg-black/60" aria-label="{{ __('Close dialog') }}" @click="cancel()"></button>
+    <button
+        type="button"
+        x-show="open"
+        x-transition:enter="transition ease-out duration-150"
+        x-transition:enter-start="opacity-0"
+        x-transition:enter-end="opacity-100"
+        x-transition:leave="transition ease-in duration-100"
+        x-transition:leave-start="opacity-100"
+        x-transition:leave-end="opacity-0"
+        class="fixed inset-0 bg-black/60 backdrop-blur-[1px]"
+        aria-label="{{ __('Close dialog') }}"
+        @click="cancel()"
+    ></button>
 
-    <div class="relative z-10 flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
-        <div class="border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
-            <h2 class="text-base font-semibold text-zinc-950 dark:text-white" x-text="title"></h2>
+    <div
+        x-show="open"
+        x-transition:enter="transition ease-out duration-150"
+        x-transition:enter-start="opacity-0 scale-95 translate-y-1"
+        x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+        x-transition:leave="transition ease-in duration-100"
+        x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+        x-transition:leave-end="opacity-0 scale-95 translate-y-1"
+        class="relative z-10 flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-xl"
+    >
+        <div class="flex items-start gap-3.5 px-6 pt-6 pb-4">
+            <div
+                :class="variant === 'danger'
+                    ? 'bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400'
+                    : 'bg-accent/10 text-accent'"
+                class="flex size-10 shrink-0 items-center justify-center rounded-xl"
+                aria-hidden="true"
+            >
+                <span x-show="variant === 'danger'"><x-ui.icon name="x-circle" /></span>
+                <span x-show="variant !== 'danger'"><x-ui.icon name="circle-info" /></span>
+            </div>
+
+            <div class="min-w-0 flex-1 space-y-1.5">
+                <h2 id="confirm-modal-title" class="text-base font-semibold text-ink" x-text="title"></h2>
+                <p class="text-sm leading-6 text-ink-muted" x-text="message"></p>
+            </div>
         </div>
 
-        <div class="px-6 py-5">
-            <p class="text-sm leading-6 text-zinc-600 dark:text-zinc-300" x-text="message"></p>
-        </div>
-
-        <div class="flex justify-end gap-3 border-t border-zinc-200 bg-zinc-50/80 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-900">
-            <x-ui.button type="button" variant="ghost" icon="xmark" @click="cancel()">{{ __('Cancel') }}</x-ui.button>
+        <div class="flex justify-end gap-3 border-t border-border-subtle bg-surface-subtle/60 px-6 py-4">
+            <x-ui.button type="button" variant="outline" @click="cancel()">{{ __('Cancel') }}</x-ui.button>
             <button
                 type="button"
                 @click="confirm()"
                 :class="variant === 'danger'
                     ? 'bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500'
-                    : 'bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:ring-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400'"
-                class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium shadow-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-zinc-950"
+                    : 'bg-accent text-accent-foreground hover:bg-accent-hover focus-visible:ring-accent'"
+                class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium shadow-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             >
                 <x-ui.icon name="check" />
                 <span x-text="confirmLabel"></span>

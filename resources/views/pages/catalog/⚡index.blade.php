@@ -306,47 +306,50 @@ new #[Title('Catalog')] class extends Component
                     <table class="w-full text-left text-sm">
                         <thead class="border-b border-border-subtle bg-surface-subtle/70 text-xs font-medium text-ink-muted">
                             <tr>
-                                <th scope="col" class="px-6 py-3.5">{{ __('Name') }}</th>
-                                <th scope="col" class="px-6 py-3.5">{{ __('Default type') }}</th>
-                                <th scope="col" class="px-6 py-3.5">{{ __('Default price') }}</th>
-                                <th scope="col" class="px-6 py-3.5">{{ __('Status') }}</th>
-                                <th scope="col" class="px-6 py-3.5 text-right"><span class="sr-only">{{ __('Actions') }}</span></th>
+                                <th scope="col" class="px-4 py-3.5 sm:px-5">{{ __('Name') }}</th>
+                                <th scope="col" class="whitespace-nowrap px-4 py-3.5">{{ __('Default type') }}</th>
+                                <th scope="col" class="whitespace-nowrap px-4 py-3.5">{{ __('Default price') }}</th>
+                                <th scope="col" class="whitespace-nowrap px-4 py-3.5">{{ __('Status') }}</th>
+                                <th scope="col" class="whitespace-nowrap px-4 py-3.5 text-right sm:px-5"><span class="sr-only">{{ __('Actions') }}</span></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-border-subtle">
                             @foreach ($this->items as $item)
                                 <tr wire:key="catalog-item-{{ $item->id }}" class="text-ink transition-colors duration-150 hover:bg-surface-subtle/60">
-                                    <td class="px-6 py-4">
+                                    <td class="min-w-0 px-4 py-3.5 sm:px-5">
                                         <a href="{{ route('catalog.show', $item) }}" wire:navigate class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
                                             {{ $item->name }}
                                         </a>
                                         @if ($item->description)
-                                            <div class="mt-0.5 max-w-md truncate text-xs text-ink-muted">{{ $item->description }}</div>
+                                            <p class="mt-0.5 line-clamp-1 max-w-xs text-xs text-ink-muted xl:max-w-sm">{{ $item->description }}</p>
                                         @endif
                                     </td>
-                                    <td class="px-6 py-4 text-ink-muted">
-                                        {{ $item->default_type === 'recurring' ? __('Recurring (:frequency)', ['frequency' => ucfirst((string) $item->default_frequency)]) : __('One-time') }}
+                                    <td class="whitespace-nowrap px-4 py-3.5 text-ink-muted">
+                                        {{ $item->default_type === 'recurring' ? __('Recurring · :frequency', ['frequency' => ucfirst((string) $item->default_frequency)]) : __('One-time') }}
                                     </td>
-                                    <td class="px-6 py-4 font-medium text-ink tabular-nums"><x-ui.money :amount-minor="$item->default_price_minor" :currency="$this->currency" /></td>
-                                    <td class="px-6 py-4">
+                                    <td class="whitespace-nowrap px-4 py-3.5 font-medium tabular-nums text-ink"><x-ui.money :amount-minor="$item->default_price_minor" :currency="$this->currency" /></td>
+                                    <td class="whitespace-nowrap px-4 py-3.5">
                                         <x-ui.status-pill :status="$item->archived_at === null ? 'received' : 'neutral'" :label="$item->archived_at === null ? __('Active') : __('Archived')" />
                                     </td>
-                                    <td class="px-6 py-4 text-right">
-                                        <div class="inline-flex items-center justify-end gap-2 whitespace-nowrap">
-                                            <x-ui.button size="sm" variant="outline" icon="pen" wire:click="editItem('{{ $item->id }}')">{{ __('Edit') }}</x-ui.button>
+                                    <td class="whitespace-nowrap px-4 py-3.5 text-right sm:px-5">
+                                        <div class="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                            <x-ui.button size="sm" variant="outline" icon="circle-info" class="whitespace-nowrap" :href="route('catalog.show', $item)" wire:navigate>{{ __('Details') }}</x-ui.button>
+                                            <x-ui.button size="sm" variant="outline" icon="pen" class="whitespace-nowrap" wire:click="editItem('{{ $item->id }}')">{{ __('Edit') }}</x-ui.button>
                                             <x-ui.button
                                                 size="sm"
-                                                variant="outline"
+                                                variant="ghost"
                                                 icon="archive"
-                                                x-on:click="$dispatch('confirm-action', {
-                                                    title: @js($item->archived_at === null ? __('Archive catalog item') : __('Restore catalog item')),
-                                                    message: @js($item->archived_at === null ? __('Archive :name? Existing purchases keep their saved snapshot.', ['name' => $item->name]) : __('Restore :name to your active catalog?', ['name' => $item->name])),
-                                                    confirmLabel: @js($item->archived_at === null ? __('Archive') : __('Restore')),
-                                                    variant: @js($item->archived_at === null ? 'danger' : 'primary'),
-                                                    componentId: $wire.__instance.id,
-                                                    method: 'toggleArchive',
-                                                    params: [@js($item->id)]
-                                                })"
+                                                class="whitespace-nowrap"
+                                                data-confirm="{{ json_encode([
+                                                    'title' => $item->archived_at === null ? __('Archive catalog item') : __('Restore catalog item'),
+                                                    'message' => $item->archived_at === null ? __('Archive :name? Existing purchases keep their saved snapshot.', ['name' => $item->name]) : __('Restore :name to your active catalog?', ['name' => $item->name]),
+                                                    'confirmLabel' => $item->archived_at === null ? __('Archive') : __('Restore'),
+                                                    'variant' => $item->archived_at === null ? 'danger' : 'primary',
+                                                    'componentId' => $this->getId(),
+                                                    'method' => 'toggleArchive',
+                                                    'params' => [$item->id],
+                                                ], JSON_THROW_ON_ERROR) }}"
+                                                x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                                             >{{ $item->archived_at === null ? __('Archive') : __('Restore') }}</x-ui.button>
                                         </div>
                                     </td>
@@ -378,7 +381,7 @@ new #[Title('Catalog')] class extends Component
 
             <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
                 <x-ui.input name="name" wire:model="name" :label="__('Name')" :placeholder="__('e.g. Website Care Retainer')" required autofocus />
-                <x-ui.input name="defaultPrice" wire:model="defaultPrice" :label="__('Default price (:currency)', ['currency' => $this->currency])" type="number" inputmode="decimal" placeholder="1500" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
+                <x-ui.money-input name="defaultPrice" wire:model="defaultPrice" :currency="$this->currency" :label="__('Default price')" placeholder="1500" required />
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-ui.select name="defaultType" wire:model.live="defaultType" :label="__('Default type')">

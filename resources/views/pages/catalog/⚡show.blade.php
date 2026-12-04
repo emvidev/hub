@@ -140,7 +140,7 @@ new #[Title('Catalog item')] class extends Component
 ?>
 
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:p-8" x-data="{ actionsOpen: false }">
-    <div class="hidden lg:block">
+    <div>
         <a href="{{ route('catalog.index') }}" wire:navigate class="inline-flex w-fit items-center gap-2 text-sm font-medium text-ink-muted transition-colors duration-150 hover:text-ink">
             <x-ui.icon name="arrow-left" />
             <span>{{ __('Back to catalog') }}</span>
@@ -148,19 +148,17 @@ new #[Title('Catalog item')] class extends Component
     </div>
 
     <x-ui.card>
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div class="space-y-2">
-                <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div class="min-w-0 space-y-2.5">
+                <div class="flex flex-wrap items-center gap-2">
                     <x-ui.heading size="xl" level="1">{{ $catalogItem->name }}</x-ui.heading>
                     <x-ui.status-pill :status="$catalogItem->archived_at === null ? 'received' : 'neutral'" :label="$catalogItem->archived_at === null ? __('Active') : __('Archived')" />
+                    <x-ui.status-pill status="neutral" :label="$catalogItem->default_type === 'recurring' ? __('Recurring · :frequency', ['frequency' => ucfirst((string) $catalogItem->default_frequency)]) : __('One-time')" />
                 </div>
 
                 <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                     <span class="text-2xl font-semibold tracking-tight tabular-nums text-ink">
                         <x-ui.money :amount-minor="$catalogItem->default_price_minor" :currency="$this->currency" />
-                    </span>
-                    <span class="text-sm text-ink-muted">
-                        {{ $catalogItem->default_type === 'recurring' ? __('Recurring (:frequency)', ['frequency' => ucfirst((string) $catalogItem->default_frequency)]) : __('One-time') }}
                     </span>
                 </div>
 
@@ -191,7 +189,7 @@ new #[Title('Catalog item')] class extends Component
                     <x-ui.button
                         variant="outline"
                         icon="archive"
-                        :data-confirm="\Illuminate\Support\Js::from([
+                        data-confirm="{{ json_encode([
                             'title' => $catalogItem->archived_at === null ? __('Archive catalog item') : __('Restore catalog item'),
                             'message' => $catalogItem->archived_at === null
                                 ? __('Archive :name? Existing purchases keep their saved snapshot.', ['name' => $catalogItem->name])
@@ -200,7 +198,7 @@ new #[Title('Catalog item')] class extends Component
                             'variant' => $catalogItem->archived_at === null ? 'danger' : 'primary',
                             'componentId' => $this->getId(),
                             'method' => 'toggleArchive',
-                        ])"
+                        ], JSON_THROW_ON_ERROR) }}"
                         x-on:click="$dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                     >{{ $catalogItem->archived_at === null ? __('Archive') : __('Restore') }}</x-ui.button>
                 </div>
@@ -234,7 +232,7 @@ new #[Title('Catalog item')] class extends Component
                 </button>
                 <button
                     type="button"
-                    :data-confirm="\Illuminate\Support\Js::from([
+                    data-confirm="{{ json_encode([
                         'title' => $catalogItem->archived_at === null ? __('Archive catalog item') : __('Restore catalog item'),
                         'message' => $catalogItem->archived_at === null
                             ? __('Archive :name? Existing purchases keep their saved snapshot.', ['name' => $catalogItem->name])
@@ -243,7 +241,7 @@ new #[Title('Catalog item')] class extends Component
                         'variant' => $catalogItem->archived_at === null ? 'danger' : 'primary',
                         'componentId' => $this->getId(),
                         'method' => 'toggleArchive',
-                    ])"
+                    ], JSON_THROW_ON_ERROR) }}"
                     x-on:click="actionsOpen = false; $dispatch('confirm-action', JSON.parse($el.dataset.confirm))"
                     class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink hover:bg-surface-subtle"
                 >
@@ -279,8 +277,9 @@ new #[Title('Catalog item')] class extends Component
     </section>
 
     <x-ui.card :flush="true">
-        <div class="border-b border-border-subtle px-4 py-3.5 sm:px-5">
+        <div class="flex items-center justify-between gap-4 border-b border-border-subtle px-4 py-3.5 sm:px-5">
             <x-ui.heading size="lg">{{ __('Purchases using this item') }}</x-ui.heading>
+            <span class="text-xs tabular-nums text-ink-muted">{{ $this->purchases->count() }} {{ __('total') }}</span>
         </div>
 
         @if ($this->purchases->isEmpty())
@@ -327,7 +326,7 @@ new #[Title('Catalog item')] class extends Component
             <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
                 <x-ui.input name="name" wire:model="name" :label="__('Name')" :placeholder="__('e.g. Website Care Retainer')" required />
                 <x-ui.textarea name="description" wire:model="description" :label="__('Description (optional)')" :placeholder="__('What is included in this service or item...')" rows="2" />
-                <x-ui.input name="defaultPrice" wire:model="defaultPrice" :label="__('Default price (:currency)', ['currency' => $this->currency])" type="number" inputmode="decimal" placeholder="1500" min="0" max="9999999999" :step="\App\Support\Currency::step($this->currency)" required />
+                <x-ui.money-input name="defaultPrice" wire:model="defaultPrice" :currency="$this->currency" :label="__('Default price')" placeholder="1500" required />
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-ui.select name="defaultType" wire:model.live="defaultType" :label="__('Default type')">
