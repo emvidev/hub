@@ -67,13 +67,18 @@ We may remove content or suspend accounts that break these rules (see section 10
 
 ## 7. Plans and prices
 
-Hub currently offers a **Free plan** with the usage limits shown in the app and on the [About page](/about). We may introduce paid plans or features later. If we do:
+Hub has two plans. Their current limits and features are shown in the app under **Settings → Plan** and on the [About page](/about).
 
-- we'll tell you in advance, and we'll never charge you without your explicit agreement;
-- the prices, billing terms and any refund rules will be shown before you subscribe;
-- some new or advanced features may only be available on a paid plan.
+- **Free:** no charge, with usage limits, and a small "Sent with Hub" line on invoices and client emails sent through Hub.
+- **Pro:** IDR 99.000 per month. It removes the usage limits and the "Sent with Hub" line, and adds the other features listed for Pro. Features marked "coming soon" aren't part of Pro until we release them.
 
-We may change the Free plan's limits with reasonable notice. If a change means your workspace is over a limit, you won't lose existing data; you just may not be able to add more until you're within the limit or upgrade.
+**Paying for Pro.** For now, you request an upgrade in the app and we email you the payment details. Pro starts when we confirm your payment, and runs for the months you've paid for. It doesn't renew automatically: we'll remind you 7 days before it ends, and you can pay again to continue. We'll add online payment later and tell you before it changes how you pay. Prices include any tax we're required to charge, unless we say otherwise when we send the payment details.
+
+**When Pro ends.** If you don't renew, your workspace moves back to the Free plan on the end date. Nothing is deleted. If you're over a Free limit, you keep everything but can't add more until you're within the limit or upgrade again. Invoices already issued stay exactly as they were.
+
+**Refunds.** Payments for a month that has started are non-refundable, except where Indonesian law requires a refund or Hub was unavailable for a significant part of that month because of our fault.
+
+**Changes.** We'll tell you at least 30 days before we raise the Pro price, and the new price applies only from your next payment. We may change the Free plan's limits with reasonable notice. We'll never charge you without your explicit agreement.
 
 ## 8. Feedback and feature requests
 
