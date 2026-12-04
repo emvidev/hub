@@ -177,7 +177,7 @@ new #[Title('Reminder settings')] class extends Component
                     <div>
                         <div class="text-sm font-medium text-zinc-950 dark:text-white">{{ __('Automatic client payment reminders') }}</div>
                         <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                            {{ __('When enabled, clients with a valid email receive gentle reminders on the due date, and 3 and 10 days after if still unpaid. Subscription payments also get a heads-up 3 days before; one-off payments (deposit, balance or full payment) don't. Turning this on only applies to payments due from today onward.') }}
+                            {{ __('When enabled, clients with a valid email receive gentle reminders on the due date, and 3 and 10 days after if still unpaid. Subscription payments also get a heads-up 3 days before; one-off payments (deposit, balance or full payment) start on the due date. Turning this on only applies to payments due from today onward.') }}
                         </p>
                     </div>
                 </label>
