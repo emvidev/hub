@@ -1674,10 +1674,121 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 > - Added `tests/Feature/MigrationSafetyTest.php` with `FROZEN_MIGRATIONS` containing the filenames and SHA-256 hashes of all 14 launched migrations.
 > - Added tests verifying launched migrations are unchanged, any new migrations define `down()` and contain no unapproved destructive operations in `up()` (exempting `// owner-approved: Phase N` and `down()`), and all migrations roll back cleanly and re-migrate from empty on the test database.
 
-**Phase 24 — follow-up (small)**
+**Phase 24 — follow-up (small)** — APPROVED
 
 - [x] Add these to the destructive patterns in `MigrationSafetyTest`, because each one can lose data too: `->delete()`, `DB::unprepared(`, `dropSoftDeletes`, `dropTimestamps`, `dropMorphs`, `dropRememberToken`.
 - [x] Commit with Phase 24. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+### Phase 25 — Hub-generated invoices (no tax), with consent and an Invoices settings tab
+**Status:** NOT STARTED
+
+**Why (owner decisions, 2026-12-04):** in v1, Hub can create and send a simple invoice for a payment, so users without an invoicing tool get the full "invoice, then follow up" loop, especially for subscriptions.
+- **No tax, ever.** Hub's invoices have no VAT or tax fields. A user who needs a taxed invoice attaches the official one (in Indonesia, the e-Faktur) through Phase 22's "Send invoice"; Hub then doesn't generate one for that payment.
+- **Off by default,** and turning it on needs the user's **explicit consent**, recorded.
+- **A new "Invoices" tab in Settings** for numbering (prefix, format) and the invoice's details.
+
+**Hub is live: new migrations only, additive** (section 6 rules; `MigrationSafetyTest` must pass untouched). **New package: `barryvdh/laravel-dompdf`** (owner-approved for this phase) to render PDFs. Nothing else.
+
+#### A. Data (new migrations)
+- [ ] **`invoice_settings`** (one row per workspace, created on first use):
+  - `id` ulid; `workspace_id` unique, FK cascade;
+  - `enabled` bool, default false;
+  - `consent_accepted_at` timestamp null, `consent_version` string(32) null, `consent_accepted_by` FK users null, nullOnDelete;
+  - `prefix` string(20), default `INV-`;
+  - `number_format` string(20), default `prefix_year_seq` (see C);
+  - `sequence_padding` tinyint, default 4 (3–6);
+  - `sequence_reset` string(10), default `yearly` (`never`, `yearly`, `monthly`);
+  - `next_sequence` unsigned int, default 1; `sequence_period` string(7) null (the year or year-month the counter belongs to);
+  - `business_name` string(255) null (falls back to the workspace name); `business_address` text null; `business_phone` string(50) null; `registration_number` string(100) null (free text, e.g. NIB);
+  - `footer_note` text null (e.g. "Thank you for your business"); `show_logo` bool, default true;
+  - timestamps.
+- [ ] **`invoices`**:
+  - `id` ulid; `workspace_id` FK cascade; `charge_id` FK cascade; `number` string(50); `issued_on` date; `due_date` date null;
+  - `snapshot` json: everything printed on the invoice, frozen when it's issued (business name, address, phone, registration number, logo path, client business name, address, PIC name and email, purchase title, line label (Deposit, Balance, Full payment or the period), amount_minor, currency, payment instructions, payment link, footer note);
+  - `status` string(10): `issued` or `void`; `voided_at` timestamp null;
+  - `sent_at` timestamp null; `created_by` FK users null;
+  - timestamps;
+  - unique (`workspace_id`, `number`), index (`charge_id`, `status`).
+- [ ] **`purchases.auto_invoice`**: bool, default true. "Let Hub invoice this purchase". Turn it off for clients who get an official, taxed invoice.
+
+#### B. Turning it on (consent)
+- [ ] Settings → **Invoices**: a new tab after Reminders (route `settings.invoices`, `pages::settings.invoices`). Owners and admins can change it; members see it read-only (follow the existing settings permissions).
+- [ ] Turning **Hub invoices** on opens a consent dialog. The user must tick all three, then press "Turn on invoices":
+  1. "Invoices made by Hub don't include VAT or any tax, and are not tax invoices (such as Faktur Pajak)."
+  2. "If my business must issue a taxed or official invoice for a payment, I'll attach that invoice myself instead."
+  3. "I'm responsible for the details and numbering on my invoices."
+- [ ] Save `consent_accepted_at`, `consent_version` (constant `InvoiceSettings::CONSENT_VERSION = '2026-12-04'`), `consent_accepted_by`, and log the activity "Hub invoices turned on". If the consent version changes later, the dialog is shown again the next time settings are saved; until then, invoices keep working.
+- [ ] Turning it off stops new invoices. Invoices already issued stay, and can still be downloaded and resent.
+
+#### C. Settings → Invoices (layout)
+- [ ] **Numbering:**
+  - **Prefix** (letters, digits, `-`, `/`, `.`; up to 20 characters);
+  - **Format**, three presets shown with examples:
+    - `prefix_seq` → `INV-0001`;
+    - `prefix_year_seq` → `INV-2026-0001` (default);
+    - `prefix_yearmonth_seq` → `INV-202612-0001`;
+  - **Digits** 3–6;
+  - **Restart numbering**: never / every year / every month;
+  - **Next number** (editable). It can't be set to a number that would repeat one already issued in the current period; the validation message shows the last number used;
+  - a **live preview** of the next number.
+- [ ] **On your invoice:** business name (placeholder: workspace name), address, phone, registration number (optional, labelled "Business registration no. (optional)"), footer note, "Show logo" toggle.
+- [ ] **Preview invoice** button: opens a sample PDF with the current settings and dummy client data, marked "SAMPLE".
+- [ ] Payment instructions and link come from the existing Workspace settings; link there instead of duplicating them.
+
+#### D. Numbering (`InvoiceNumberAllocator`)
+- [ ] Allocate the number inside a transaction with `lockForUpdate()` on the `invoice_settings` row. When the period changes (new year or month for `yearly` / `monthly` resets), restart the sequence at 1. Use the workspace timezone.
+- [ ] Never reuse a number. A voided invoice keeps its number.
+- [ ] If the number already exists (for example, it was typed by hand on another charge), skip forward to the next free number.
+
+#### E. When Hub issues an invoice (`IssueInvoice` action)
+- [ ] **Conditions,** all required:
+  - invoices are enabled;
+  - the purchase's `auto_invoice` is on (for automatic issuing; manual issuing ignores it);
+  - the charge is unpaid and not voided, and has a due date;
+  - the charge has no `issued` invoice yet, and no uploaded invoice sent (`invoice_sent_at` is null);
+  - the charge has no hand-typed `invoice_number`, because that means the user has their own invoice.
+- [ ] **Automatic:** at the moment of the charge's **first client email**: the "3 days before" reminder for recurring charges, or "due today" for one-time charges (including on delivery). Issue the invoice, attach the PDF to that reminder email, and add to it "Your invoice {number} is attached." Only when client reminders are on and the client's email is valid. If issuing fails, still send the reminder without it, and log the error.
+- [ ] **Manual:** on the purchase page, each eligible charge gets **"Create invoice"** (shows a preview, then "Issue and send"). It sends `ClientInvoiceMail` (Phase 22) with the generated PDF, even when automatic reminders are off.
+- [ ] **On issue:** save the snapshot, set the charge's `invoice_number` (through `SetChargeInvoiceNumber`, so reminders show it) and `invoice_sent_at` when sent, and log the activity "Invoice {number} issued" / "sent to {PIC}".
+- [ ] **After issue:** the purchase page shows the number with **Download PDF**, **Resend**, and **Void**.
+  - Void asks for confirmation, sets `status=void`, clears the charge's `invoice_number` (so a new one can be issued), and logs the activity. Hub never deletes an invoice.
+  - If the charge's amount or due date is edited after issue, show "This payment changed after invoice {number} was issued. Void it and create a new one?"
+- [ ] Uploading an official invoice (Phase 22) for a charge that already has an issued Hub invoice: ask "Void Hub invoice {number} and send yours instead?"
+
+#### F. The PDF
+- [ ] Rendered **on demand** from the snapshot with dompdf, A4, one page. **No PDF file is stored**; it's generated again each time it's downloaded or sent, and the content is identical because it comes from the snapshot.
+- [ ] Layout: logo (if on), business name, address, phone, registration no.; **"INVOICE"**, number, issue date, due date; **Bill to:** client business name, address, PIC name; one line: purchase title + Deposit / Balance / Full payment / the period, with the amount; **Total**; payment instructions and the payment link; footer note.
+- [ ] **Always** print the small line: "This invoice does not include VAT or other taxes and is not a tax invoice." Never print a tax row, tax ID field or "Faktur Pajak".
+- [ ] Brand colour for the accents. Amounts in the workspace currency format. Works with long names and addresses.
+- [ ] Downloads: authorized route, workspace-scoped (other workspaces get 404), file name `{number}.pdf`.
+
+#### G. Elsewhere
+- [ ] **Create and edit purchase:** when Hub invoices are on, show the "Let Hub invoice this purchase" toggle (default on), with the hint "Turn off if you send an official or taxed invoice for this client."
+- [ ] **Digest:** "Invoice not sent yet" (Phase 22) now only lists charges that Hub won't invoice automatically (invoices off, or `auto_invoice` off).
+- [ ] **Data export:** add `invoices.csv` (number, status, issued on, due date, client, purchase, amount, currency, sent at).
+- [ ] **Account and workspace deletion:** invoices are deleted with the workspace (FK cascade).
+- [ ] **Copy:** About, the login panel, PRODUCT.md and the README change "Hub isn't an invoicing app" to: **"Use your own invoices, or let Hub send simple ones for you (no tax). Need a tax invoice? Attach your official one."** The reviewer will update Terms and Privacy.
+
+#### H. Tests
+- [ ] **Consent:** can't enable without all three boxes; the consent is recorded with version and user; members can't change settings.
+- [ ] **Numbering:**
+  - each format and padding;
+  - the yearly and monthly reset at the period boundary in the workspace timezone;
+  - no duplicates under two simultaneous issues;
+  - the next number can't go back over a used one;
+  - a hand-typed collision is skipped;
+  - a voided number is never reused.
+- [ ] **Automatic issue:**
+  - attached to the first client email (d-3 for recurring, d0 for one-time, delivery day for a balance);
+  - not issued when invoices are off, `auto_invoice` is off, an official invoice was already sent, a hand-typed number exists, or client reminders are off;
+  - the reminder is still sent if PDF rendering throws.
+- [ ] **Manual:** issue and send; resend; void, then issue a new one; the PDF download is scoped to the workspace.
+- [ ] **PDF:** contains the number, the amounts and the no-tax line; never contains "VAT" except in the disclaimer; uses the snapshot, not current data, after the client is renamed.
+- [ ] Export includes `invoices.csv`. `MigrationSafetyTest` passes without editing the frozen list.
+- [ ] Playwright screenshots: the Invoices settings tab, the consent dialog, the sample PDF (as an image), at 390 px and desktop, light and dark.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**Reviewer will do after approval:** update Terms (section 2, "What Hub does, and doesn't do") and Privacy (invoice records and snapshots kept while the account exists), and check the copy.
 
 ## 10. Deviations (AG writes here)
 
@@ -1737,6 +1848,7 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 | 22 follow-up | 2026-12-04 | APPROVED | Commit `84f87b8`. `ReminderPlanner` skips any client reminder on the workspace-local day an invoice was sent, without creating a log, so the next stage still goes out. Tests cover delivered + invoice same day (no reminder), delivered without invoice (reminder sent), and +3 still sent. AG's uncommitted UI tweak (shared `x-ui.money-input` with thousands separators in the purchase, catalogue and client forms; confirm-modal and invoice-pill polish) also checked: 159 tests, Larastan, Pint and build green. |
 | 23 | 2026-12-04 | APPROVED | Uncommitted at review time (`DatabaseSeeder.php`, `Phase23Test.php` and this file): AG commits them together. Both permanent rules are in section 6, and no migration was touched. The seeder ("Studio Senja", IDR, Asia/Jakarta) is split into small methods and builds recurring and one-time data through `CreatePurchase`, `ChargeGenerator` and `UpdatePurchaseWorkStatus`; dates are relative to today, all emails are `@example.test`, the production guard stays and nothing is dispatched or mailed. The test covers no mail, all five charge states and the four main pages. Commit `3cab091` (amount fields, confirm modals) checked too. 160 tests, Larastan, Pint and build green. |
 | 24 | 2026-12-04 | APPROVED (one follow-up below) | Uncommitted at review time (`MigrationSafetyTest.php` and this file): AG commits them together. The 14 migrations are frozen by SHA-256, and they're unchanged since the deployed commit `49ddd3e`. The destructive-pattern check reads only `up()` (token-based), requires `down()`, and honours `// owner-approved: Phase N`. The reviewer probed it with a temporary `dropColumn` migration: it failed without the note and passed with it (probe deleted). The rollback-all-then-migrate test passes. 163 tests, Larastan, Pint and build green. |
+| 24 follow-up | 2026-12-04 | APPROVED | Commit `c3b3e27` (Phase 24 and its follow-up together). All six extra patterns are in the destructive list, and no migration was touched. 163 tests, Larastan, Pint green. |
 
 **Phase 1 — required fixes**
 
