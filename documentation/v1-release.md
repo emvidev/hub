@@ -1586,7 +1586,7 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 
 **Reviewer will do after approval:** update `resources/legal/privacy.md`: invoice PDFs are passed to Resend to be emailed and deleted from Hub straight after sending; only the file name is kept.
 
-**Phase 22 — follow-up (small; do before launch)**
+**Phase 22 — follow-up (small; do before launch)** — APPROVED
 
 - [x] **Don't send an automatic client reminder on the same local day an invoice was sent for that charge.**
   - **Why:** when the owner marks the job Delivered and sends the invoice, the hourly run would also send "due today", so the client gets two emails within an hour. The invoice email already contains the payment request summary.
@@ -1596,6 +1596,50 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
     - delivered without an invoice → "due today" is sent;
     - an invoice sent on day 0 → the +3 overdue reminder is still sent.
 - [x] Set **READY FOR REVIEW** and stop. **Don't push.**
+
+### Phase 23 — Normal migrations from now on, and a realistic demo workspace
+**Status:** NOT STARTED
+
+**Why (owner decision):** editing migrations in place (Phases 18–22) meant running `migrate:fresh` locally after each phase, which wiped the owner's local data every time. That stops now. The production database will still be rebuilt once for Phases 18–22 at launch.
+
+#### A. Rules for AG (permanent, from this phase on)
+- [ ] **Never edit an existing migration again.** Every schema change is a **new** migration (`php artisan make:migration`), with a working `down()`.
+- [ ] **Never wipe or reset the owner's local database without asking first.** That includes `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `db:wipe` and dropping tables by hand. Use `php artisan migrate`. Tests run on in-memory SQLite (`phpunit.xml`) and never need the local database.
+- [ ] Add both rules to section 6 (Architecture & code conventions) so they stay visible.
+- [ ] Don't create a new migration in this phase. (Nothing in the schema changes.)
+
+#### B. Demo seed data (`DatabaseSeeder`)
+`php artisan migrate:fresh --seed` (run by the owner, when *they* choose) should give a workspace that shows every screen with real-looking data. Keep the production guard, and keep `owner@hub.test` as an app owner. Rewrite the rest:
+- [ ] **Workspace:** an Indonesian small business, e.g. "Studio Senja", currency **IDR**, timezone **Asia/Jakarta**, contact email, payment instructions (bank transfer details, clearly fake), a brand colour. Client reminders **on**.
+- [ ] **Clients (about 8):** business names, address, PIC name, email (`@example.test` domains only), phone. Include:
+  - one archived client;
+  - one with a bounced email (`email_bounced_at` set);
+  - one with reminders off.
+- [ ] **Catalogue (about 5 items):** monthly and yearly recurring services, plus one-time services.
+- [ ] **Recurring purchases (about 6; the main story):**
+  - monthly and yearly, active;
+  - one paused, one cancelled;
+  - charges generated through the real services (`ChargeGenerator`), not hand-made, so periods and due dates are correct;
+  - a mix of paid past charges, one due today, one due in 3 days, and one or two overdue (3 and 10+ days).
+- [ ] **One-time purchases (about 5):**
+  - full payment, in progress (due on delivery, no due date);
+  - deposit + balance: deposit paid, work in progress (balance awaiting delivery);
+  - deposit + balance: delivered today, balance due today;
+  - delivered, balance overdue;
+  - fully paid and delivered.
+  Create them through `CreatePurchase` and `UpdatePurchaseWorkStatus`, so the data matches what the app produces.
+- [ ] **Invoices and emails:** some charges with an invoice number, some with `invoice_sent_at`; a handful of email log rows (sent, delivered, bounced) so the email history isn't empty. **No email is actually sent** while seeding (use `Mail::fake()` or don't trigger jobs).
+- [ ] **Activity:** realistic entries come naturally from using the actions above.
+- [ ] Dates are **relative to today** in the workspace timezone, so the dashboard always looks alive whenever it's seeded.
+- [ ] Keep the seeder readable: small private methods per section (clients, recurring, one-time, emails), not one long method.
+
+#### C. Tests
+- [ ] A test that runs `DatabaseSeeder` on the test database and checks:
+  - it completes;
+  - the dashboard and the main lists (clients, purchases, catalogue) render for `owner@hub.test`;
+  - there is at least one charge in each state: upcoming, due today, overdue, paid, awaiting delivery;
+  - no mail was sent.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push**, and **don't run `migrate:fresh` on the local database**: the owner will reseed when they're ready.
 
 ## 10. Deviations (AG writes here)
 
@@ -1652,6 +1696,7 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 | 21 | 2026-12-04 | APPROVED | Commits `9fed586` (and part of `c22d72a`, see the process note). `purchases.payment_terms`; `charges.kind` and a nullable `due_date`, edited in place. Deposit validation is in `CreatePurchase`. `UpdatePurchaseWorkStatus` sets the full/balance due date to the workspace's today on Delivered (locked row) and clears it when moved back while unpaid. The planner skips `d-3` for one-time charges, and `dispatchDeliveryDueTodayForWorkspace` sends "due today" on the delivery day even after the morning run, deduplicated. The R4 rule exempts delivery-driven charges. "Awaiting delivery" line and Monthly recurring income card; recurring-first copy. 158 tests, Larastan, Pint and build green. |
 | 22 | 2026-12-04 | APPROVED (one follow-up below) | Commit `9fcc975`. The upload is moved to `private/outgoing-invoices` and `SendClientInvoiceJob` attaches and sends it, deleting the file after a successful send and in `failed()`, with a 24-hour prune as the safety net. `invoice_sent_at` and `attachment_name` are recorded and only the file name is kept. Shared "Payment request" summary partial (HTML and text), with no "invoice" title. Digest "Invoice not sent yet" with a deep link. The reviewer updated `privacy.md` (invoice files deleted after sending). **Follow-up:** on the delivery day the client gets **two** emails, the invoice the owner just sent and the automatic "due today" reminder an hour later. See "Phase 22 — follow-up". |
 | process | 2026-12-04 | NOTE | The reviewer's commits `5212dbe` and `c22d72a` (and one sidebar line in `a4f41a9`) were made with `git commit -a` while AG had uncommitted work, so they contain parts of AG's Phase 18 and Phase 21 work under doc-only messages. The final code is complete and reviewed; history is left as is (`5212dbe` is already on GitHub). From now on the reviewer stages only the files it changed. |
+| 22 follow-up | 2026-12-04 | APPROVED | Commit `84f87b8`. `ReminderPlanner` skips any client reminder on the workspace-local day an invoice was sent, without creating a log, so the next stage still goes out. Tests cover delivered + invoice same day (no reminder), delivered without invoice (reminder sent), and +3 still sent. AG's uncommitted UI tweak (shared `x-ui.money-input` with thousands separators in the purchase, catalogue and client forms; confirm-modal and invoice-pill polish) also checked: 159 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 
