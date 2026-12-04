@@ -14,10 +14,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon $issued_on
  * @property ?Carbon $due_date
  * @property array{
+ *   template?: string,
  *   business_name: string,
  *   business_address: ?string,
  *   business_phone: ?string,
  *   registration_number: ?string,
+ *   contact_email?: ?string,
  *   logo_path: ?string,
  *   show_logo: bool,
  *   brand_color: string,

@@ -28,9 +28,23 @@ class InvoiceSettings extends Model
 
     public const string RESET_MONTHLY = 'monthly';
 
+    public const string TEMPLATE_CLASSIC = 'classic';
+
+    public const string TEMPLATE_PAYMENT_FIRST = 'payment_first';
+
+    public const string TEMPLATE_MINIMAL = 'minimal';
+
+    /** @var list<string> */
+    public const array TEMPLATES = [
+        self::TEMPLATE_CLASSIC,
+        self::TEMPLATE_PAYMENT_FIRST,
+        self::TEMPLATE_MINIMAL,
+    ];
+
     protected $fillable = [
         'workspace_id',
         'enabled',
+        'template',
         'consent_accepted_at',
         'consent_version',
         'consent_accepted_by',
@@ -50,6 +64,7 @@ class InvoiceSettings extends Model
 
     protected $attributes = [
         'enabled' => false,
+        'template' => self::TEMPLATE_PAYMENT_FIRST,
         'prefix' => 'INV-',
         'number_format' => self::FORMAT_PREFIX_YEAR_SEQ,
         'sequence_padding' => 4,
@@ -75,6 +90,7 @@ class InvoiceSettings extends Model
             ['workspace_id' => $workspace->id],
             [
                 'enabled' => false,
+                'template' => self::TEMPLATE_PAYMENT_FIRST,
                 'prefix' => 'INV-',
                 'number_format' => self::FORMAT_PREFIX_YEAR_SEQ,
                 'sequence_padding' => 4,

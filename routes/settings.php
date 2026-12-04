@@ -32,10 +32,14 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     Route::livewire('settings/workspace', 'pages::settings.workspace')->name('workspace.settings');
     Route::livewire('settings/reminders', 'pages::settings.reminders')->name('settings.reminders');
     Route::livewire('settings/invoices', 'pages::settings.invoices')->name('settings.invoices');
-    Route::get('settings/invoices/sample', function () {
+    Route::get('settings/invoices/sample', function (Request $request) {
         $workspace = app(CurrentWorkspace::class)->get() ?? abort(404);
         $settings = InvoiceSettings::forWorkspace($workspace);
-        $pdf = app(InvoicePdfRenderer::class)->renderSample($workspace, $settings);
+        $requestedTemplate = $request->query('template');
+        $templateOverride = is_string($requestedTemplate) && in_array($requestedTemplate, InvoiceSettings::TEMPLATES, true)
+            ? $requestedTemplate
+            : null;
+        $pdf = app(InvoicePdfRenderer::class)->renderSample($workspace, $settings, $templateOverride);
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',

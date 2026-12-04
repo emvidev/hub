@@ -16,6 +16,7 @@ class InvoiceSettingsFactory extends Factory
         return [
             'workspace_id' => Workspace::factory(),
             'enabled' => false,
+            'template' => InvoiceSettings::TEMPLATE_PAYMENT_FIRST,
             'prefix' => 'INV-',
             'number_format' => InvoiceSettings::FORMAT_PREFIX_YEAR_SEQ,
             'sequence_padding' => 4,

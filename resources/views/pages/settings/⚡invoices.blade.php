@@ -18,6 +18,8 @@ new #[Title('Invoice settings')] class extends Component
 {
     public bool $enabled = false;
 
+    public string $template = InvoiceSettings::TEMPLATE_PAYMENT_FIRST;
+
     public string $prefix = 'INV-';
 
     public string $numberFormat = InvoiceSettings::FORMAT_PREFIX_YEAR_SEQ;
@@ -54,6 +56,9 @@ new #[Title('Invoice settings')] class extends Component
         $settings = InvoiceSettings::forWorkspace($workspace);
 
         $this->enabled = $settings->enabled;
+        $this->template = in_array($settings->template, InvoiceSettings::TEMPLATES, true)
+            ? $settings->template
+            : InvoiceSettings::TEMPLATE_PAYMENT_FIRST;
         $this->prefix = $settings->prefix;
         $this->numberFormat = $settings->number_format;
         $this->sequencePadding = $settings->sequence_padding;
@@ -181,6 +186,7 @@ new #[Title('Invoice settings')] class extends Component
         }
 
         $validated = $this->validate([
+            'template' => ['required', 'string', Rule::in(InvoiceSettings::TEMPLATES)],
             'prefix' => ['required', 'string', 'max:20', 'regex:/^[A-Za-z0-9\-\/.]+$/'],
             'numberFormat' => ['required', 'string', Rule::in([
                 InvoiceSettings::FORMAT_PREFIX_SEQ,
@@ -242,6 +248,7 @@ new #[Title('Invoice settings')] class extends Component
         }
 
         $settings->update([
+            'template' => (string) $validated['template'],
             'prefix' => (string) $validated['prefix'],
             'number_format' => (string) $validated['numberFormat'],
             'sequence_padding' => (int) $validated['sequencePadding'],
@@ -266,23 +273,23 @@ new #[Title('Invoice settings')] class extends Component
 };
 ?>
 
-<x-pages::settings.layout>
-    <div class="max-w-3xl space-y-6">
-        @if (! $this->canManage)
-            <x-ui.callout color="amber" :heading="__('Read-only access')">
-                {{ __('Only workspace owners and admins can change invoice settings.') }}
-            </x-ui.callout>
-        @endif
+<section class="w-full">
+    <x-pages::settings.layout :heading="__('Invoices')" :subheading="__('Let Hub generate and attach simple PDF invoices (no VAT or tax) for your payments.')">
+        <div class="space-y-6">
+            @if (! $this->canManage)
+                <x-ui.callout color="amber" :heading="__('Read-only access')">
+                    {{ __('Only workspace owners and admins can change invoice settings.') }}
+                </x-ui.callout>
+            @endif
 
-        <x-ui.card>
-            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-col gap-4 rounded-xl border border-border-subtle p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="space-y-1">
                     <div class="flex items-center gap-2.5">
-                        <x-ui.heading size="lg">{{ __('Hub invoices') }}</x-ui.heading>
+                        <p class="text-sm font-medium text-ink">{{ __('Hub invoices') }}</p>
                         <x-ui.status-pill :status="$enabled ? 'received' : 'neutral'" :label="$enabled ? __('On') : __('Off')" />
                     </div>
-                    <x-ui.text class="text-sm text-ink-muted">
-                        {{ __('Let Hub generate and attach simple PDF invoices (no VAT or tax) for your payments.') }}
+                    <x-ui.text size="xs">
+                        {{ __('When turned on, Hub automatically creates and attaches a PDF invoice to the first payment email.') }}
                     </x-ui.text>
                 </div>
 
@@ -290,201 +297,254 @@ new #[Title('Invoice settings')] class extends Component
                     <x-ui.button
                         type="button"
                         :variant="$enabled ? 'outline' : 'primary'"
+                        class="shrink-0"
                         wire:click="requestToggleEnabled"
                     >
                         {{ $enabled ? __('Turn off invoices') : __('Turn on invoices') }}
                     </x-ui.button>
                 @endif
             </div>
-        </x-ui.card>
 
-        <form wire:submit="saveSettings" class="space-y-6">
-            <x-ui.card class="space-y-5">
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <form wire:submit="saveSettings" class="space-y-6">
+                <div class="space-y-4 border-t border-border-subtle pt-6">
                     <div>
-                        <x-ui.heading size="lg">{{ __('Numbering') }}</x-ui.heading>
-                        <x-ui.text class="text-xs text-ink-muted">{{ __('Choose how Hub formats and resets invoice numbers.') }}</x-ui.text>
+                        <x-ui.heading size="md">{{ __('Invoice style') }}</x-ui.heading>
+                        <x-ui.text size="xs" class="mt-0.5">{{ __('Choose the layout used when Hub generates new invoices.') }}</x-ui.text>
                     </div>
-                    <div class="inline-flex items-center gap-2 rounded-xl border border-border-subtle bg-surface-subtle px-3 py-1.5 text-xs">
-                        <span class="text-ink-muted">{{ __('Next number:') }}</span>
-                        <span class="font-semibold tabular-nums text-ink">{{ $this->previewNumber }}</span>
-                    </div>
-                </div>
 
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <x-ui.input
-                        name="prefix"
-                        wire:model.live="prefix"
-                        :label="__('Prefix')"
-                        placeholder="INV-"
-                        maxlength="20"
-                        :disabled="! $this->canManage"
-                        required
-                    />
-
-                    <x-ui.select
-                        name="numberFormat"
-                        wire:model.live="numberFormat"
-                        :label="__('Format')"
-                        :disabled="! $this->canManage"
-                    >
-                        <option value="{{ \App\Models\InvoiceSettings::FORMAT_PREFIX_SEQ }}">
-                            {{ __('Prefix + number') }} ({{ $this->sampleExamples[\App\Models\InvoiceSettings::FORMAT_PREFIX_SEQ] }})
-                        </option>
-                        <option value="{{ \App\Models\InvoiceSettings::FORMAT_PREFIX_YEAR_SEQ }}">
-                            {{ __('Prefix + year + number') }} ({{ $this->sampleExamples[\App\Models\InvoiceSettings::FORMAT_PREFIX_YEAR_SEQ] }})
-                        </option>
-                        <option value="{{ \App\Models\InvoiceSettings::FORMAT_PREFIX_YEARMONTH_SEQ }}">
-                            {{ __('Prefix + year & month + number') }} ({{ $this->sampleExamples[\App\Models\InvoiceSettings::FORMAT_PREFIX_YEARMONTH_SEQ] }})
-                        </option>
-                    </x-ui.select>
-
-                    <x-ui.select
-                        name="sequencePadding"
-                        wire:model.live="sequencePadding"
-                        :label="__('Digits')"
-                        :disabled="! $this->canManage"
-                    >
-                        @foreach ([3, 4, 5, 6] as $digits)
-                            <option value="{{ $digits }}">{{ trans_choice(':count digit|:count digits', $digits, ['count' => $digits]) }}</option>
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        @foreach ([
+                            \App\Models\InvoiceSettings::TEMPLATE_CLASSIC => [
+                                'name' => __('Classic letterhead'),
+                                'description' => __('Business details up top, a clear "How to pay" box.'),
+                            ],
+                            \App\Models\InvoiceSettings::TEMPLATE_PAYMENT_FIRST => [
+                                'name' => __('Payment first'),
+                                'description' => __('Amount, due date and how to pay, at a glance.'),
+                            ],
+                            \App\Models\InvoiceSettings::TEMPLATE_MINIMAL => [
+                                'name' => __('Editorial minimal'),
+                                'description' => __('Calm black and white, payment details at the foot.'),
+                            ],
+                        ] as $styleKey => $style)
+                            @php($selected = $template === $styleKey)
+                            <button
+                                type="button"
+                                wire:click="$set('template', '{{ $styleKey }}')"
+                                @disabled(! $this->canManage)
+                                aria-pressed="{{ $selected ? 'true' : 'false' }}"
+                                @class([
+                                    'flex flex-col gap-2.5 rounded-xl border p-3 text-left transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-75',
+                                    'border-accent bg-accent/5 ring-2 ring-accent/20' => $selected,
+                                    'border-border-subtle bg-surface hover:border-ink-muted/50' => ! $selected,
+                                ])
+                            >
+                                <img
+                                    src="{{ asset('images/invoice-styles/' . $styleKey . '.png') }}"
+                                    alt="{{ $style['name'] }}"
+                                    class="aspect-[210/297] w-full rounded-lg border border-border-subtle bg-white object-contain"
+                                />
+                                <div class="space-y-0.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-sm font-semibold text-ink">{{ $style['name'] }}</span>
+                                        @if ($selected)
+                                            <x-ui.icon name="check" class="text-xs text-accent" />
+                                        @endif
+                                    </div>
+                                    <p class="text-xs leading-relaxed text-ink-muted">{{ $style['description'] }}</p>
+                                </div>
+                            </button>
                         @endforeach
-                    </x-ui.select>
-
-                    <x-ui.select
-                        name="sequenceReset"
-                        wire:model.live="sequenceReset"
-                        :label="__('Restart numbering')"
-                        :disabled="! $this->canManage"
-                    >
-                        <option value="{{ \App\Models\InvoiceSettings::RESET_NEVER }}">{{ __('Never') }}</option>
-                        <option value="{{ \App\Models\InvoiceSettings::RESET_YEARLY }}">{{ __('Every year') }}</option>
-                        <option value="{{ \App\Models\InvoiceSettings::RESET_MONTHLY }}">{{ __('Every month') }}</option>
-                    </x-ui.select>
-
-                    <x-ui.input
-                        name="nextSequence"
-                        wire:model.live="nextSequence"
-                        type="number"
-                        min="1"
-                        max="999999"
-                        :label="__('Next number')"
-                        placeholder="1"
-                        :disabled="! $this->canManage"
-                        required
-                    />
-                </div>
-            </x-ui.card>
-
-            <x-ui.card class="space-y-5">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <x-ui.heading size="lg">{{ __('On your invoice') }}</x-ui.heading>
-                        <x-ui.text class="text-xs text-ink-muted">{{ __('Details printed on your generated PDFs.') }}</x-ui.text>
                     </div>
-                    <x-ui.button variant="outline" size="sm" icon="eye" :href="route('settings.invoices.sample')" target="_blank">
-                        {{ __('Preview invoice') }}
-                    </x-ui.button>
                 </div>
 
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <x-ui.input
-                        name="businessName"
-                        wire:model="businessName"
-                        :label="__('Business name')"
-                        :placeholder="$this->workspace()->name"
+                <div class="space-y-5 border-t border-border-subtle pt-6">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <x-ui.heading size="md">{{ __('Numbering') }}</x-ui.heading>
+                            <x-ui.text size="xs" class="mt-0.5">{{ __('Choose how Hub formats and resets invoice numbers.') }}</x-ui.text>
+                        </div>
+                        <div class="inline-flex w-fit items-center gap-2 rounded-xl border border-border-subtle bg-surface-subtle px-3 py-1.5 text-xs">
+                            <span class="text-ink-muted">{{ __('Next number:') }}</span>
+                            <span class="font-semibold tabular-nums text-ink">{{ $this->previewNumber }}</span>
+                        </div>
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <x-ui.input
+                            name="prefix"
+                            wire:model.live="prefix"
+                            :label="__('Prefix')"
+                            placeholder="INV-"
+                            maxlength="20"
+                            :disabled="! $this->canManage"
+                            required
+                        />
+
+                        <x-ui.select
+                            name="numberFormat"
+                            wire:model.live="numberFormat"
+                            :label="__('Format')"
+                            :disabled="! $this->canManage"
+                        >
+                            <option value="{{ \App\Models\InvoiceSettings::FORMAT_PREFIX_SEQ }}">
+                                {{ __('Prefix + number') }} ({{ $this->sampleExamples[\App\Models\InvoiceSettings::FORMAT_PREFIX_SEQ] }})
+                            </option>
+                            <option value="{{ \App\Models\InvoiceSettings::FORMAT_PREFIX_YEAR_SEQ }}">
+                                {{ __('Prefix + year + number') }} ({{ $this->sampleExamples[\App\Models\InvoiceSettings::FORMAT_PREFIX_YEAR_SEQ] }})
+                            </option>
+                            <option value="{{ \App\Models\InvoiceSettings::FORMAT_PREFIX_YEARMONTH_SEQ }}">
+                                {{ __('Prefix + year & month + number') }} ({{ $this->sampleExamples[\App\Models\InvoiceSettings::FORMAT_PREFIX_YEARMONTH_SEQ] }})
+                            </option>
+                        </x-ui.select>
+
+                        <x-ui.select
+                            name="sequencePadding"
+                            wire:model.live="sequencePadding"
+                            :label="__('Digits')"
+                            :disabled="! $this->canManage"
+                        >
+                            @foreach ([3, 4, 5, 6] as $digits)
+                                <option value="{{ $digits }}">{{ trans_choice(':count digit|:count digits', $digits, ['count' => $digits]) }}</option>
+                            @endforeach
+                        </x-ui.select>
+
+                        <x-ui.select
+                            name="sequenceReset"
+                            wire:model.live="sequenceReset"
+                            :label="__('Restart numbering')"
+                            :disabled="! $this->canManage"
+                        >
+                            <option value="{{ \App\Models\InvoiceSettings::RESET_NEVER }}">{{ __('Never') }}</option>
+                            <option value="{{ \App\Models\InvoiceSettings::RESET_YEARLY }}">{{ __('Every year') }}</option>
+                            <option value="{{ \App\Models\InvoiceSettings::RESET_MONTHLY }}">{{ __('Every month') }}</option>
+                        </x-ui.select>
+
+                        <x-ui.input
+                            name="nextSequence"
+                            wire:model.live="nextSequence"
+                            type="number"
+                            min="1"
+                            max="999999"
+                            :label="__('Next number')"
+                            placeholder="1"
+                            :disabled="! $this->canManage"
+                            required
+                        />
+                    </div>
+                </div>
+
+                <div class="space-y-5 border-t border-border-subtle pt-6">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <x-ui.heading size="md">{{ __('On your invoice') }}</x-ui.heading>
+                            <x-ui.text size="xs" class="mt-0.5">{{ __('Details printed on your generated PDFs.') }}</x-ui.text>
+                        </div>
+                        <x-ui.button variant="outline" size="sm" icon="eye" class="w-fit" :href="route('settings.invoices.sample', ['template' => $template])" target="_blank">
+                            {{ __('Preview invoice') }}
+                        </x-ui.button>
+                    </div>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <x-ui.input
+                            name="businessName"
+                            wire:model="businessName"
+                            :label="__('Business name')"
+                            :placeholder="$this->workspace()->name"
+                            :disabled="! $this->canManage"
+                        />
+
+                        <x-ui.input
+                            name="businessPhone"
+                            wire:model="businessPhone"
+                            :label="__('Phone (optional)')"
+                            placeholder="+62 812-0000-0000"
+                            :disabled="! $this->canManage"
+                        />
+                    </div>
+
+                    <x-ui.textarea
+                        name="businessAddress"
+                        wire:model="businessAddress"
+                        :label="__('Business address (optional)')"
+                        :placeholder="__('Street, city, postal code...')"
+                        rows="2"
                         :disabled="! $this->canManage"
                     />
 
                     <x-ui.input
-                        name="businessPhone"
-                        wire:model="businessPhone"
-                        :label="__('Phone (optional)')"
-                        placeholder="+62 812-0000-0000"
+                        name="registrationNumber"
+                        wire:model="registrationNumber"
+                        :label="__('Business registration no. (optional)')"
+                        :placeholder="__('e.g. NIB 1234567890')"
                         :disabled="! $this->canManage"
+                    />
+
+                    <x-ui.textarea
+                        name="footerNote"
+                        wire:model="footerNote"
+                        :label="__('Footer note (optional)')"
+                        :placeholder="__('Thank you for your business.')"
+                        rows="2"
+                        :disabled="! $this->canManage"
+                    />
+
+                    <x-ui.switch
+                        name="showLogo"
+                        wire:model="showLogo"
+                        :label="__('Show logo')"
+                        :description="__('Include your workspace logo at the top of generated invoices.')"
+                        :disabled="! $this->canManage"
+                    />
+
+                    <p class="text-xs text-ink-muted">
+                        {{ __('Payment instructions and your payment link come from') }}
+                        <a href="{{ route('settings.reminders') }}" wire:navigate class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
+                            {{ __('Settings → Reminders') }}
+                        </a>.
+                    </p>
+                </div>
+
+                @if ($this->canManage)
+                    <div class="flex justify-end border-t border-border-subtle pt-5">
+                        <x-ui.button type="submit" variant="primary" icon="floppy-disk">{{ __('Save changes') }}</x-ui.button>
+                    </div>
+                @endif
+            </form>
+        </div>
+
+        <x-ui.modal wire:model="showConsentModal" :flush="true" class="max-w-lg">
+            <form wire:submit="confirmEnable" class="flex min-h-0 flex-1 flex-col">
+                <div class="shrink-0 border-b border-border-subtle px-6 py-4">
+                    <x-ui.heading size="lg">{{ __('Turn on Hub invoices') }}</x-ui.heading>
+                    <x-ui.text class="mt-0.5 text-xs text-ink-muted">
+                        {{ __('Please confirm how Hub invoices work before turning them on.') }}
+                    </x-ui.text>
+                </div>
+
+                <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+                    <x-ui.checkbox
+                        name="consentNoTax"
+                        wire:model="consentNoTax"
+                        :label="__('Invoices made by Hub don\'t include VAT or any tax, and are not tax invoices (such as Faktur Pajak).')"
+                    />
+                    <x-ui.checkbox
+                        name="consentOfficialInvoice"
+                        wire:model="consentOfficialInvoice"
+                        :label="__('If my business must issue a taxed or official invoice for a payment, I\'ll attach that invoice myself instead.')"
+                    />
+                    <x-ui.checkbox
+                        name="consentResponsible"
+                        wire:model="consentResponsible"
+                        :label="__('I\'m responsible for the details and numbering on my invoices.')"
                     />
                 </div>
 
-                <x-ui.textarea
-                    name="businessAddress"
-                    wire:model="businessAddress"
-                    :label="__('Business address (optional)')"
-                    :placeholder="__('Street, city, postal code...')"
-                    rows="2"
-                    :disabled="! $this->canManage"
-                />
-
-                <x-ui.input
-                    name="registrationNumber"
-                    wire:model="registrationNumber"
-                    :label="__('Business registration no. (optional)')"
-                    :placeholder="__('e.g. NIB 1234567890')"
-                    :disabled="! $this->canManage"
-                />
-
-                <x-ui.textarea
-                    name="footerNote"
-                    wire:model="footerNote"
-                    :label="__('Footer note (optional)')"
-                    :placeholder="__('Thank you for your business.')"
-                    rows="2"
-                    :disabled="! $this->canManage"
-                />
-
-                <x-ui.switch
-                    name="showLogo"
-                    wire:model="showLogo"
-                    :label="__('Show logo')"
-                    :description="__('Include your workspace logo at the top of generated invoices.')"
-                    :disabled="! $this->canManage"
-                />
-
-                <p class="text-xs text-ink-muted">
-                    {{ __('Payment instructions and your payment link come from') }}
-                    <a href="{{ route('settings.reminders') }}" wire:navigate class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
-                        {{ __('Settings → Reminders') }}
-                    </a>.
-                </p>
-            </x-ui.card>
-
-            @if ($this->canManage)
-                <div class="flex justify-end">
-                    <x-ui.button type="submit" variant="primary" icon="floppy-disk">{{ __('Save changes') }}</x-ui.button>
+                <div class="flex shrink-0 justify-end gap-3 border-t border-border-subtle bg-surface-subtle/60 px-6 py-4">
+                    <x-ui.button type="button" variant="ghost" wire:click="$set('showConsentModal', false)">{{ __('Cancel') }}</x-ui.button>
+                    <x-ui.button type="submit" variant="primary" icon="check">{{ __('Turn on invoices') }}</x-ui.button>
                 </div>
-            @endif
-        </form>
-    </div>
-
-    <x-ui.modal wire:model="showConsentModal" :flush="true" class="max-w-lg">
-        <form wire:submit="confirmEnable" class="flex min-h-0 flex-1 flex-col">
-            <div class="shrink-0 border-b border-border-subtle px-6 py-4">
-                <x-ui.heading size="lg">{{ __('Turn on Hub invoices') }}</x-ui.heading>
-                <x-ui.text class="mt-0.5 text-xs text-ink-muted">
-                    {{ __('Please confirm how Hub invoices work before turning them on.') }}
-                </x-ui.text>
-            </div>
-
-            <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-                <x-ui.checkbox
-                    name="consentNoTax"
-                    wire:model="consentNoTax"
-                    :label="__('Invoices made by Hub don\'t include VAT or any tax, and are not tax invoices (such as Faktur Pajak).')"
-                />
-                <x-ui.checkbox
-                    name="consentOfficialInvoice"
-                    wire:model="consentOfficialInvoice"
-                    :label="__('If my business must issue a taxed or official invoice for a payment, I\'ll attach that invoice myself instead.')"
-                />
-                <x-ui.checkbox
-                    name="consentResponsible"
-                    wire:model="consentResponsible"
-                    :label="__('I\'m responsible for the details and numbering on my invoices.')"
-                />
-            </div>
-
-            <div class="flex shrink-0 justify-end gap-3 border-t border-border-subtle bg-surface-subtle/60 px-6 py-4">
-                <x-ui.button type="button" variant="ghost" wire:click="$set('showConsentModal', false)">{{ __('Cancel') }}</x-ui.button>
-                <x-ui.button type="submit" variant="primary" icon="check">{{ __('Turn on invoices') }}</x-ui.button>
-            </div>
-        </form>
-    </x-ui.modal>
-</x-pages::settings.layout>
+            </form>
+        </x-ui.modal>
+    </x-pages::settings.layout>
+</section>

@@ -81,10 +81,12 @@ class IssueInvoice
             $today = $workspace->today();
 
             $snapshot = [
+                'template' => $settings->template,
                 'business_name' => $settings->business_name ?: $workspace->name,
                 'business_address' => $settings->business_address,
                 'business_phone' => $settings->business_phone,
                 'registration_number' => $settings->registration_number,
+                'contact_email' => $workspace->contact_email,
                 'logo_path' => $workspace->logo_path,
                 'show_logo' => $settings->show_logo,
                 'brand_color' => $workspace->brand_color ?: Workspace::INK_ACCENT,
