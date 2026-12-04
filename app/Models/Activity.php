@@ -70,6 +70,10 @@ class Activity extends Model
             'purchase.delivered' => __('Work delivered'),
             'purchase.reminders_toggled' => __('Reminders updated'),
             'invoice_settings.enabled' => __('Hub invoices turned on'),
+            'plan.upgrade_requested' => __('Upgrade to Pro requested'),
+            'plan.changed' => is_array($props) && is_string($props['plan'] ?? null)
+                ? __('Plan updated to :plan', ['plan' => ucfirst($props['plan'])])
+                : __('Plan updated'),
             'invoice.issued' => is_array($props) && is_string($props['number'] ?? null)
                 ? __('Invoice :number issued', ['number' => $props['number']])
                 : __('Invoice issued'),

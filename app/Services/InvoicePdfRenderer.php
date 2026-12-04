@@ -12,13 +12,18 @@ class InvoicePdfRenderer
 {
     public function __construct(
         private readonly InvoiceNumberAllocator $allocator,
+        private readonly PlanEntitlements $entitlements,
     ) {}
 
     public function render(Invoice $invoice): string
     {
+        $invoice->loadMissing('workspace');
         /** @var array<string, mixed> $snapshot */
         $snapshot = $invoice->snapshot;
         $template = $this->resolveTemplate(is_string($snapshot['template'] ?? null) ? $snapshot['template'] : null);
+        $showHubBranding = array_key_exists('hub_branding', $snapshot)
+            ? (bool) $snapshot['hub_branding']
+            : $this->entitlements->showsHubBranding($invoice->workspace);
 
         return $this->renderView([
             'template' => $template,
@@ -26,6 +31,7 @@ class InvoicePdfRenderer
             'issuedOn' => $invoice->issued_on->format('M j, Y'),
             'dueDate' => $invoice->due_date?->format('M j, Y'),
             'snapshot' => $snapshot,
+            'showHubBranding' => $showHubBranding,
             'logoDataUri' => $this->resolveLogoDataUri(
                 is_string($snapshot['logo_path'] ?? null) ? $snapshot['logo_path'] : null,
                 (bool) ($snapshot['show_logo'] ?? true),
@@ -69,6 +75,7 @@ class InvoicePdfRenderer
             'issuedOn' => $today->format('M j, Y'),
             'dueDate' => $today->addDays(7)->format('M j, Y'),
             'snapshot' => $snapshot,
+            'showHubBranding' => $this->entitlements->showsHubBranding($workspace),
             'logoDataUri' => $this->resolveLogoDataUri($workspace->logo_path, $settings->show_logo),
             'isSample' => true,
         ]);

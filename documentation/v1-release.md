@@ -1913,12 +1913,12 @@ All three show the same content. Only the layout and emphasis differ.
 > - Added `tests/Feature/Phase26Test.php` and captured Playwright screenshots in `storage/app/screenshots/phase26-*.png`.
 
 ### Phase 27 — Pro plan (IDR 99.000/month), manual upgrades for now
-**Status:** NOT STARTED (start after Phase 26 is committed)
+**Status:** APPROVED (three small fixes below)
 
 **Why (owner decisions, 2026-12-05):**
 - A paid **Pro** plan at **IDR 99.000 per month**.
 - For now, **upgrades are manual**: the user requests an upgrade, the owner sends payment details, the owner activates Pro with a command.
-- **Online payment through DOKU comes in a later phase.** Show it as "SOON"; don't build any DOKU integration now.
+- **Paying for Pro online through DOKU comes in a later phase.** DOKU is only how **users pay EMVI for Pro**. It is **not** a Pro feature and has nothing to do with users' clients paying their invoices. Don't build any DOKU integration now.
 
 **Free vs Pro:**
 
@@ -1931,77 +1931,87 @@ All three show the same content. Only the layout and emphasis differ.
 | WhatsApp reminders | — | **SOON** |
 | Send from your own email domain | — | **SOON** |
 | Team members | — | **SOON** |
-| Pay online (DOKU) | — | **SOON** |
 
 **Hub is live:** additive migrations only; `MigrationSafetyTest` passes untouched. **No new packages.**
 
 #### A. Plans and entitlements
-- [ ] `config/plans.php` gets two plans:
+- [x] `config/plans.php` gets two plans:
   - `free`: the existing limits, plus `hub_invoices_per_month => 10`, `invoice_styles => ['payment_first']`, `hub_branding => true`;
   - `pro`: no count limits, all styles, `hub_branding => false`;
   - `price_idr => 99000` for Pro.
-- [ ] Extend `PlanEntitlements`:
+- [x] Extend `PlanEntitlements`:
   - `allowsStyle(Workspace, string $template): bool`;
   - `showsHubBranding(Workspace): bool`;
   - `hubInvoicesUsedThisMonth(Workspace): int`: invoices **issued** in the current calendar month in the workspace timezone, **voided ones included**, so voiding and re-issuing can't get around the limit;
   - `canIssueHubInvoice(Workspace): bool`.
-- [ ] **Effective plan:** new migration adding `workspaces.plan_expires_at`, timestamp, nullable. A workspace is Pro while `plan = 'pro'` and `plan_expires_at` is in the future. Everything reads the plan through one method (e.g. `Workspace::effectivePlan()`), never `plan` directly.
+- [x] **Effective plan:** new migration adding `workspaces.plan_expires_at`, timestamp, nullable. A workspace is Pro while `plan = 'pro'` and `plan_expires_at` is in the future. Everything reads the plan through one method (e.g. `Workspace::effectivePlan()`), never `plan` directly.
 
 #### B. Where the limits apply
-- [ ] **Invoice styles:**
+- [x] **Invoice styles:**
   - on Free, Classic and Editorial minimal show a **Pro** badge in the style picker; Free users can still preview them, but saving one shows an upgrade prompt;
   - when a Pro workspace lapses, the saved style stays, but **new** invoices render as Payment first until Pro is active again;
   - issued invoices always keep their frozen style.
-- [ ] **Monthly invoice limit (Free):**
+- [x] **Monthly invoice limit (Free):**
   - automatic issuing skips once the limit is reached; the reminder still goes out without an invoice, as in the Phase 25 fallback;
   - the owner digest shows "You've used your 10 Hub invoices this month. Upgrade to Pro for unlimited invoices." (once per month);
   - "Create invoice" shows the same message with an **Upgrade** link;
   - uploading your own invoice (Phase 22) is never limited.
-- [ ] **"Sent with Hub" line (Free):** a small, muted line, "Sent with Hub · hub.emvi.dev", with a link:
+- [x] **"Sent with Hub" line (Free):** a small, muted line, "Sent with Hub · hub.emvi.dev", with a link:
   - at the bottom of Hub invoice PDFs, under the no-tax line;
   - in client reminder and invoice emails, HTML and plain text;
   - never in the owner's own emails (digest, security emails).
-- [ ] **Existing count limits** (clients, catalogue, active purchases): their limit messages gain an **Upgrade to Pro** link. Pro has no count limits.
+- [x] **Existing count limits** (clients, catalogue, active purchases): their limit messages gain an **Upgrade to Pro** link. Pro has no count limits.
 
 #### C. Settings → Plan (new tab)
-- [ ] Add a new tab, **Plan** (route `settings.plan`), visible to all members; only owners and admins can request an upgrade. It shows:
+- [x] Add a new tab, **Plan** (route `settings.plan`), visible to all members; only owners and admins can request an upgrade. It shows:
   - **current plan**, and for Pro, "Active until {date}";
   - **usage meters** for Free: clients x/25, catalogue x/25, active purchases x/50, Hub invoices this month x/10;
-  - a **Free vs Pro comparison** (the table above), with the price **IDR 99.000 / month** and the four **SOON** items as badges.
-- [ ] **"Request upgrade to Pro"** button:
+  - a **Free vs Pro comparison** (the table above), with the price **IDR 99.000 / month** and the three **SOON** feature items as badges.
+- [x] **"Request upgrade to Pro"** button:
   - confirms, then emails the app owner inbox (`HUB_ADMIN_EMAIL`) the workspace name and ID, the requester's name and email, current usage and the date;
   - logs the activity "Upgrade to Pro requested";
   - shows "Thanks! We'll email you payment details within 1 business day.";
   - limited to 3 requests per workspace per day.
-- [ ] Also on the tab: a small note, "Online payment is coming soon. For now we'll send you payment details by email."
-- [ ] Pro workspaces see "Renew" instead of "Request upgrade" when within 7 days of `plan_expires_at` or after it.
+- [x] Also on the tab, under the upgrade button (not in the feature comparison): "Pay for Pro online — coming soon. For now we'll send you payment details by email."
+- [x] Pro workspaces see "Renew" instead of "Request upgrade" when within 7 days of `plan_expires_at` or after it.
 
 #### D. Owner tools (no admin UI yet)
-- [ ] Command: `php artisan hub:plan {email} {plan} {--months=1}`:
+- [x] Command: `php artisan hub:plan {email} {plan} {--months=1}`:
   - `{email}` is any member's email; it applies to the workspaces that user **owns**, and asks which one if there are several, with `--workspace=` to choose;
   - `pro` sets `plan = 'pro'` and extends `plan_expires_at` by N months from the **later** of now and the current expiry, so early renewals don't lose days;
   - `free` downgrades immediately;
   - it prints the result and logs an activity.
-- [ ] **Daily scheduled command** `hub:plans:check`:
+- [x] **Daily scheduled command** `hub:plans:check`:
   - email the workspace owners 7 days before expiry ("Your Pro plan ends on {date}"), deduplicated through `email_logs`;
   - on the expiry day, email them that the workspace is now on Free;
   - **no data is ever deleted or hidden**; only new usage follows Free limits. Over-limit workspaces keep everything and just can't add more.
 
 #### E. Copy and docs
-- [ ] About page: a short "Plans" section: Free and Pro (IDR 99.000/month), what Pro adds, and the SOON items.
-- [ ] `PRODUCT.md`, README: mention the plans.
+- [x] About page: a short "Plans" section: Free and Pro (IDR 99.000/month), what Pro adds, and the SOON items.
+- [x] `PRODUCT.md`, README: mention the plans.
 - [ ] The reviewer will update Terms section 7 (Pro, price, manual payment, renewal, what happens on expiry).
 
 #### F. Tests
-- [ ] Entitlements: free vs pro; an expired Pro counts as free; the monthly invoice count uses the workspace timezone and includes voided invoices.
-- [ ] Style gating: saving blocked on Free; a lapsed Pro renders new invoices as Payment first while issued invoices keep their style.
-- [ ] Invoice limit: the 11th automatic invoice in a month isn't issued but the reminder is still sent; manual creation is blocked with the upgrade message; uploads aren't affected; the count resets next month.
-- [ ] "Sent with Hub" is present on Free and absent on Pro: in the PDF text, and in the reminder and invoice emails (HTML and text); never in the digest.
-- [ ] Plan tab: the meters are correct; the request email goes to `HUB_ADMIN_EMAIL`; the rate limit applies; members can't request.
-- [ ] `hub:plan`: extends from the later date; `free` downgrades; an unknown email fails; several owned workspaces need `--workspace`.
-- [ ] `hub:plans:check`: the 7-day and expiry emails, each sent once.
-- [ ] Playwright screenshots of the Plan tab (Free and Pro) and the Pro badges in the style picker, at 390 px and desktop, light and dark.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] Entitlements: free vs pro; an expired Pro counts as free; the monthly invoice count uses the workspace timezone and includes voided invoices.
+- [x] Style gating: saving blocked on Free; a lapsed Pro renders new invoices as Payment first while issued invoices keep their style.
+- [x] Invoice limit: the 11th automatic invoice in a month isn't issued but the reminder is still sent; manual creation is blocked with the upgrade message; uploads aren't affected; the count resets next month.
+- [x] "Sent with Hub" is present on Free and absent on Pro: in the PDF text, and in the reminder and invoice emails (HTML and text); never in the digest.
+- [x] Plan tab: the meters are correct; the request email goes to `HUB_ADMIN_EMAIL`; the rate limit applies; members can't request.
+- [x] `hub:plan`: extends from the later date; `free` downgrades; an unknown email fails; several owned workspaces need `--workspace`.
+- [x] `hub:plans:check`: the 7-day and expiry emails, each sent once.
+- [x] Playwright screenshots of the Plan tab (Free and Pro) and the Pro badges in the style picker, at 390 px and desktop, light and dark.
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**AG notes:** Implemented `workspaces.plan_expires_at` additive migration, `Workspace::effectivePlan()`/`isPro()`, `config/plans.php` Pro tier + style/branding entitlements, `PlanEntitlements` monthly timezone-scoped invoice counting (voided included), style gating with lapsed-Pro fallback to `payment_first`, Free 10-invoice cap across auto-issuing/manual creation/owner digest, `"Sent with Hub · hub.emvi.dev"` branding on Free PDFs and client emails, `Settings → Plan` tab (`settings.plan`) with usage meters, comparison table, `UpgradeRequestMail` (rate-limited 3/day), `hub:plan` and scheduled `hub:plans:check` commands, docs updates (`about.md`, `PRODUCT.md`, `README.md`), `Phase27Test`, and Playwright screenshots in `storage/app/screenshots/`. Note: Terms section 7 left unchecked for reviewer update as specified.
+
+**Phase 27 — fixes (small; then commit Phase 27)**
+
+1. [x] **Plan fields aren't mass-assignable.** Remove `plan` and `plan_expires_at` from `Workspace::$fillable` (as with `users.type`), and set them with `forceFill` in `hub:plan` (and `CreateWorkspace` if it sets `plan`).
+   - **Test:** `Workspace::update(['plan' => 'pro', 'plan_expires_at' => ...])` changes nothing.
+2. [x] **Month arithmetic without overflow.** In `hub:plan`, use `addMonthsNoOverflow`: Pro activated on 31 January for 1 month must end on 28 or 29 February, not 3 March.
+   - **Test:** that case.
+3. [x] **About page:** remove "online payments (DOKU)" from the coming-soon list. DOKU is how users will pay for Pro, not a Pro feature (owner clarification). Instead, end the Plans paragraph with: "For now, upgrades are arranged by email; paying online is coming soon."
+4. [x] Commit all Phase 27 work. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ## 10. Deviations (AG writes here)
 
@@ -2083,6 +2093,16 @@ Three issues, see "Phase 25 — fixes": (1) "sent" is recorded before the email 
 - Contrast-aware text on the brand panel; the empty-payment fallback; members can't change the style; the preview uses the unsaved choice.
 - 176 tests, Larastan, Pint and build green.
 - Nit, not blocking: the `minimal` stripe runs the content height, not the full page edge. |
+| 27 | 2026-12-05 | APPROVED (three small fixes) | Uncommitted at review time.
+- `Workspace::effectivePlan()` is used everywhere, and an expired Pro counts as Free.
+- The monthly invoice count is in the workspace timezone and includes voided invoices. The limit is enforced in `IssueInvoice::canIssue`, so it covers both automatic and manual issuing.
+- Style gating: the effective template and `hub_branding` are frozen in the snapshot.
+- The Plan tab is owners and admins only, with the 3-per-day limit and the request email to `HUB_ADMIN_EMAIL`.
+- `hub:plan` handles several owned workspaces and extends from the later of now and the current expiry; `hub:plans:check` runs daily.
+- 183 tests, Larastan, Pint and build green.
+- The reviewer rewrote Terms section 7 (commit after `ea4868c`).
+
+See "Phase 27 — fixes". |
 
 **Phase 1 — required fixes**
 

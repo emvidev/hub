@@ -4,6 +4,11 @@
 
 Record your clients and what they bought (monthly/yearly recurring retainers and subscriptions, or one-off projects). Hub lays out every expected payment and due date, sends you a daily morning summary, optionally sends polite payment reminders to clients, and lets you mark payments received with one tap. Use your own invoices, or let Hub send simple ones for you (no tax). Need a tax invoice? Attach your official one.
 
+## Plans
+
+- **Free:** up to 25 clients, 25 catalogue items, 50 active purchases, and 10 Hub invoices/month (Payment first style).
+- **Pro (IDR 99.000/month):** unlimited clients, catalogue items, active purchases, and Hub invoices, all three invoice styles, and no "Sent with Hub" branding. WhatsApp reminders, custom email domains, team members, and online payments (DOKU) are coming soon.
+
 ## Local Setup (Laravel Herd)
 
 1. Clone the repository into your Herd directory (e.g. `~/Herd/hub`) and run initial setup:

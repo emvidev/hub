@@ -32,3 +32,8 @@
 
 {{ __('Thank you,') }}
 {{ $workspace->name }}
+@if (app(\App\Services\PlanEntitlements::class)->showsHubBranding($workspace))
+
+---
+{{ __('Sent with Hub') }} · hub.emvi.dev (https://hub.emvi.dev)
+@endif

@@ -122,3 +122,4 @@
 <div class="disclaimer">
     {{ __('This invoice does not include VAT or other taxes and is not a tax invoice.') }}
 </div>
+@include('invoices.partials.branding')

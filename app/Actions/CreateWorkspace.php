@@ -24,13 +24,13 @@ class CreateWorkspace
                 return $existing;
             }
 
-            $workspace = Workspace::create([
+            $workspace = new Workspace([
                 'name' => $data['name'],
                 'currency' => $data['currency'],
                 'timezone' => $data['timezone'],
                 'contact_email' => $data['contact_email'] ?? $lockedUser->email,
-                'plan' => 'free',
             ]);
+            $workspace->forceFill(['plan' => 'free'])->save();
 
             $workspace->users()->attach($lockedUser->id, ['role' => 'owner']);
             app(CurrentWorkspace::class)->set($workspace);

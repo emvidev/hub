@@ -89,6 +89,17 @@
         </table>
     @endif
 
+    @if (! empty($showInvoiceLimitNotice))
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-bottom: 16px;">
+            <tr>
+                <td class="mail-tinted-panel" style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 20px; color: #92400e;">
+                    {{ __("You've used your 10 Hub invoices this month. Upgrade to Pro for unlimited invoices.") }}
+                    <a href="{{ route('settings.plan') }}" style="color: #92400e; font-weight: 700; text-decoration: underline;">{{ __('Upgrade to Pro') }}</a>
+                </td>
+            </tr>
+        </table>
+    @endif
+
     @if ($overdueCount > 0)
         <x-mail.section-table :heading="__('Overdue')" :count="$overdueCount">
             @foreach ($sections['overdue']->take(10) as $index => $charge)

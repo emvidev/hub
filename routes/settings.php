@@ -32,6 +32,7 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     Route::livewire('settings/workspace', 'pages::settings.workspace')->name('workspace.settings');
     Route::livewire('settings/reminders', 'pages::settings.reminders')->name('settings.reminders');
     Route::livewire('settings/invoices', 'pages::settings.invoices')->name('settings.invoices');
+    Route::livewire('settings/plan', 'pages::settings.plan')->name('settings.plan');
     Route::get('settings/invoices/sample', function (Request $request) {
         $workspace = app(CurrentWorkspace::class)->get() ?? abort(404);
         $settings = InvoiceSettings::forWorkspace($workspace);

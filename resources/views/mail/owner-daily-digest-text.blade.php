@@ -30,6 +30,10 @@
     };
 @endphp
 {{ __('Your daily summary') }} — {{ $workspace->name }} ({{ $formatShortDate($localToday) }})
+@if (! empty($showInvoiceLimitNotice))
+
+{{ __("You've used your 10 Hub invoices this month. Upgrade to Pro for unlimited invoices.") }} ({{ route('settings.plan') }})
+@endif
 
 @if ($overdueCount === 0 && $dueTodayCount === 0)
 {{ __('Nothing overdue or due today.') }}

@@ -119,6 +119,7 @@ it('shows fallback payment contact details when payment instructions and link ar
 
 it('freezes the chosen template in the snapshot and defaults legacy snapshots to payment_first', function (): void {
     [$owner, $workspace] = createPhase26Owner();
+    $workspace->forceFill(['plan' => 'pro', 'plan_expires_at' => now()->addMonth()])->save();
     $settings = InvoiceSettings::factory()->enabled()->create([
         'workspace_id' => $workspace->id,
         'template' => InvoiceSettings::TEMPLATE_CLASSIC,
@@ -184,6 +185,7 @@ it('freezes the chosen template in the snapshot and defaults legacy snapshots to
 
 it('prevents members from changing style and previews unsaved style selections', function (): void {
     [$owner, $workspace] = createPhase26Owner();
+    $workspace->forceFill(['plan' => 'pro', 'plan_expires_at' => now()->addMonth()])->save();
     InvoiceSettings::factory()->enabled()->create([
         'workspace_id' => $workspace->id,
         'template' => InvoiceSettings::TEMPLATE_CLASSIC,

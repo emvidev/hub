@@ -28,7 +28,6 @@ class Workspace extends Model
         'brand_color',
         'payment_instructions',
         'payment_link',
-        'plan',
         'client_reminders_enabled',
         'client_reminders_enabled_at',
         'digest_enabled',
@@ -47,11 +46,26 @@ class Workspace extends Model
     protected function casts(): array
     {
         return [
+            'plan_expires_at' => 'datetime',
             'client_reminders_enabled' => 'boolean',
             'client_reminders_enabled_at' => 'datetime',
             'digest_enabled' => 'boolean',
             'invoice_reminders_enabled' => 'boolean',
         ];
+    }
+
+    public function effectivePlan(): string
+    {
+        if ($this->plan === 'pro' && $this->plan_expires_at !== null && CarbonImmutable::parse($this->plan_expires_at)->isFuture()) {
+            return 'pro';
+        }
+
+        return 'free';
+    }
+
+    public function isPro(): bool
+    {
+        return $this->effectivePlan() === 'pro';
     }
 
     public function today(): CarbonImmutable

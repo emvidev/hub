@@ -46,6 +46,7 @@ class OwnerDailyDigestMail extends Mailable
         public readonly Workspace $workspace,
         public readonly string $localDate,
         public readonly array $sections,
+        public readonly bool $showInvoiceLimitNotice = false,
     ) {
         $this->localToday = CarbonImmutable::parse($localDate, $workspace->timezone)->startOfDay();
         $overdueSum = (int) $sections['overdue']->sum('amount_minor');

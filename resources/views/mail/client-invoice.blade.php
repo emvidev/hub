@@ -82,4 +82,10 @@
         {{ __('Thank you,') }}<br />
         <strong>{{ $workspace->name }}</strong>
     </p>
+
+    @if (app(\App\Services\PlanEntitlements::class)->showsHubBranding($workspace))
+        <x-slot:footer>
+            {{ __('Sent with Hub') }} · <a href="https://hub.emvi.dev" class="mail-muted" style="color: #71717a; text-decoration: underline;">hub.emvi.dev</a>
+        </x-slot:footer>
+    @endif
 </x-mail.layout>

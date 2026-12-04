@@ -159,5 +159,10 @@
 
     <x-slot:footer>
         {{ __('Sent on behalf of :workspace using Hub.', ['workspace' => $workspace->name]) }}
+        @if (app(\App\Services\PlanEntitlements::class)->showsHubBranding($workspace))
+            <div style="margin-top: 4px;">
+                {{ __('Sent with Hub') }} · <a href="https://hub.emvi.dev" class="mail-muted" style="color: #71717a; text-decoration: underline;">hub.emvi.dev</a>
+            </div>
+        @endif
     </x-slot:footer>
 </x-mail.layout>

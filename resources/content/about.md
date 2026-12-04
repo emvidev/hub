@@ -23,6 +23,10 @@ Freelancers, studios, agencies, and small service businesses with recurring clie
 
 Free for up to :clients clients, :catalog catalog items, and :purchases active purchases. Paid plans may come later; nothing you use for free today will be taken away without notice.
 
+## Plans
+
+Hub is free to start (up to 25 clients, 25 catalogue items, 50 active purchases, and 10 Hub invoices per month on the Payment first style). The **Pro** plan (IDR 99.000/month) unlocks unlimited clients, catalogue items, active purchases, and Hub invoices, all three invoice styles, and removes the "Sent with Hub" branding. WhatsApp reminders, custom email domains, and team members are coming soon. For now, upgrades are arranged by email; paying online is coming soon.
+
 ## Your data
 
 Your data is yours: export it or delete your account at any time. We don't sell data, and client emails are sent on your behalf only when you turn reminders on. Read our [Privacy Policy](:privacy_url).

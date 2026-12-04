@@ -36,6 +36,7 @@ Artisan::command('hub:generate-charges', function (ChargeGenerator $generator, C
 })->purpose('Generate due recurring charges up to the 35-day horizon');
 
 Schedule::command('hub:generate-charges')->hourly()->withoutOverlapping()->onOneServer();
+Schedule::command('hub:plans:check')->daily()->withoutOverlapping()->onOneServer();
 
 Artisan::command('hub:send-emails', function (EmailDispatcher $dispatcher, CurrentWorkspace $currentWorkspace): void {
     $queued = 0;

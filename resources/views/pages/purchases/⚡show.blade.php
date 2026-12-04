@@ -25,6 +25,7 @@ use App\Services\ActivityLogger;
 use App\Services\ChargeGenerator;
 use App\Services\CurrentWorkspace;
 use App\Services\InvoiceNumberAllocator;
+use App\Services\PlanEntitlements;
 use App\Support\ActionRateLimiter;
 use App\Support\Currency;
 use Carbon\CarbonImmutable;
@@ -403,6 +404,13 @@ new #[Title('Purchase details')] class extends Component
         $workspace = $this->workspace();
         $settings = InvoiceSettings::forWorkspace($workspace);
 
+        if (! app(PlanEntitlements::class)->canIssueHubInvoice($workspace)) {
+            $this->resetValidation();
+            $this->addError('hubInvoiceLimit', __("You've used your 10 Hub invoices this month. Upgrade to Pro for unlimited invoices."));
+
+            return;
+        }
+
         if (! $issueInvoice->canIssue($charge, $settings, manual: true)) {
             $this->dispatch('notify', message: __('This payment is not eligible for a Hub invoice.'));
 
@@ -428,6 +436,12 @@ new #[Title('Purchase details')] class extends Component
 
         if (! is_string($client->email) || $client->email === '' || $client->email_bounced_at !== null) {
             $this->addError('createInvoice', __('Update the email first.'));
+
+            return;
+        }
+
+        if (! app(PlanEntitlements::class)->canIssueHubInvoice($workspace)) {
+            $this->addError('createInvoice', __("You've used your 10 Hub invoices this month. Upgrade to Pro for unlimited invoices."));
 
             return;
         }
@@ -1096,6 +1110,13 @@ new #[Title('Purchase details')] class extends Component
     @error('delete')
         <x-ui.callout color="red" :heading="__('Cannot delete purchase')">
             {{ $message }}
+        </x-ui.callout>
+    @enderror
+
+    @error('hubInvoiceLimit')
+        <x-ui.callout color="amber" :heading="__('Monthly invoice limit reached')">
+            {{ $message }}
+            <a href="{{ route('settings.plan') }}" wire:navigate class="ml-1 font-medium underline">{{ __('Upgrade to Pro') }}</a>
         </x-ui.callout>
     @enderror
 

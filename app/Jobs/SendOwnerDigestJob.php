@@ -10,6 +10,7 @@ use App\Models\InvoiceSettings;
 use App\Models\Purchase;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
+use App\Services\PlanEntitlements;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Mail;
@@ -131,7 +132,14 @@ class SendOwnerDigestJob implements ShouldQueue
                 'failed_emails' => $failedEmails,
             ];
 
-            $allEmpty = collect($sections)->every(fn ($collection): bool => $collection->isEmpty());
+            $entitlements = app(PlanEntitlements::class);
+            $monthKey = $workspace->today()->format('Y-m');
+            $limitNoticeKey = "hub-invoice-limit:{$workspace->id}:{$monthKey}";
+            $showInvoiceLimitNotice = ! $workspace->isPro()
+                && ! $entitlements->canIssueHubInvoice($workspace)
+                && ! EmailLog::withoutGlobalScope('workspace')->where('dedupe_key', $limitNoticeKey)->exists();
+
+            $allEmpty = collect($sections)->every(fn ($collection): bool => $collection->isEmpty()) && ! $showInvoiceLimitNotice;
 
             if ($allEmpty) {
                 $log->update(['status' => 'skipped']);
@@ -143,12 +151,26 @@ class SendOwnerDigestJob implements ShouldQueue
                 workspace: $workspace,
                 localDate: $this->localDate,
                 sections: $sections,
+                showInvoiceLimitNotice: $showInvoiceLimitNotice,
             ));
 
             $log->update([
                 'status' => 'sent',
                 'sent_at' => now(),
             ]);
+
+            if ($showInvoiceLimitNotice) {
+                EmailLog::withoutGlobalScope('workspace')->firstOrCreate(
+                    ['dedupe_key' => $limitNoticeKey],
+                    [
+                        'workspace_id' => $workspace->id,
+                        'type' => 'owner_invoice_limit_notice',
+                        'recipient_email' => $log->recipient_email,
+                        'status' => 'sent',
+                        'sent_at' => now(),
+                    ],
+                );
+            }
         } finally {
             $currentWorkspace->clear();
         }

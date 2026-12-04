@@ -13,3 +13,8 @@
         {{ __('Need more? Contact us to upgrade.') }}
     </a>
 @endif
+@if ($workspace !== null && ! $workspace->isPro())
+    <a href="{{ route('settings.plan') }}" wire:navigate class="ml-1 font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
+        {{ __('Upgrade to Pro') }}
+    </a>
+@endif

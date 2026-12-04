@@ -7,6 +7,7 @@ use App\Models\Workspace;
 use App\Services\ActivityLogger;
 use App\Services\CurrentWorkspace;
 use App\Services\InvoiceNumberAllocator;
+use App\Services\PlanEntitlements;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -208,6 +209,12 @@ new #[Title('Invoice settings')] class extends Component
             'showLogo' => ['boolean'],
         ]);
 
+        if (! app(PlanEntitlements::class)->allowsStyle($workspace, (string) $validated['template'])) {
+            $this->addError('template', __('Classic and Editorial minimal invoice styles require the Pro plan.'));
+
+            return;
+        }
+
         $now = CarbonImmutable::now($workspace->timezone);
         $tempSettings = new InvoiceSettings([
             'prefix' => (string) $validated['prefix'],
@@ -347,15 +354,26 @@ new #[Title('Invoice settings')] class extends Component
                                 <div class="space-y-0.5">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="text-sm font-semibold text-ink">{{ $style['name'] }}</span>
-                                        @if ($selected)
-                                            <x-ui.icon name="check" class="text-xs text-accent" />
-                                        @endif
+                                        <div class="flex items-center gap-1.5">
+                                            @if ($styleKey !== \App\Models\InvoiceSettings::TEMPLATE_PAYMENT_FIRST && ! $this->workspace()->isPro())
+                                                <span class="inline-flex items-center rounded-full bg-accent/10 px-2 py-0.5 text-[10px] font-semibold text-accent">{{ __('Pro') }}</span>
+                                            @endif
+                                            @if ($selected)
+                                                <x-ui.icon name="check" class="text-xs text-accent" />
+                                            @endif
+                                        </div>
                                     </div>
                                     <p class="text-xs leading-relaxed text-ink-muted">{{ $style['description'] }}</p>
                                 </div>
                             </button>
                         @endforeach
                     </div>
+                    @error('template')
+                        <x-ui.callout color="amber" :heading="__('Pro plan required')">
+                            {{ $message }}
+                            <a href="{{ route('settings.plan') }}" wire:navigate class="ml-1 font-medium underline">{{ __('Upgrade to Pro') }}</a>
+                        </x-ui.callout>
+                    @enderror
                 </div>
 
                 <div class="space-y-5 border-t border-border-subtle pt-6">

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\ActivityLogger;
 use App\Services\InvoiceNumberAllocator;
+use App\Services\PlanEntitlements;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +21,7 @@ class IssueInvoice
         private readonly InvoiceNumberAllocator $allocator,
         private readonly SetChargeInvoiceNumber $setInvoiceNumber,
         private readonly ActivityLogger $activities,
+        private readonly PlanEntitlements $entitlements,
     ) {}
 
     public function canIssue(Charge $charge, InvoiceSettings $settings, bool $manual = false): bool
@@ -28,7 +30,14 @@ class IssueInvoice
             return false;
         }
 
-        $charge->loadMissing(['purchase' => fn ($query) => $query->withoutGlobalScope('workspace')]);
+        $charge->loadMissing([
+            'workspace',
+            'purchase' => fn ($query) => $query->withoutGlobalScope('workspace'),
+        ]);
+
+        if (! $this->entitlements->canIssueHubInvoice($charge->workspace)) {
+            return false;
+        }
 
         if (! $manual && ! $charge->purchase->auto_invoice) {
             return false;
@@ -80,8 +89,13 @@ class IssueInvoice
             $client = $purchase->client;
             $today = $workspace->today();
 
+            $effectiveTemplate = $this->entitlements->allowsStyle($workspace, $settings->template)
+                ? $settings->template
+                : InvoiceSettings::TEMPLATE_PAYMENT_FIRST;
+
             $snapshot = [
-                'template' => $settings->template,
+                'template' => $effectiveTemplate,
+                'hub_branding' => $this->entitlements->showsHubBranding($workspace),
                 'business_name' => $settings->business_name ?: $workspace->name,
                 'business_address' => $settings->business_address,
                 'business_phone' => $settings->business_phone,
