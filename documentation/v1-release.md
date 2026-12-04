@@ -318,6 +318,8 @@ A small `ActivityLogger` (or model method) records the events listed in section 
   - `hub:generate-charges` — hourly.
   - `hub:send-emails` — hourly (digest + client reminders for workspaces at local 08:00).
 - Every multi-record write in a DB transaction.
+- **Migrations (permanent from Phase 23):** never edit an existing migration. Every schema change must be a new migration (`php artisan make:migration`) with a working `down()`.
+- **Local database safety (permanent from Phase 23):** never wipe or reset the owner's local database without asking first (`migrate:fresh`, `migrate:refresh`, `migrate:reset`, `db:wipe`, or manual table drops). Use `php artisan migrate`; tests run on in-memory SQLite (`phpunit.xml`).
 - Remove code for cut features (section 2.2) and the old tables/models (`Product`, `PurchaseCycle`, `PurchaseActivity`, `ReminderNotification`, `Plan`, `Subscription`, `WorkspaceInvitation`) and their pages/tests. Replace old tests with tests for this spec.
 
 ------------------------------------------------------------------------
@@ -1598,48 +1600,55 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 - [x] Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ### Phase 23 — Normal migrations from now on, and a realistic demo workspace
-**Status:** NOT STARTED
+**Status:** APPROVED
 
 **Why (owner decision):** editing migrations in place (Phases 18–22) meant running `migrate:fresh` locally after each phase, which wiped the owner's local data every time. That stops now. The production database will still be rebuilt once for Phases 18–22 at launch.
 
 #### A. Rules for AG (permanent, from this phase on)
-- [ ] **Never edit an existing migration again.** Every schema change is a **new** migration (`php artisan make:migration`), with a working `down()`.
-- [ ] **Never wipe or reset the owner's local database without asking first.** That includes `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `db:wipe` and dropping tables by hand. Use `php artisan migrate`. Tests run on in-memory SQLite (`phpunit.xml`) and never need the local database.
-- [ ] Add both rules to section 6 (Architecture & code conventions) so they stay visible.
-- [ ] Don't create a new migration in this phase. (Nothing in the schema changes.)
+- [x] **Never edit an existing migration again.** Every schema change is a **new** migration (`php artisan make:migration`), with a working `down()`.
+- [x] **Never wipe or reset the owner's local database without asking first.** That includes `migrate:fresh`, `migrate:refresh`, `migrate:reset`, `db:wipe` and dropping tables by hand. Use `php artisan migrate`. Tests run on in-memory SQLite (`phpunit.xml`) and never need the local database.
+- [x] Add both rules to section 6 (Architecture & code conventions) so they stay visible.
+- [x] Don't create a new migration in this phase. (Nothing in the schema changes.)
 
 #### B. Demo seed data (`DatabaseSeeder`)
 `php artisan migrate:fresh --seed` (run by the owner, when *they* choose) should give a workspace that shows every screen with real-looking data. Keep the production guard, and keep `owner@hub.test` as an app owner. Rewrite the rest:
-- [ ] **Workspace:** an Indonesian small business, e.g. "Studio Senja", currency **IDR**, timezone **Asia/Jakarta**, contact email, payment instructions (bank transfer details, clearly fake), a brand colour. Client reminders **on**.
-- [ ] **Clients (about 8):** business names, address, PIC name, email (`@example.test` domains only), phone. Include:
+- [x] **Workspace:** an Indonesian small business, e.g. "Studio Senja", currency **IDR**, timezone **Asia/Jakarta**, contact email, payment instructions (bank transfer details, clearly fake), a brand colour. Client reminders **on**.
+- [x] **Clients (about 8):** business names, address, PIC name, email (`@example.test` domains only), phone. Include:
   - one archived client;
   - one with a bounced email (`email_bounced_at` set);
   - one with reminders off.
-- [ ] **Catalogue (about 5 items):** monthly and yearly recurring services, plus one-time services.
-- [ ] **Recurring purchases (about 6; the main story):**
+- [x] **Catalogue (about 5 items):** monthly and yearly recurring services, plus one-time services.
+- [x] **Recurring purchases (about 6; the main story):**
   - monthly and yearly, active;
   - one paused, one cancelled;
   - charges generated through the real services (`ChargeGenerator`), not hand-made, so periods and due dates are correct;
   - a mix of paid past charges, one due today, one due in 3 days, and one or two overdue (3 and 10+ days).
-- [ ] **One-time purchases (about 5):**
+- [x] **One-time purchases (about 5):**
   - full payment, in progress (due on delivery, no due date);
   - deposit + balance: deposit paid, work in progress (balance awaiting delivery);
   - deposit + balance: delivered today, balance due today;
   - delivered, balance overdue;
   - fully paid and delivered.
   Create them through `CreatePurchase` and `UpdatePurchaseWorkStatus`, so the data matches what the app produces.
-- [ ] **Invoices and emails:** some charges with an invoice number, some with `invoice_sent_at`; a handful of email log rows (sent, delivered, bounced) so the email history isn't empty. **No email is actually sent** while seeding (use `Mail::fake()` or don't trigger jobs).
-- [ ] **Activity:** realistic entries come naturally from using the actions above.
-- [ ] Dates are **relative to today** in the workspace timezone, so the dashboard always looks alive whenever it's seeded.
-- [ ] Keep the seeder readable: small private methods per section (clients, recurring, one-time, emails), not one long method.
+- [x] **Invoices and emails:** some charges with an invoice number, some with `invoice_sent_at`; a handful of email log rows (sent, delivered, bounced) so the email history isn't empty. **No email is actually sent** while seeding (use `Mail::fake()` or don't trigger jobs).
+- [x] **Activity:** realistic entries come naturally from using the actions above.
+- [x] Dates are **relative to today** in the workspace timezone, so the dashboard always looks alive whenever it's seeded.
+- [x] Keep the seeder readable: small private methods per section (clients, recurring, one-time, emails), not one long method.
 
 #### C. Tests
-- [ ] A test that runs `DatabaseSeeder` on the test database and checks:
+- [x] A test that runs `DatabaseSeeder` on the test database and checks:
   - it completes;
   - the dashboard and the main lists (clients, purchases, catalogue) render for `owner@hub.test`;
   - there is at least one charge in each state: upcoming, due today, overdue, paid, awaiting delivery;
   - no mail was sent.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push**, and **don't run `migrate:fresh` on the local database**: the owner will reseed when they're ready.
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push**, and **don't run `migrate:fresh` on the local database**: the owner will reseed when they're ready.
+
+**AG notes:**
+> Built Phase 23:
+> - Added the two permanent migration and local-database rules to Section 6 of `documentation/v1-release.md`. No migrations were created or edited.
+> - Rewrote `DatabaseSeeder` with small private methods (`seedClients`, `seedCatalog`, `seedRecurringPurchases`, `seedOneTimePurchases`, `seedInvoicesAndEmails`) keeping the production guard and `owner@hub.test` as an app owner.
+> - Seeded "Studio Senja" (`IDR`, `Asia/Jakarta`, client reminders on, fake BCA bank transfer instructions, `#0f172a` brand color), 8 `@example.test` clients (including 1 archived, 1 bounced, 1 reminders off), 5 catalog items, 6 recurring purchases (active monthly/yearly, paused, cancelled, with paid/due today/due in 3 days/overdue 3 and 12 days generated via `CreatePurchase` + `ChargeGenerator`), 5 one-time purchases via `CreatePurchase` + `UpdatePurchaseWorkStatus`, plus invoice numbers, `invoice_sent_at`, and `EmailLog` rows (`sent`, `delivered`, `bounced`) without dispatching any mail.
+> - Added `tests/Feature/Phase23Test.php` verifying seeding completes with zero mail sent, all 5 charge states exist, and dashboard/clients/purchases/catalog render for `owner@hub.test`.
 
 ## 10. Deviations (AG writes here)
 
@@ -1697,6 +1706,7 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 | 22 | 2026-12-04 | APPROVED (one follow-up below) | Commit `9fcc975`. The upload is moved to `private/outgoing-invoices` and `SendClientInvoiceJob` attaches and sends it, deleting the file after a successful send and in `failed()`, with a 24-hour prune as the safety net. `invoice_sent_at` and `attachment_name` are recorded and only the file name is kept. Shared "Payment request" summary partial (HTML and text), with no "invoice" title. Digest "Invoice not sent yet" with a deep link. The reviewer updated `privacy.md` (invoice files deleted after sending). **Follow-up:** on the delivery day the client gets **two** emails, the invoice the owner just sent and the automatic "due today" reminder an hour later. See "Phase 22 — follow-up". |
 | process | 2026-12-04 | NOTE | The reviewer's commits `5212dbe` and `c22d72a` (and one sidebar line in `a4f41a9`) were made with `git commit -a` while AG had uncommitted work, so they contain parts of AG's Phase 18 and Phase 21 work under doc-only messages. The final code is complete and reviewed; history is left as is (`5212dbe` is already on GitHub). From now on the reviewer stages only the files it changed. |
 | 22 follow-up | 2026-12-04 | APPROVED | Commit `84f87b8`. `ReminderPlanner` skips any client reminder on the workspace-local day an invoice was sent, without creating a log, so the next stage still goes out. Tests cover delivered + invoice same day (no reminder), delivered without invoice (reminder sent), and +3 still sent. AG's uncommitted UI tweak (shared `x-ui.money-input` with thousands separators in the purchase, catalogue and client forms; confirm-modal and invoice-pill polish) also checked: 159 tests, Larastan, Pint and build green. |
+| 23 | 2026-12-04 | APPROVED | Uncommitted at review time (`DatabaseSeeder.php`, `Phase23Test.php` and this file): AG commits them together. Both permanent rules are in section 6, and no migration was touched. The seeder ("Studio Senja", IDR, Asia/Jakarta) is split into small methods and builds recurring and one-time data through `CreatePurchase`, `ChargeGenerator` and `UpdatePurchaseWorkStatus`; dates are relative to today, all emails are `@example.test`, the production guard stays and nothing is dispatched or mailed. The test covers no mail, all five charge states and the four main pages. Commit `3cab091` (amount fields, confirm modals) checked too. 160 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 
