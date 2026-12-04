@@ -19,6 +19,8 @@ This Privacy Policy explains how **CV. EMVI Teknologi**, a limited partnership (
 
 **Email records:** for each email Hub sends (for example reminders and your daily summary), the recipient address, type, time, and whether it was delivered, bounced or reported as spam. We don't keep copies of the email bodies beyond what's needed to send them.
 
+**Invoices you send through Hub:** when you attach your invoice (PDF) to a payment, Hub emails it to your client straight away and **deletes the file as soon as it has been sent** (any file that couldn't be sent is deleted within 24 hours). We keep only the file name and the date it was sent.
+
 **Feedback:** the text and screenshots you send through the Feedback page, plus the page you were on, your browser type, the Hub version, and, for feature requests, the time and version of the consent you accepted.
 
 **Technical data:** IP address, browser and device type, and pages requested, recorded in short-lived server and security logs and in error reports when something goes wrong.

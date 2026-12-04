@@ -1434,7 +1434,7 @@ Hub isn't live and the production database will be rebuilt, so **edit the existi
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ### Phase 21 — Recurring first; one-time jobs paid by deposit + balance, due on delivery
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why (owner decisions):**
 - **Hub's highlight is recurring payments** (subscriptions and retainers). One-time jobs are still supported, but second.
@@ -1512,7 +1512,7 @@ Hub isn't live and the production database will be rebuilt, so **edit the existi
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ### Phase 22 — Send the real invoice with Hub; "Payment request" when there's none
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why (owner decisions):** Hub's selling point is delivering the business's **own** invoice to the right person at the right moment, then following up until it's paid. Hub still **never generates invoices**. Two owner decisions:
 1. **Attaching = sending.** When the user attaches their invoice PDF to a payment, Hub emails it to the client's person in charge **right away**, then **deletes the file**. Hub doesn't store invoices.
@@ -1586,6 +1586,17 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 
 **Reviewer will do after approval:** update `resources/legal/privacy.md`: invoice PDFs are passed to Resend to be emailed and deleted from Hub straight after sending; only the file name is kept.
 
+**Phase 22 — follow-up (small; do before launch)**
+
+- [ ] **Don't send an automatic client reminder on the same local day an invoice was sent for that charge.**
+  - **Why:** when the owner marks the job Delivered and sends the invoice, the hourly run would also send "due today", so the client gets two emails within an hour. The invoice email already contains the payment request summary.
+  - **Rule:** in `ReminderPlanner` (or the dispatcher), skip a planned reminder when the charge's `invoice_sent_at` falls on the same workspace-local day. Don't create its email log, so the stage isn't burned; the next stage (+3) still goes out.
+  - **Tests:**
+    - delivered and invoice sent the same day → no "due today" reminder;
+    - delivered without an invoice → "due today" is sent;
+    - an invoice sent on day 0 → the +3 overdue reminder is still sent.
+- [ ] Set **READY FOR REVIEW** and stop. **Don't push.**
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
@@ -1638,6 +1649,9 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 | 18 | 2026-12-03 | APPROVED | Commit `1231122`. Migrations consolidated to 14 files (one per table, `country_code` gone, `password` nullable from the start). The reviewer rebuilt the schema from empty and confirmed the final columns of `users`, `workspaces`, `charges` and `email_logs`; AG's `SHOW CREATE TABLE` comparison is in section 10. `clients` is created in the business / legal entity / PIC shape. `displayName()` = `name`, reminders greet `greetingName()` (PIC, falling back to the business name), and there's a Business / Individual switch in the form. 148 tests, Larastan, Pint green. **Owner:** rebuild the prod database once (section F) before deploying. |
 | 19 | 2026-12-03 | APPROVED | Commit `7e98e0b`. `clients` is now name, address, contact_name, email, phone, notes, reminders_enabled, email_bounced_at, archived_at (the migration was edited in place). Type, legal, tax and role are gone from code, views and tests, apart from one stale PHPDoc array shape for the import preview in `clients/⚡index.blade.php` (still lists `type` and `legal_name`), which is fixed in Phase 20. 147 tests, Larastan, Pint green. |
 | 20 | 2026-12-03 | APPROVED | Commit `f0c651b`. `users.type` (default `customer`) is in the users migration, with the `UserType` enum cast and the default set on the model. It isn't fillable, so mass assignment is ignored (tested). `hub:app-owner {email} [--revoke]` finds the user case-insensitively and errors on an unknown email. The `admin-feedback` gate is now app owner + verified + 2FA; matching `HUB_ADMIN_EMAIL` no longer grants access (tested), and that setting is only the notification inbox. The seeded user is an app owner. The stale PHPDoc is fixed. 150 tests, Larastan, Pint green. |
+| 21 | 2026-12-04 | APPROVED | Commits `9fed586` (and part of `c22d72a`, see the process note). `purchases.payment_terms`; `charges.kind` and a nullable `due_date`, edited in place. Deposit validation is in `CreatePurchase`. `UpdatePurchaseWorkStatus` sets the full/balance due date to the workspace's today on Delivered (locked row) and clears it when moved back while unpaid. The planner skips `d-3` for one-time charges, and `dispatchDeliveryDueTodayForWorkspace` sends "due today" on the delivery day even after the morning run, deduplicated. The R4 rule exempts delivery-driven charges. "Awaiting delivery" line and Monthly recurring income card; recurring-first copy. 158 tests, Larastan, Pint and build green. |
+| 22 | 2026-12-04 | APPROVED (one follow-up below) | Commit `9fcc975`. The upload is moved to `private/outgoing-invoices` and `SendClientInvoiceJob` attaches and sends it, deleting the file after a successful send and in `failed()`, with a 24-hour prune as the safety net. `invoice_sent_at` and `attachment_name` are recorded and only the file name is kept. Shared "Payment request" summary partial (HTML and text), with no "invoice" title. Digest "Invoice not sent yet" with a deep link. The reviewer updated `privacy.md` (invoice files deleted after sending). **Follow-up:** on the delivery day the client gets **two** emails, the invoice the owner just sent and the automatic "due today" reminder an hour later. See "Phase 22 — follow-up". |
+| process | 2026-12-04 | NOTE | The reviewer's commits `5212dbe` and `c22d72a` (and one sidebar line in `a4f41a9`) were made with `git commit -a` while AG had uncommitted work, so they contain parts of AG's Phase 18 and Phase 21 work under doc-only messages. The final code is complete and reviewed; history is left as is (`5212dbe` is already on GitHub). From now on the reviewer stages only the files it changed. |
 
 **Phase 1 — required fixes**
 
