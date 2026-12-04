@@ -293,6 +293,7 @@ rm -rf node_modules
 
 echo "→ Migrating and caching"
 php artisan storage:link --force
+php artisan backup:run --only-db --disable-notifications   # safety copy before any migration
 php artisan migrate --force
 php artisan optimize
 

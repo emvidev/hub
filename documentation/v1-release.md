@@ -320,6 +320,12 @@ A small `ActivityLogger` (or model method) records the events listed in section 
 - Every multi-record write in a DB transaction.
 - **Migrations (permanent from Phase 23):** never edit an existing migration. Every schema change must be a new migration (`php artisan make:migration`) with a working `down()`.
 - **Local database safety (permanent from Phase 23):** never wipe or reset the owner's local database without asking first (`migrate:fresh`, `migrate:refresh`, `migrate:reset`, `db:wipe`, or manual table drops). Use `php artisan migrate`; tests run on in-memory SQLite (`phpunit.xml`).
+- **Hub is live (since 2026-12-04): production data must survive every deploy.**
+  - The deploy runs only `php artisan migrate --force`, which applies new migrations. `migrate:fresh`, `refresh`, `reset` and `db:wipe` are blocked in production (`DB::prohibitDestructiveCommands`). Never ask the owner to rebuild the production database again.
+  - Migrations are **additive by default**: new tables, new nullable columns (or columns with a default), new indexes.
+  - **Anything that can lose data needs the owner's approval in the phase spec first:** dropping or renaming a table or column, changing a column's type or making it shorter, making a column NOT NULL, or deleting or rewriting rows. Do it in two steps across two releases: first add the new structure and copy the data (and stop using the old one), then remove the old structure in a later phase.
+  - A data change (backfill) goes in its own migration, works on existing rows in chunks, and is safe to run twice.
+  - The deploy script takes a database backup right before migrating.
 - Remove code for cut features (section 2.2) and the old tables/models (`Product`, `PurchaseCycle`, `PurchaseActivity`, `ReminderNotification`, `Plan`, `Subscription`, `WorkspaceInvitation`) and their pages/tests. Replace old tests with tests for this spec.
 
 ------------------------------------------------------------------------
@@ -1649,6 +1655,19 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 > - Rewrote `DatabaseSeeder` with small private methods (`seedClients`, `seedCatalog`, `seedRecurringPurchases`, `seedOneTimePurchases`, `seedInvoicesAndEmails`) keeping the production guard and `owner@hub.test` as an app owner.
 > - Seeded "Studio Senja" (`IDR`, `Asia/Jakarta`, client reminders on, fake BCA bank transfer instructions, `#0f172a` brand color), 8 `@example.test` clients (including 1 archived, 1 bounced, 1 reminders off), 5 catalog items, 6 recurring purchases (active monthly/yearly, paused, cancelled, with paid/due today/due in 3 days/overdue 3 and 12 days generated via `CreatePurchase` + `ChargeGenerator`), 5 one-time purchases via `CreatePurchase` + `UpdatePurchaseWorkStatus`, plus invoice numbers, `invoice_sent_at`, and `EmailLog` rows (`sent`, `delivered`, `bounced`) without dispatching any mail.
 > - Added `tests/Feature/Phase23Test.php` verifying seeding completes with zero mail sent, all 5 charge states exist, and dashboard/clients/purchases/catalog render for `owner@hub.test`.
+
+### Phase 24 — Guard rails for migrations now that Hub is live
+**Status:** NOT STARTED
+
+**Why:** Hub is live. An edited old migration never runs in production (it's already recorded as run), so the code and the real database silently drift apart. A careless new migration can delete customer data. Make both mistakes fail the test suite instead of reaching production. See the "Hub is live" rules in section 6.
+
+**No schema change in this phase. No new packages.**
+
+- [ ] **Launched migrations are frozen.** Add `tests/Feature/MigrationSafetyTest.php` with the file name and SHA-256 hash of each of the 14 migrations in `database/migrations` as of this phase, written into the test as a constant list. The test fails if any of them is changed, renamed or deleted, with the message "Launched migrations must not be edited. Create a new migration instead." Adding new migration files must keep passing.
+- [ ] **New migrations are checked for data loss.** In the same test, for every migration **not** in the frozen list, read the file and fail if it contains `dropColumn`, `dropIfExists`, `Schema::drop(`, `renameColumn`, `Schema::rename(`, `->change()`, `truncate(` or `DB::statement(`, **unless** the file contains the comment `// owner-approved: Phase N` (the phase whose spec approved it). Fail message: "Possibly destructive migration: get owner approval in the phase spec and add `// owner-approved: Phase N`." `down()` methods are exempt: only check the code inside `up()`.
+- [ ] **Every new migration has a `down()` method** (same test).
+- [ ] **Migrations run cleanly from empty**, in order, with `down()` working: a test that runs `migrate:rollback` for all steps and `migrate` again on the test database.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ## 10. Deviations (AG writes here)
 

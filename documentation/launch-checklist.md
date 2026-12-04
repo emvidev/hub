@@ -28,7 +28,7 @@ Ordered checklist for deploying and verifying Hub on a **DigitalOcean Droplet** 
   2. `composer install --no-dev --optimize-autoloader`
   3. `npm ci && npm run build`
   4. `php artisan storage:link` (first deploy, when using local `public` disk)
-  5. `php artisan migrate --force` (never run `db:seed` in production)
+  5. `php artisan backup:run --only-db --disable-notifications`, then `php artisan migrate --force` (never run `db:seed`, and never rebuild the database: Hub is live)
   6. `php artisan config:cache && php artisan route:cache && php artisan view:cache`
   7. `php artisan queue:restart`
   8. Reload PHP-FPM
