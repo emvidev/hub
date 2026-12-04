@@ -1913,7 +1913,7 @@ All three show the same content. Only the layout and emphasis differ.
 > - Added `tests/Feature/Phase26Test.php` and captured Playwright screenshots in `storage/app/screenshots/phase26-*.png`.
 
 ### Phase 27 — Pro plan (IDR 99.000/month), manual upgrades for now
-**Status:** APPROVED (three small fixes below)
+**Status:** APPROVED
 
 **Why (owner decisions, 2026-12-05):**
 - A paid **Pro** plan at **IDR 99.000 per month**.
@@ -2004,7 +2004,7 @@ All three show the same content. Only the layout and emphasis differ.
 
 **AG notes:** Implemented `workspaces.plan_expires_at` additive migration, `Workspace::effectivePlan()`/`isPro()`, `config/plans.php` Pro tier + style/branding entitlements, `PlanEntitlements` monthly timezone-scoped invoice counting (voided included), style gating with lapsed-Pro fallback to `payment_first`, Free 10-invoice cap across auto-issuing/manual creation/owner digest, `"Sent with Hub · hub.emvi.dev"` branding on Free PDFs and client emails, `Settings → Plan` tab (`settings.plan`) with usage meters, comparison table, `UpgradeRequestMail` (rate-limited 3/day), `hub:plan` and scheduled `hub:plans:check` commands, docs updates (`about.md`, `PRODUCT.md`, `README.md`), `Phase27Test`, and Playwright screenshots in `storage/app/screenshots/`. Note: Terms section 7 left unchecked for reviewer update as specified.
 
-**Phase 27 — fixes (small; then commit Phase 27)**
+**Phase 27 — fixes (small; then commit Phase 27)** — APPROVED
 
 1. [x] **Plan fields aren't mass-assignable.** Remove `plan` and `plan_expires_at` from `Workspace::$fillable` (as with `users.type`), and set them with `forceFill` in `hub:plan` (and `CreateWorkspace` if it sets `plan`).
    - **Test:** `Workspace::update(['plan' => 'pro', 'plan_expires_at' => ...])` changes nothing.
@@ -2103,6 +2103,7 @@ Three issues, see "Phase 25 — fixes": (1) "sent" is recorded before the email 
 - The reviewer rewrote Terms section 7 (commit after `ea4868c`).
 
 See "Phase 27 — fixes". |
+| 27 fixes | 2026-12-05 | APPROVED | Commit `0a0434d` (Phase 27 and its fixes together). `plan` and `plan_expires_at` are no longer fillable (tested). `hub:plan` uses `addMonthsNoOverflow` (31 Jan → 28 Feb, tested). The About page no longer lists DOKU as a Pro feature. 185 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 
