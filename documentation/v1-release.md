@@ -1657,17 +1657,27 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 > - Added `tests/Feature/Phase23Test.php` verifying seeding completes with zero mail sent, all 5 charge states exist, and dashboard/clients/purchases/catalog render for `owner@hub.test`.
 
 ### Phase 24 — Guard rails for migrations now that Hub is live
-**Status:** NOT STARTED
+**Status:** APPROVED (one small follow-up)
 
 **Why:** Hub is live. An edited old migration never runs in production (it's already recorded as run), so the code and the real database silently drift apart. A careless new migration can delete customer data. Make both mistakes fail the test suite instead of reaching production. See the "Hub is live" rules in section 6.
 
 **No schema change in this phase. No new packages.**
 
-- [ ] **Launched migrations are frozen.** Add `tests/Feature/MigrationSafetyTest.php` with the file name and SHA-256 hash of each of the 14 migrations in `database/migrations` as of this phase, written into the test as a constant list. The test fails if any of them is changed, renamed or deleted, with the message "Launched migrations must not be edited. Create a new migration instead." Adding new migration files must keep passing.
-- [ ] **New migrations are checked for data loss.** In the same test, for every migration **not** in the frozen list, read the file and fail if it contains `dropColumn`, `dropIfExists`, `Schema::drop(`, `renameColumn`, `Schema::rename(`, `->change()`, `truncate(` or `DB::statement(`, **unless** the file contains the comment `// owner-approved: Phase N` (the phase whose spec approved it). Fail message: "Possibly destructive migration: get owner approval in the phase spec and add `// owner-approved: Phase N`." `down()` methods are exempt: only check the code inside `up()`.
-- [ ] **Every new migration has a `down()` method** (same test).
-- [ ] **Migrations run cleanly from empty**, in order, with `down()` working: a test that runs `migrate:rollback` for all steps and `migrate` again on the test database.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] **Launched migrations are frozen.** Add `tests/Feature/MigrationSafetyTest.php` with the file name and SHA-256 hash of each of the 14 migrations in `database/migrations` as of this phase, written into the test as a constant list. The test fails if any of them is changed, renamed or deleted, with the message "Launched migrations must not be edited. Create a new migration instead." Adding new migration files must keep passing.
+- [x] **New migrations are checked for data loss.** In the same test, for every migration **not** in the frozen list, read the file and fail if it contains `dropColumn`, `dropIfExists`, `Schema::drop(`, `renameColumn`, `Schema::rename(`, `->change()`, `truncate(` or `DB::statement(`, **unless** the file contains the comment `// owner-approved: Phase N` (the phase whose spec approved it). Fail message: "Possibly destructive migration: get owner approval in the phase spec and add `// owner-approved: Phase N`." `down()` methods are exempt: only check the code inside `up()`.
+- [x] **Every new migration has a `down()` method** (same test).
+- [x] **Migrations run cleanly from empty**, in order, with `down()` working: a test that runs `migrate:rollback` for all steps and `migrate` again on the test database.
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**AG notes:**
+> Built Phase 24 migration guard rails:
+> - Added `tests/Feature/MigrationSafetyTest.php` with `FROZEN_MIGRATIONS` containing the filenames and SHA-256 hashes of all 14 launched migrations.
+> - Added tests verifying launched migrations are unchanged, any new migrations define `down()` and contain no unapproved destructive operations in `up()` (exempting `// owner-approved: Phase N` and `down()`), and all migrations roll back cleanly and re-migrate from empty on the test database.
+
+**Phase 24 — follow-up (small)**
+
+- [x] Add these to the destructive patterns in `MigrationSafetyTest`, because each one can lose data too: `->delete()`, `DB::unprepared(`, `dropSoftDeletes`, `dropTimestamps`, `dropMorphs`, `dropRememberToken`.
+- [x] Commit with Phase 24. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ## 10. Deviations (AG writes here)
 
@@ -1726,6 +1736,7 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 | process | 2026-12-04 | NOTE | The reviewer's commits `5212dbe` and `c22d72a` (and one sidebar line in `a4f41a9`) were made with `git commit -a` while AG had uncommitted work, so they contain parts of AG's Phase 18 and Phase 21 work under doc-only messages. The final code is complete and reviewed; history is left as is (`5212dbe` is already on GitHub). From now on the reviewer stages only the files it changed. |
 | 22 follow-up | 2026-12-04 | APPROVED | Commit `84f87b8`. `ReminderPlanner` skips any client reminder on the workspace-local day an invoice was sent, without creating a log, so the next stage still goes out. Tests cover delivered + invoice same day (no reminder), delivered without invoice (reminder sent), and +3 still sent. AG's uncommitted UI tweak (shared `x-ui.money-input` with thousands separators in the purchase, catalogue and client forms; confirm-modal and invoice-pill polish) also checked: 159 tests, Larastan, Pint and build green. |
 | 23 | 2026-12-04 | APPROVED | Uncommitted at review time (`DatabaseSeeder.php`, `Phase23Test.php` and this file): AG commits them together. Both permanent rules are in section 6, and no migration was touched. The seeder ("Studio Senja", IDR, Asia/Jakarta) is split into small methods and builds recurring and one-time data through `CreatePurchase`, `ChargeGenerator` and `UpdatePurchaseWorkStatus`; dates are relative to today, all emails are `@example.test`, the production guard stays and nothing is dispatched or mailed. The test covers no mail, all five charge states and the four main pages. Commit `3cab091` (amount fields, confirm modals) checked too. 160 tests, Larastan, Pint and build green. |
+| 24 | 2026-12-04 | APPROVED (one follow-up below) | Uncommitted at review time (`MigrationSafetyTest.php` and this file): AG commits them together. The 14 migrations are frozen by SHA-256, and they're unchanged since the deployed commit `49ddd3e`. The destructive-pattern check reads only `up()` (token-based), requires `down()`, and honours `// owner-approved: Phase N`. The reviewer probed it with a temporary `dropColumn` migration: it failed without the note and passed with it (probe deleted). The rollback-all-then-migrate test passes. 163 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 
