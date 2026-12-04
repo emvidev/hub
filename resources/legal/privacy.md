@@ -1,4 +1,4 @@
-Last updated: December 3, 2026
+Last updated: December 5, 2026
 
 This Privacy Policy explains how **CV. EMVI Teknologi**, a limited partnership (*persekutuan komanditer*) established in the Republic of Indonesia ("EMVI", "we", "us"), handles personal data in Hub at hub.emvi.dev ("Hub"). We follow Indonesia's Personal Data Protection Law (Law No. 27 of 2022, "PDP Law").
 
@@ -13,13 +13,15 @@ This Privacy Policy explains how **CV. EMVI Teknologi**, a limited partnership (
 
 **Account details:** your name, email address, password (stored only as a one-way hash), two-factor and passkey settings (secrets are encrypted; for passkeys we store only the public key), and, if you sign in with Google or Apple, the name, email and account ID that provider shares with us. We don't store their access tokens.
 
-**Workspace details:** business name, logo, currency, timezone, contact email, payment instructions or payment link, and your reminder settings.
+**Workspace details:** business name, logo, currency, timezone, contact email, payment instructions or payment link, your reminder settings, and, if you use Hub invoices, the business details and numbering settings you enter for them.
 
 **Data you add about your clients and sales:** client names, email addresses and other contact details you choose to enter, catalogue items, purchases, payments, due dates, invoice numbers and notes.
 
 **Email records:** for each email Hub sends (for example reminders and your daily summary), the recipient address, type, time, and whether it was delivered, bounced or reported as spam. We don't keep copies of the email bodies beyond what's needed to send them.
 
 **Invoices you send through Hub:** when you attach your invoice (PDF) to a payment, Hub emails it to your client straight away and **deletes the file as soon as it has been sent** (any file that couldn't be sent is deleted within 24 hours). We keep only the file name and the date it was sent.
+
+**Invoices Hub creates for you:** if you turn on Hub invoices, we keep each invoice's number, dates and status, and a copy of the details printed on it (your business details, your client's name, address and contact person, what it's for, the amount and your payment instructions), so the invoice stays the same after it's issued. The PDF itself isn't stored; it's recreated from those details when it's downloaded or sent. We also record when, and by whom, Hub invoices were turned on.
 
 **Feedback:** the text and screenshots you send through the Feedback page, plus the page you were on, your browser type, the Hub version, and, for feature requests, the time and version of the consent you accepted.
 
@@ -57,7 +59,7 @@ Hub's data is stored in Singapore, and some providers above process data in othe
 - **Backups:** encrypted backups are kept for up to 6 months and then deleted automatically, so deleted data disappears from backups within that time. We don't restore deleted accounts from backups except to recover from a system failure.
 - **Server and security logs:** about 14 days.
 - **Data exports:** download links expire after 24 hours, and the files are deleted shortly after.
-- **Email records and feedback:** while your account exists, unless you delete them earlier.
+- **Email records, invoices and feedback:** while your account exists, unless you delete them earlier.
 
 ## 7. How we protect it
 

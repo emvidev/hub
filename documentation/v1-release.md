@@ -1680,7 +1680,7 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 - [x] Commit with Phase 24. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ### Phase 25 — Hub-generated invoices (no tax), with consent and an Invoices settings tab
-**Status:** READY FOR REVIEW
+**Status:** APPROVED
 
 **Why (owner decisions, 2026-12-04):** in v1, Hub can create and send a simple invoice for a payment, so users without an invoicing tool get the full "invoice, then follow up" loop, especially for subscriptions.
 - **No tax, ever.** Hub's invoices have no VAT or tax fields. A user who needs a taxed invoice attaches the official one (in Indonesia, the e-Faktur) through Phase 22's "Send invoice"; Hub then doesn't generate one for that payment.
@@ -1800,7 +1800,7 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 
 **Reviewer will do after approval:** update Terms (section 2, "What Hub does, and doesn't do") and Privacy (invoice records and snapshots kept while the account exists), and check the copy.
 
-**Phase 25 — fixes (do before committing Phase 25)**
+**Phase 25 — fixes (do before committing Phase 25)** — APPROVED
 
 1. [x] **Record "sent" only after the email has actually gone.**
    - **Today:** `IssueInvoice::handle(..., markSent: true)` sets `invoices.sent_at` and `charges.invoice_sent_at` inside the issuing transaction, before `Mail::send`.
@@ -1895,6 +1895,12 @@ Do this after Phase 21. Hub isn't live, so **edit existing migrations directly**
 - 169 tests, Larastan, Pint and build green.
 
 Three issues, see "Phase 25 — fixes": (1) "sent" is recorded before the email is sent; (2) auto-invoicing only triggers on stage d-3/d0 rather than the first client email; (3) the manual send is synchronous and not rate-limited. |
+| 25 | 2026-12-05 | APPROVED | Commit `04ac124`. All three fixes are verified:
+- (1) `IssueInvoice` no longer marks the invoice sent; `SendClientReminderJob` and the new `SendHubInvoiceJob` set `invoices.sent_at` and `charges.invoice_sent_at` only after `Mail::send`; a retry reattaches the existing issued-but-unsent invoice (no new number); a render failure sends the reminder without the PDF.
+- (2) The first client email is detected from `email_logs` (no earlier sent or delivered client reminder), not from the stage.
+- (3) Manual issue, send and resend are queued (`SendHubInvoiceJob`) and use the `send-invoice` limiter (30 per hour).
+
+172 tests, Larastan, Pint and build green. The reviewer updated Terms (sections 2 and 5a) and Privacy (invoice records and snapshots). |
 
 **Phase 1 — required fixes**
 

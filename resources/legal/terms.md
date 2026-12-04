@@ -1,4 +1,4 @@
-Last updated: December 3, 2026
+Last updated: December 5, 2026
 
 These Terms of Service ("Terms") are an agreement between you and **CV. EMVI Teknologi**, a limited partnership (*persekutuan komanditer*) established in the Republic of Indonesia ("EMVI", "we", "us"), which operates Hub at hub.emvi.dev ("Hub" or "the service"). By creating an account, signing in, or using Hub, you agree to these Terms and to our [Privacy Policy](/privacy). If you don't agree, please don't use Hub.
 
@@ -8,11 +8,11 @@ Hub is a tool for businesses, freelancers and other professionals to keep track 
 
 ## 2. What Hub does, and doesn't do
 
-Hub helps you record your clients and what they bought, shows which payments are upcoming, due or overdue, sends you a daily summary, and, if you turn it on, sends polite payment reminders to your clients on your behalf.
+Hub helps you record your clients and what they bought, shows which payments are upcoming, due or overdue, sends you a daily summary, and, if you turn them on, sends polite payment reminders and simple invoices to your clients on your behalf.
 
 Hub is **not**:
 
-- an invoicing, tax or accounting system: you keep issuing your own invoices and meeting your own tax and bookkeeping obligations;
+- a tax or accounting system: invoices Hub creates don't include VAT or any other tax and are **not tax invoices** (such as a Faktur Pajak). If your business must issue a taxed or official invoice, you issue it yourself and can attach it in Hub. You remain responsible for your own tax and bookkeeping obligations;
 - a payment service: Hub never receives, holds or transfers money, and payments happen directly between you and your clients;
 - a debt collection service: Hub doesn't guarantee that any client will pay.
 
@@ -42,6 +42,16 @@ You can export a copy of your workspace data or permanently delete your account 
 Reminder emails are sent in your name, show your business details, and direct replies to your contact email. You're responsible for their content and for only sending them to people who actually owe you money. Don't use Hub for marketing, unsolicited messages, threats or harassment.
 
 To protect email delivery for everyone, Hub may stop sending to an address that bounces or reports a message as spam, and we may limit or pause reminders from a workspace that causes repeated complaints.
+
+## 5a. Invoices made by Hub
+
+Hub invoices are off until you turn them on. When you do, you confirm that:
+
+- invoices made by Hub don't include VAT or any tax and are not tax invoices;
+- if a payment needs a taxed or official invoice, you'll attach that invoice yourself instead;
+- you're responsible for the details on your invoices (including your business details, amounts and numbering) and for using them in line with the laws that apply to your business.
+
+We record when you gave this confirmation. An issued invoice keeps the details it was issued with, and can be voided but not deleted, so your invoice numbers stay consistent.
 
 ## 6. Acceptable use
 
