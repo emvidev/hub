@@ -2314,6 +2314,20 @@ The Admin section already exists in the sidebar (Phase 29), but it looks like an
 
 **AG notes:** Added `User::canUseAdmin()` (allowing verified app owners without 2FA when `app()->environment('local')` while keeping 2FA required in `production`, `staging`, and `testing`), updated `Gate::define('admin', ...)`, replaced `admin-panel.blade.php` with `layouts/app/admin-switch.blade.php` directly below the sidebar header and at the top of the mobile More sheet, updated desktop sidebar & mobile More sheet for admin mode (`Dashboard` + `Feedback`), kept the mobile `More` violet dot and page `Admin` badges, updated `Phase30Test`, added `Phase31Test`, and captured Playwright screenshots in `storage/app/screenshots/`.
 
+### Phase 32 — Small fix: "Email me a set-password link" must report the real result
+**Status:** NOT STARTED
+
+**Why:** found on production, 2026-12-06. `sendSetPasswordEmail()` in `settings/⚡security.blade.php` ignores the status returned by `Password::sendResetLink()` and always shows "We sent a link…". While production mail was broken, and when the request is throttled, the owner was told a link was sent when none was.
+
+- [ ] Use the returned status:
+  - `Password::RESET_LINK_SENT` → the existing message;
+  - `Password::RESET_THROTTLED` → "Please wait a minute before asking for another link.";
+  - anything else → "We couldn't send the link. Please try again or contact support@emvi.dev."
+  - If sending throws (mail transport error), catch it, `report()` it, and show the "couldn't send" message instead of a 500.
+- [ ] Apply the same handling to any other `Password::sendResetLink` call that shows a success message without checking the status (e.g. the forgot-password page, if it's custom).
+- [ ] **Tests:** sent, throttled (two clicks in a row) and a mailer exception each show the right message; no false "sent".
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
