@@ -127,6 +127,27 @@ class UsageStatsCollector
         // 1. Self-funding
         $proPriceIdr = max(1, (int) config('plans.pro.price_idr', 99000));
         $upgradeCostIdr = max(1, (int) config('hub.resend_plan.upgrade_cost_idr', 330000));
+        $rawCosts = config('hub.running_costs', []);
+        $runningCosts = [];
+        $runningCostsTotalIdr = 0;
+        $resendCostIdr = 0;
+
+        if (is_array($rawCosts)) {
+            foreach ($rawCosts as $item) {
+                if (! is_array($item) || ! is_string($item['label'] ?? null)) {
+                    continue;
+                }
+                $idr = max(0, (int) ($item['idr'] ?? 0));
+                $runningCosts[] = [
+                    'label' => $item['label'],
+                    'idr' => $idr,
+                ];
+                $runningCostsTotalIdr += $idr;
+                if (strcasecmp($item['label'], 'Resend') === 0) {
+                    $resendCostIdr = $idr;
+                }
+            }
+        }
 
         $proRevenueThisMonth = (int) PlanPayment::query()
             ->where('status', PlanPayment::STATUS_PAID)
@@ -144,10 +165,12 @@ class UsageStatsCollector
             ->count();
 
         $mrrIdr = $activeProCount * $proPriceIdr;
-        $breakEvenCovered = $mrrIdr >= $upgradeCostIdr;
+        $breakEvenCovered = $mrrIdr >= $runningCostsTotalIdr;
+        $surplusIdr = max(0, $mrrIdr - $runningCostsTotalIdr);
         $subscribersNeeded = $breakEvenCovered
             ? 0
-            : (int) ceil(($upgradeCostIdr - $mrrIdr) / $proPriceIdr);
+            : (int) ceil(($runningCostsTotalIdr - $mrrIdr) / $proPriceIdr);
+        $resendUpgradeSubscribers = (int) ceil(($runningCostsTotalIdr + $upgradeCostIdr) / $proPriceIdr);
 
         // 2. Email sending vs Resend Free (UTC)
         $dailyLimit = max(1, (int) config('hub.resend_plan.daily_limit', 100));
@@ -287,10 +310,17 @@ class UsageStatsCollector
                 'pro_revenue_last_month_idr' => $proRevenueLastMonth,
                 'active_pro_workspaces' => $activeProCount,
                 'mrr_idr' => $mrrIdr,
+                'running_costs' => $runningCosts,
+                'running_costs_total_idr' => $runningCostsTotalIdr,
+                'resend_cost_idr' => $resendCostIdr,
                 'upgrade_cost_idr' => $upgradeCostIdr,
                 'break_even_covered' => $breakEvenCovered,
+                'surplus_idr' => $surplusIdr,
                 'subscribers_needed' => $subscribersNeeded,
-                'progress_pct' => min(100, (int) round(($mrrIdr / $upgradeCostIdr) * 100)),
+                'resend_upgrade_subscribers' => $resendUpgradeSubscribers,
+                'progress_pct' => $runningCostsTotalIdr > 0
+                    ? min(100, (int) round(($mrrIdr / $runningCostsTotalIdr) * 100))
+                    : 100,
             ],
             'email' => [
                 'today_sent' => $todaySent,

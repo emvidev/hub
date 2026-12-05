@@ -79,7 +79,7 @@ it('restricts /admin and sidebar Admin section to verified 2FA app owners and pr
 
     $this->get(route('admin.dashboard'))
         ->assertOk()
-        ->assertSee('Self-funding')
+        ->assertSee('Does Hub pay for itself?')
         ->assertSee('Admin');
 
     $this->get(route('admin.feedback'))->assertOk();
@@ -115,10 +115,10 @@ it('computes self-funding MRR, email limits/colors/projection, upgrade candidate
 
     $collector = app(UsageStatsCollector::class);
 
-    // 0 Pro -> 4 needed
+    // 0 Pro -> 3 needed (against default 297.000 running costs)
     $stats0 = $collector->collectAdminDashboard(CarbonImmutable::parse('2026-12-10 12:00:00', 'UTC'));
     expect($stats0['self_funding']['mrr_idr'])->toBe(0)
-        ->and($stats0['self_funding']['subscribers_needed'])->toBe(4)
+        ->and($stats0['self_funding']['subscribers_needed'])->toBe(3)
         ->and($stats0['self_funding']['break_even_covered'])->toBeFalse();
 
     // 2 Pro -> 198.000, 2 needed
@@ -165,7 +165,7 @@ it('computes self-funding MRR, email limits/colors/projection, upgrade candidate
 
     $stats2 = $collector->collectAdminDashboard(CarbonImmutable::parse('2026-12-10 12:00:00', 'UTC'));
     expect($stats2['self_funding']['mrr_idr'])->toBe(198000)
-        ->and($stats2['self_funding']['subscribers_needed'])->toBe(2)
+        ->and($stats2['self_funding']['subscribers_needed'])->toBe(1)
         ->and($stats2['self_funding']['pro_revenue_this_month_idr'])->toBe(99000)
         ->and($stats2['self_funding']['pro_revenue_last_month_idr'])->toBe(99000)
         ->and($stats2['pro']['expiring_soon'])->toHaveCount(1)
@@ -243,7 +243,7 @@ it('computes self-funding MRR, email limits/colors/projection, upgrade candidate
 
     $this->get(route('admin.dashboard'))
         ->assertOk()
-        ->assertSee('Hub can pay for Resend Pro.')
+        ->assertSee('Hub pays for itself: +IDR 99.000 / month')
         ->assertSee('bg-red-500')
         ->assertSee('bg-amber-500')
         ->assertSee('Near Limit Studio');

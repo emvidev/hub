@@ -59,39 +59,9 @@
                         @endforeach
                     </div>
 
-                    @can('admin')
-                        <div class="space-y-1 border-t border-border-subtle pt-3">
-                            <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('Admin') }}</p>
-                            @php $adminDashboardActive = request()->routeIs('admin.dashboard'); @endphp
-                            <a
-                                href="{{ route('admin.dashboard') }}"
-                                wire:navigate
-                                @if ($adminDashboardActive) aria-current="page" @endif
-                                @class([
-                                    'flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150',
-                                    'bg-surface-subtle font-semibold text-ink' => $adminDashboardActive,
-                                    'text-ink-muted hover:bg-surface-subtle hover:text-ink' => ! $adminDashboardActive,
-                                ])
-                            >
-                                <x-ui.icon name="shield" class="mr-3 w-4 text-center" />
-                                <span>{{ __('Dashboard') }}</span>
-                            </a>
-                            @php $adminFeedbackActive = request()->routeIs('admin.feedback'); @endphp
-                            <a
-                                href="{{ route('admin.feedback') }}"
-                                wire:navigate
-                                @if ($adminFeedbackActive) aria-current="page" @endif
-                                @class([
-                                    'flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150',
-                                    'bg-surface-subtle font-semibold text-ink' => $adminFeedbackActive,
-                                    'text-ink-muted hover:bg-surface-subtle hover:text-ink' => ! $adminFeedbackActive,
-                                ])
-                            >
-                                <x-ui.icon name="inbox" class="mr-3 w-4 text-center" />
-                                <span>{{ __('Feedback') }}</span>
-                            </a>
-                        </div>
-                    @endcan
+                    <div class="pt-2">
+                        @include('layouts.app.admin-panel', ['mobile' => false])
+                    </div>
 
                     <div class="mt-auto space-y-1 border-t border-border-subtle pt-3">
                         @php $settingsActive = request()->routeIs(['workspace.settings', 'settings.reminders', 'settings.invoices*', 'settings.plan*', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit']); @endphp
@@ -258,11 +228,14 @@
                         x-on:click="moreOpen = true"
                         @if ($isMoreActive) aria-current="page" @endif
                         @class([
-                            'flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium transition-colors',
+                            'relative flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium transition-colors',
                             'text-accent' => $isMoreActive,
                             'text-ink-muted hover:text-ink' => ! $isMoreActive,
                         ])
                     >
+                        @can('admin')
+                            <span data-admin-dot class="absolute top-1.5 right-4 h-2 w-2 rounded-full bg-violet-500" aria-hidden="true"></span>
+                        @endcan
                         <x-ui.icon name="ellipsis" class="text-base" />
                         <span>{{ __('More') }}</span>
                     </button>
@@ -283,31 +256,22 @@
                 <button type="button" class="absolute inset-0 bg-black/60" aria-label="{{ __('Close menu') }}" x-on:click="moreOpen = false; $nextTick(() => $refs.moreTrigger?.focus())"></button>
                 <div class="relative z-10 w-full rounded-t-sheet border-t border-border-subtle bg-surface px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet">
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" aria-hidden="true"></div>
-                    <div class="space-y-1">
-                        <a href="{{ route('catalog.index') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
-                            <x-ui.icon name="tag" class="w-4 text-center text-ink-muted" />
-                            <span>{{ __('Catalog') }}</span>
-                        </a>
-                        <a href="{{ route('workspace.settings') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
-                            <x-ui.icon name="gear" class="w-4 text-center text-ink-muted" />
-                            <span>{{ __('Settings') }}</span>
-                        </a>
-                        <a href="{{ route('feedback.index') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
-                            <x-ui.icon name="inbox" class="w-4 text-center text-ink-muted" />
-                            <span>{{ __('Feedback') }}</span>
-                        </a>
-                        @can('admin')
-                            <div class="my-1 border-t border-border-subtle pt-1">
-                                <a href="{{ route('admin.dashboard') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
-                                    <x-ui.icon name="shield" class="w-4 text-center text-ink-muted" />
-                                    <span>{{ __('Admin Dashboard') }}</span>
-                                </a>
-                                <a href="{{ route('admin.feedback') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
-                                    <x-ui.icon name="inbox" class="w-4 text-center text-ink-muted" />
-                                    <span>{{ __('Admin Feedback') }}</span>
-                                </a>
-                            </div>
-                        @endcan
+                    <div class="space-y-2">
+                        @include('layouts.app.admin-panel', ['mobile' => true])
+                        <div class="space-y-1">
+                            <a href="{{ route('catalog.index') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
+                                <x-ui.icon name="tag" class="w-4 text-center text-ink-muted" />
+                                <span>{{ __('Catalog') }}</span>
+                            </a>
+                            <a href="{{ route('workspace.settings') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
+                                <x-ui.icon name="gear" class="w-4 text-center text-ink-muted" />
+                                <span>{{ __('Settings') }}</span>
+                            </a>
+                            <a href="{{ route('feedback.index') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
+                                <x-ui.icon name="inbox" class="w-4 text-center text-ink-muted" />
+                                <span>{{ __('Feedback') }}</span>
+                            </a>
+                        </div>
                         <form x-ref="mobileLogoutForm" method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button

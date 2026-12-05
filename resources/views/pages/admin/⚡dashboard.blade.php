@@ -43,7 +43,12 @@ new #[Title('Admin Dashboard')] class extends Component
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('Admin dashboard') }}</h1>
+            <div class="flex items-center gap-2.5">
+                <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('Admin dashboard') }}</h1>
+                <span class="inline-flex items-center rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
+                    {{ __('Admin') }}
+                </span>
+            </div>
             <p class="mt-1 text-sm text-ink-muted">
                 {{ __('Global Hub metrics (dates in Asia/Jakarta) · Last updated :time', ['time' => $this->stats['generated_at_jakarta']]) }}
             </p>
@@ -72,12 +77,20 @@ new #[Title('Admin Dashboard')] class extends Component
                 default => 'bg-emerald-500',
             };
         };
+
+        $emailCloseToLimits = (($email['today_sent'] / max(1, $email['daily_limit'])) * 100) >= 60
+            || (($email['month_sent'] / max(1, $email['monthly_limit'])) * 100) >= 60
+            || (($email['month_projected'] / max(1, $email['monthly_limit'])) * 100) >= 60;
+
+        $costBreakdownParts = collect($selfFunding['running_costs'])
+            ->map(fn (array $cost): string => $cost['label'].' '.($cost['idr'] === 0 ? __('free') : 'IDR '.number_format($cost['idr'], 0, ',', '.')))
+            ->implode(' · ');
     @endphp
 
-    {{-- 1. Self-funding --}}
+    {{-- 1. Does Hub pay for itself? --}}
     <x-ui.card class="space-y-4">
         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <x-ui.heading size="md">{{ __('Self-funding') }}</x-ui.heading>
+            <x-ui.heading size="md">{{ __('Does Hub pay for itself?') }}</x-ui.heading>
             <x-ui.status-pill
                 :status="$selfFunding['break_even_covered'] ? 'received' : 'neutral'"
                 :label="$selfFunding['break_even_covered'] ? __('Covered') : __('In progress')"
@@ -103,32 +116,40 @@ new #[Title('Admin Dashboard')] class extends Component
             </div>
         </div>
 
-        <div class="space-y-2 rounded-xl border border-border-subtle bg-surface-subtle/50 p-4">
-            <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between text-sm">
-                <span class="font-medium text-ink">{{ __('Covers Resend Pro?') }}</span>
-                <span class="text-ink-muted">
-                    @if ($selfFunding['break_even_covered'])
-                        {{ __('Hub can pay for Resend Pro.') }}
-                    @else
-                        {{ __('IDR :mrr of IDR :cost · :count more Pro :label to break even', [
-                            'mrr' => number_format($selfFunding['mrr_idr'], 0, ',', '.'),
-                            'cost' => number_format($selfFunding['upgrade_cost_idr'], 0, ',', '.'),
-                            'count' => $selfFunding['subscribers_needed'],
-                            'label' => $selfFunding['subscribers_needed'] === 1 ? 'subscriber' : 'subscribers',
-                        ]) }}
+        <div class="space-y-2.5 rounded-xl border border-border-subtle bg-surface-subtle/50 p-4">
+            @if ($selfFunding['break_even_covered'])
+                <p class="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                    {{ __('Hub pays for itself: +IDR :surplus / month', ['surplus' => number_format($selfFunding['surplus_idr'], 0, ',', '.')]) }}
+                </p>
+            @else
+                <p class="text-sm font-medium text-ink">
+                    {{ __('Pro income IDR :mrr / month · running costs IDR :total · :count more Pro :label to cover them', [
+                        'mrr' => number_format($selfFunding['mrr_idr'], 0, ',', '.'),
+                        'total' => number_format($selfFunding['running_costs_total_idr'], 0, ',', '.'),
+                        'count' => $selfFunding['subscribers_needed'],
+                        'label' => $selfFunding['subscribers_needed'] === 1 ? 'subscriber' : 'subscribers',
+                    ]) }}
+                </p>
+                <div class="h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
+                    <div class="h-full rounded-full bg-accent transition-all" style="width: {{ $selfFunding['progress_pct'] }}%"></div>
+                </div>
+            @endif
+
+            <p class="text-xs text-ink-muted">
+                {{ $costBreakdownParts }} · {{ __('Total IDR :total', ['total' => number_format($selfFunding['running_costs_total_idr'], 0, ',', '.')]) }}
+            </p>
+
+            @if ($selfFunding['resend_cost_idr'] === 0)
+                <p class="text-xs text-ink-muted">
+                    {{ __("Upgrading Resend would add IDR :upgrade → you'd need :count Pro subscribers to cover everything.", [
+                        'upgrade' => number_format($selfFunding['upgrade_cost_idr'], 0, ',', '.'),
+                        'count' => $selfFunding['resend_upgrade_subscribers'],
+                    ]) }}
+                    @if ($emailCloseToLimits)
+                        <span class="font-medium text-amber-700 dark:text-amber-400">{{ __("Email sending is close to Resend Free's limits.") }}</span>
                     @endif
-                </span>
-            </div>
-            <div class="h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
-                <div
-                    @class([
-                        'h-full rounded-full transition-all',
-                        'bg-emerald-500' => $selfFunding['break_even_covered'],
-                        'bg-accent' => ! $selfFunding['break_even_covered'],
-                    ])
-                    style="width: {{ $selfFunding['progress_pct'] }}%"
-                ></div>
-            </div>
+                </p>
+            @endif
         </div>
     </x-ui.card>
 

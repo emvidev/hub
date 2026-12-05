@@ -24,4 +24,14 @@ return [
         'domains_limit' => (int) env('HUB_RESEND_DOMAINS_LIMIT', 3),
         'upgrade_cost_idr' => (int) env('HUB_RESEND_PRO_COST_IDR', 330000),
     ],
+    'running_costs' => [
+        [
+            'label' => 'Droplet (DigitalOcean)',
+            'idr' => (int) env('HUB_COST_DROPLET_IDR', 297000),
+        ],
+        [
+            'label' => 'Resend',
+            'idr' => (int) env('HUB_COST_RESEND_IDR', 0),
+        ],
+    ],
 ];

@@ -192,7 +192,12 @@ new #[Title('Feedback Inbox')] class extends Component
 <div class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <x-ui.heading size="xl" level="1">{{ __('Feedback Inbox') }}</x-ui.heading>
+            <div class="flex items-center gap-2.5">
+                <x-ui.heading size="xl" level="1">{{ __('Feedback Inbox') }}</x-ui.heading>
+                <span class="inline-flex items-center rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
+                    {{ __('Admin') }}
+                </span>
+            </div>
             <p class="mt-1 text-sm text-ink-muted">{{ __('Triage bug reports and feature requests across workspaces.') }}</p>
         </div>
     </div>

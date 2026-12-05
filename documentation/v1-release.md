@@ -2219,7 +2219,7 @@ All three show the same content. Only the layout and emphasis differ.
 **AG notes:** Renamed `admin-feedback` gate to `admin` across `AppServiceProvider`, `admin/feedback`, `routes/web.php`, and `Phase14Test`; added additive `mail_send_counts` migration (`MigrationSafetyTest` untouched) and `MailSendCount` model; added `RecordMailSendCount` `MessageSent` listener with non-throwing atomic upsert, `ResendLimitWarningMail` (with `X-Hub-Resend-Warning` loop guard and daily cache dedupe), and daily `hub:mail-counts:prune` command (>400 days); added `config/hub.php` `resend_plan` + `.env` examples; extended `UsageStatsCollector::collectAdminDashboard()` (5-minute cached on `/admin`, `Asia/Jakarta` dates, batched queries); built `/admin` (`admin.dashboard`) and sidebar Admin navigation (`Dashboard` + `Feedback`); added `Phase29Test` and captured Playwright screenshots in `storage/app/screenshots/`.
 
 ### Phase 30 — "Does Hub pay for itself?" card based on running costs
-**Status:** NOT STARTED
+**Status:** APPROVED
 
 **Why (owner decision, 2026-12-06):** the self-funding card from Phase 29 compares Pro income against Resend Pro only. Replace that comparison with Hub's **actual monthly running costs**, so the card answers "is Hub paying its own way?" honestly.
 
@@ -2231,45 +2231,47 @@ All three show the same content. Only the layout and emphasis differ.
 **No migration, no new packages.**
 
 #### A. Config
-- [ ] `config/hub.php` → `running_costs`: a list of `['label' => …, 'idr' => …]` built from env, with defaults:
+- [x] `config/hub.php` → `running_costs`: a list of `['label' => …, 'idr' => …]` built from env, with defaults:
   - `Droplet (DigitalOcean)` → `HUB_COST_DROPLET_IDR`, default **297000**;
   - `Resend` → `HUB_COST_RESEND_IDR`, default **0**.
   - Entries with 0 are still listed (shown as "free"), so it's clear they're counted.
-- [ ] Keep `resend_plan.upgrade_cost_idr` (330000). It's the cost Resend **would** add after an upgrade.
-- [ ] Add the two new env names, with defaults, to `.env.example` and `.env.production.example`.
+- [x] Keep `resend_plan.upgrade_cost_idr` (330000). It's the cost Resend **would** add after an upgrade.
+- [x] Add the two new env names, with defaults, to `.env.example` and `.env.production.example`.
 
 #### B. The card (top of `/admin`, replacing Phase 29's break-even bar)
-- [ ] **Main line:**
+- [x] **Main line:**
   - **not yet covered:** "Pro income **IDR {MRR}** / month · running costs **IDR {total}** · **{n} more Pro subscribers** to cover them", with a progress bar of MRR against the total;
   - **covered:** one compact green line: "Hub pays for itself: **+IDR {MRR − total}** / month".
   - `n` = ceil((total − MRR) / 99.000), at least 0.
-- [ ] **Breakdown** (small, muted, under the main line): each cost and its amount, e.g. "Droplet (DigitalOcean) IDR 297.000 · Resend free", and "Total IDR 297.000".
-- [ ] **Resend decision line** (only while the Resend cost is 0): "Upgrading Resend would add IDR 330.000 → you'd need **{m}** Pro subscribers to cover everything", where `m` = ceil((total + 330.000) / 99.000). When the email bars (Phase 29) are amber or red, add: "Email sending is close to Resend Free's limits."
-- [ ] MRR stays as in Phase 29: active Pro workspaces × 99.000.
-- [ ] Don't count DOKU fees as a cost. EMVI's price is the full IDR 99.000 (owner decision).
+- [x] **Breakdown** (small, muted, under the main line): each cost and its amount, e.g. "Droplet (DigitalOcean) IDR 297.000 · Resend free", and "Total IDR 297.000".
+- [x] **Resend decision line** (only while the Resend cost is 0): "Upgrading Resend would add IDR 330.000 → you'd need **{m}** Pro subscribers to cover everything", where `m` = ceil((total + 330.000) / 99.000). When the email bars (Phase 29) are amber or red, add: "Email sending is close to Resend Free's limits."
+- [x] MRR stays as in Phase 29: active Pro workspaces × 99.000.
+- [x] Don't count DOKU fees as a cost. EMVI's price is the full IDR 99.000 (owner decision).
 
 #### C. Admin menu that stands out (owner request)
 The Admin section already exists in the sidebar (Phase 29), but it looks like any other menu group and is hidden entirely when the app owner hasn't turned on 2FA. Make it easy to spot:
-- [ ] **Desktop sidebar:** keep the Admin group where it is (above Settings), but render it as a **highlighted panel**:
+- [x] **Desktop sidebar:** keep the Admin group where it is (above Settings), but render it as a **highlighted panel**:
   - a softly tinted background and border in a colour **different from the workspace brand colour**: a fixed "admin" accent, e.g. violet (`violet-50`/`violet-200` light, `violet-950`/`violet-800` dark);
   - the header "Admin" with a small `shield` icon and an **"App owner"** badge;
   - the same two links (Dashboard, Feedback), each with the usual active state inside the panel.
-- [ ] **Mobile "More" sheet:** the same tinted panel at the top of the sheet (not the bottom), and a small violet dot on the **More** tab while the user is an admin, so it's findable.
-- [ ] **App owner who doesn't pass the gate yet** (`isAppOwner()` but no 2FA or no verified email): show the same panel with one row, "Turn on two-factor login to open Admin", linking to Settings → Security. Don't show the admin links. Regular users never see the panel.
-- [ ] **Admin pages:** a thin violet top bar or badge "Admin" next to the page title, so it's always obvious you're in the admin area and not your own workspace.
-- [ ] **Tests:**
+- [x] **Mobile "More" sheet:** the same tinted panel at the top of the sheet (not the bottom), and a small violet dot on the **More** tab while the user is an admin, so it's findable.
+- [x] **App owner who doesn't pass the gate yet** (`isAppOwner()` but no 2FA or no verified email): show the same panel with one row, "Turn on two-factor login to open Admin", linking to Settings → Security. Don't show the admin links. Regular users never see the panel.
+- [x] **Admin pages:** a thin violet top bar or badge "Admin" next to the page title, so it's always obvious you're in the admin area and not your own workspace.
+- [x] **Tests:**
   - the panel and badge render for an admin;
   - an app owner without 2FA sees the "Turn on two-factor login" row and no admin links;
   - a regular user sees no panel and no dot on More.
   - Playwright screenshots of the sidebar panel and the More sheet, at 390 px and desktop, light and dark.
 
 #### D. Tests (costs card)
-- [ ] With the defaults:
+- [x] With the defaults:
   - 0 Pro → "3 more Pro subscribers" (297.000 / 99.000 = 3), and the Resend line says 7 (627.000 / 99.000 → 7);
   - 3 Pro → covered, "+IDR 0 / month" shown as covered;
   - 4 Pro → "+IDR 99.000 / month".
-- [ ] Changing the env values changes the totals; a 0 cost shows as "free"; the Resend line is hidden when the Resend cost is above 0.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] Changing the env values changes the totals; a 0 cost shows as "free"; the Resend line is hidden when the Resend cost is above 0.
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**AG notes:** Added `config/hub.php` `running_costs` (`HUB_COST_DROPLET_IDR=297000`, `HUB_COST_RESEND_IDR=0`) and `.env` templates; updated `UsageStatsCollector::collectAdminDashboard()` and `/admin` top card to "Does Hub pay for itself?" with covered/surplus/shortfall, breakdown, and Resend upgrade decision line; extracted shared violet `layouts/app/admin-panel.blade.php` with `App owner` badge, 2FA hint for incomplete app owners, top-of-More-sheet placement + violet dot on mobile More tab, and `Admin` badge on `/admin` and `/admin/feedback`; added `Phase30Test`, updated `Phase29Test`, and captured Playwright screenshots in `storage/app/screenshots/`.
 
 ## 10. Deviations (AG writes here)
 
@@ -2378,6 +2380,7 @@ See "Phase 27 — fixes". |
 - The earlier Larastan errors are fixed (undefined `Purchase::STATUS_*`, `toDateString` on a string).
 - 196 tests, Larastan, Pint and build green.
 - Note: early in a month the projection is sensitive (one busy day 1 projects a big month), which is acceptable for a warning. |
+| 30 | 2026-12-06 | APPROVED | Uncommitted at review time. The `running_costs` config (droplet 297.000, Resend 0) and the card replace the break-even bar. `admin-panel.blade.php` shows the violet panel to app owners; the links appear only when `Gate::allows('admin')`, otherwise the 2FA hint. Mobile and admin badges are in. 198 tests, Larastan, Pint and build green. The owner's "menu not there" was data, not code: the local `emvi.dev@gmail.com` was still `customer`. The reviewer ran `hub:app-owner` locally; the owner must still turn on 2FA to see the links. |
 
 **Phase 1 — required fixes**
 
