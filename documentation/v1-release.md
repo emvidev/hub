@@ -2014,7 +2014,7 @@ All three show the same content. Only the layout and emphasis differ.
 4. [x] Commit all Phase 27 work. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ### Phase 28 — Pay for Pro online with DOKU Checkout
-**Status:** APPROVED (one fix below)
+**Status:** APPROVED
 
 **Why (owner decision, 2026-12-05):** upgrades to Pro are paid **online through DOKU**, not arranged by email. This replaces Phase 27's "Request upgrade" email flow.
 
@@ -2134,7 +2134,7 @@ All three show the same content. Only the layout and emphasis differ.
 - set the notification URL in the DOKU Back Office to `https://hub.emvi.dev/webhooks/doku`;
 - add the keys to the shared `.env`.
 
-**Phase 28 — fix (before committing Phase 28)**
+**Phase 28 — fix (before committing Phase 28)** — APPROVED
 
 1. [x] **Keep EMVI's payment records when a workspace or account is deleted.**
    - **Problem:** `plan_payments.workspace_id` cascades on delete, so deleting an account wipes EMVI's own sales records. Indonesian tax and company-records law requires keeping them for 10 years. The Privacy Policy now says Pro payment records are kept for 10 years, even after account deletion.
@@ -2245,6 +2245,7 @@ See "Phase 27 — fixes". |
 - The reviewer updated Terms section 7 and Privacy (DOKU as processor; payment-record retention).
 
 **Fix:** payment records must survive account deletion, see "Phase 28 — fix". |
+| 28 fix | 2026-12-06 | APPROVED | Commit `7a69c03` (Phase 28 and its fix together). `plan_payments.workspace_id` is nullable with `nullOnDelete`, with snapshots of `workspace_name`, `payer_name` and `payer_email`. Rows survive workspace deletion (tested). There's a monthly `hub:plans:prune-payments` for rows older than 10 years (tested), and they're not in the user export. 192 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 
