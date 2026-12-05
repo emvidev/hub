@@ -2248,7 +2248,22 @@ All three show the same content. Only the layout and emphasis differ.
 - [ ] MRR stays as in Phase 29: active Pro workspaces × 99.000.
 - [ ] Don't count DOKU fees as a cost. EMVI's price is the full IDR 99.000 (owner decision).
 
-#### C. Tests
+#### C. Admin menu that stands out (owner request)
+The Admin section already exists in the sidebar (Phase 29), but it looks like any other menu group and is hidden entirely when the app owner hasn't turned on 2FA. Make it easy to spot:
+- [ ] **Desktop sidebar:** keep the Admin group where it is (above Settings), but render it as a **highlighted panel**:
+  - a softly tinted background and border in a colour **different from the workspace brand colour**: a fixed "admin" accent, e.g. violet (`violet-50`/`violet-200` light, `violet-950`/`violet-800` dark);
+  - the header "Admin" with a small `shield` icon and an **"App owner"** badge;
+  - the same two links (Dashboard, Feedback), each with the usual active state inside the panel.
+- [ ] **Mobile "More" sheet:** the same tinted panel at the top of the sheet (not the bottom), and a small violet dot on the **More** tab while the user is an admin, so it's findable.
+- [ ] **App owner who doesn't pass the gate yet** (`isAppOwner()` but no 2FA or no verified email): show the same panel with one row, "Turn on two-factor login to open Admin", linking to Settings → Security. Don't show the admin links. Regular users never see the panel.
+- [ ] **Admin pages:** a thin violet top bar or badge "Admin" next to the page title, so it's always obvious you're in the admin area and not your own workspace.
+- [ ] **Tests:**
+  - the panel and badge render for an admin;
+  - an app owner without 2FA sees the "Turn on two-factor login" row and no admin links;
+  - a regular user sees no panel and no dot on More.
+  - Playwright screenshots of the sidebar panel and the More sheet, at 390 px and desktop, light and dark.
+
+#### D. Tests (costs card)
 - [ ] With the defaults:
   - 0 Pro → "3 more Pro subscribers" (297.000 / 99.000 = 3), and the Resend line says 7 (627.000 / 99.000 → 7);
   - 3 Pro → covered, "+IDR 0 / month" shown as covered;
