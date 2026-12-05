@@ -2,6 +2,7 @@
 
 use App\Jobs\DeleteAccountJob;
 use App\Jobs\ExportWorkspaceDataJob;
+use App\Actions\SendSetPasswordLink;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\CurrentWorkspace;
@@ -38,16 +39,20 @@ new #[Title('Data & account')] class extends Component
         $this->dispatch('notify', message: __('Your export is being prepared. We will email a download link to :email shortly.', ['email' => $user->email]));
     }
 
-    public function sendSetPasswordEmail(): void
+    public function sendSetPasswordEmail(SendSetPasswordLink $action): void
     {
         $user = Auth::user();
         if (! $user instanceof User) {
             abort(403);
         }
 
-        Password::sendResetLink(['email' => $user->email]);
+        $this->resetErrorBag('setPassword');
+        $result = $action->handle($user);
         $this->showDeleteModal = false;
-        $this->dispatch('notify', message: __('We sent a link to :email so you can set a password.', ['email' => $user->email]));
+        $this->dispatch('notify', message: $result['message']);
+        if (! $result['ok']) {
+            $this->addError('setPassword', $result['message']);
+        }
     }
 
     public function deleteAccount(): void

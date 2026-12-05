@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\SendSetPasswordLink;
 use App\Concerns\PasswordValidationRules;
 use App\Http\Controllers\SocialAuthController;
 use App\Models\SocialAccount;
@@ -170,12 +171,16 @@ new #[Title('Security settings')] class extends Component {
         $this->twoFactorEnabled = false;
     }
 
-    public function sendSetPasswordEmail(): void
+    public function sendSetPasswordEmail(SendSetPasswordLink $action): void
     {
         /** @var User $user */
         $user = Auth::user();
-        Password::sendResetLink(['email' => $user->email]);
-        $this->dispatch('notify', message: __('We sent a link to :email so you can set a password.', ['email' => $user->email]));
+        $this->resetErrorBag('setPassword');
+        $result = $action->handle($user);
+        $this->dispatch('notify', message: $result['message']);
+        if (! $result['ok']) {
+            $this->addError('setPassword', $result['message']);
+        }
     }
 
     public function disconnectSocialAccount(string $provider, ActivityLogger $activities): void
@@ -227,6 +232,9 @@ new #[Title('Security settings')] class extends Component {
                 <x-ui.button type="button" variant="primary" wire:click="sendSetPasswordEmail">
                     {{ __('Email me a set-password link') }}
                 </x-ui.button>
+                @error('setPassword')
+                    <p class="text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                @enderror
             </div>
         @else
             <form method="POST" wire:submit="updatePassword" class="space-y-6">

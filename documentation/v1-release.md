@@ -2315,18 +2315,20 @@ The Admin section already exists in the sidebar (Phase 29), but it looks like an
 **AG notes:** Added `User::canUseAdmin()` (allowing verified app owners without 2FA when `app()->environment('local')` while keeping 2FA required in `production`, `staging`, and `testing`), updated `Gate::define('admin', ...)`, replaced `admin-panel.blade.php` with `layouts/app/admin-switch.blade.php` directly below the sidebar header and at the top of the mobile More sheet, updated desktop sidebar & mobile More sheet for admin mode (`Dashboard` + `Feedback`), kept the mobile `More` violet dot and page `Admin` badges, updated `Phase30Test`, added `Phase31Test`, and captured Playwright screenshots in `storage/app/screenshots/`.
 
 ### Phase 32 — Small fix: "Email me a set-password link" must report the real result
-**Status:** NOT STARTED
+**Status:** APPROVED
 
 **Why:** found on production, 2026-12-06. `sendSetPasswordEmail()` in `settings/⚡security.blade.php` ignores the status returned by `Password::sendResetLink()` and always shows "We sent a link…". While production mail was broken, and when the request is throttled, the owner was told a link was sent when none was.
 
-- [ ] Use the returned status:
+- [x] Use the returned status:
   - `Password::RESET_LINK_SENT` → the existing message;
   - `Password::RESET_THROTTLED` → "Please wait a minute before asking for another link.";
   - anything else → "We couldn't send the link. Please try again or contact support@emvi.dev."
   - If sending throws (mail transport error), catch it, `report()` it, and show the "couldn't send" message instead of a 500.
-- [ ] Apply the same handling to any other `Password::sendResetLink` call that shows a success message without checking the status (e.g. the forgot-password page, if it's custom).
-- [ ] **Tests:** sent, throttled (two clicks in a row) and a mailer exception each show the right message; no false "sent".
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] Apply the same handling to any other `Password::sendResetLink` call that shows a success message without checking the status (e.g. the forgot-password page, if it's custom).
+- [x] **Tests:** sent, throttled (two clicks in a row) and a mailer exception each show the right message; no false "sent".
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**AG notes:** Extracted `App\Actions\SendSetPasswordLink` to check `Password::sendResetLink()` status (`RESET_LINK_SENT`, `RESET_THROTTLED`, fallback) and catch/report transport exceptions; wired it into both `settings/⚡security.blade.php` and `settings/⚡data.blade.php` (the only two `sendResetLink` callers in `app/` and `resources/`); added `tests/Feature/Phase32Test.php`.
 
 ## 10. Deviations (AG writes here)
 
@@ -2437,6 +2439,7 @@ See "Phase 27 — fixes". |
 - Note: early in a month the projection is sensitive (one busy day 1 projects a big month), which is acceptable for a warning. |
 | 30 | 2026-12-06 | APPROVED | Uncommitted at review time. The `running_costs` config (droplet 297.000, Resend 0) and the card replace the break-even bar. `admin-panel.blade.php` shows the violet panel to app owners; the links appear only when `Gate::allows('admin')`, otherwise the 2FA hint. Mobile and admin badges are in. 198 tests, Larastan, Pint and build green. The owner's "menu not there" was data, not code: the local `emvi.dev@gmail.com` was still `customer`. The reviewer ran `hub:app-owner` locally; the owner must still turn on 2FA to see the links. |
 | 31 | 2026-12-06 | APPROVED | Uncommitted at review time. `User::canUseAdmin()` (app owner + verified + (2FA or `local`)) is the single rule behind the `admin` gate. The new `admin-switch` partial replaces the Phase 30 panel (deleted), and admin mode shows only Dashboard and Feedback. 200 tests, Larastan, Pint and build green. |
+| 32 | 2026-12-06 | APPROVED | Uncommitted at review time. `SendSetPasswordLink` checks the `sendResetLink` status (sent, throttled, otherwise "couldn't send") and catches and reports transport errors. It's used by both callers (Security and Data settings), and the error also shows inline. 201 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 
