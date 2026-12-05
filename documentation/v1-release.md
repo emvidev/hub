@@ -2273,6 +2273,44 @@ The Admin section already exists in the sidebar (Phase 29), but it looks like an
 
 **AG notes:** Added `config/hub.php` `running_costs` (`HUB_COST_DROPLET_IDR=297000`, `HUB_COST_RESEND_IDR=0`) and `.env` templates; updated `UsageStatsCollector::collectAdminDashboard()` and `/admin` top card to "Does Hub pay for itself?" with covered/surplus/shortfall, breakdown, and Resend upgrade decision line; extracted shared violet `layouts/app/admin-panel.blade.php` with `App owner` badge, 2FA hint for incomplete app owners, top-of-More-sheet placement + violet dot on mobile More tab, and `Admin` badge on `/admin` and `/admin/feedback`; added `Phase30Test`, updated `Phase29Test`, and captured Playwright screenshots in `storage/app/screenshots/`.
 
+### Phase 31 — Workspace / Admin switch, and no 2FA for admin locally
+**Status:** NOT STARTED
+
+**Why (owner decisions, 2026-12-06):**
+- The Phase 30 Admin panel sits in the middle of the workspace menu. The owner picked placement **B: a Workspace / Admin switch** (mockup reviewed in the browser).
+- On the owner's local machine, admin must **not** require 2FA.
+
+**No migration, no new packages.**
+
+#### A. Admin gate: 2FA required except locally
+- [ ] The `admin` gate: app owner **and** verified email **and** (2FA confirmed **or** `app()->environment('local')`).
+  - Production, staging and **testing** still require 2FA, so the existing tests that prove 2FA is required keep passing unchanged.
+  - Put the rule in one place, e.g. `User::canUseAdmin()`, used by the gate.
+- [ ] The Phase 30 hint "Turn on two-factor login to open Admin" never appears locally.
+
+#### B. Desktop sidebar: Workspace / Admin switch
+- [ ] For users who pass the gate, directly **under the header** (workspace logo and name), show a segmented two-way switch: **Workspace** | **🛡 Admin** (shield icon; the Admin segment uses the violet admin accent from Phase 30).
+  - The active segment is white with a subtle shadow. Each segment is a link: Workspace → `dashboard`, Admin → `admin.dashboard`.
+  - On any `admin.*` route, Admin is active; everywhere else, Workspace is.
+- [ ] **In admin mode** (any `admin.*` route), the main menu shows only the admin items: **Dashboard**, **Feedback**.
+  - Footer stays: Settings, Feedback, account, log out.
+  - Keep the violet "Admin" badge by the page title (Phase 30).
+- [ ] **In workspace mode**, the normal workspace menu as before.
+  - **Remove the Phase 30 violet Admin panel** from the middle of the menu; the switch replaces it.
+- [ ] **App owners who don't pass the gate** (production without 2FA): show the switch with the Admin segment **dimmed**. Clicking it opens a small popover, "Turn on two-factor login to open Admin", with a link to Settings → Security.
+- [ ] Regular users never see the switch.
+
+#### C. Mobile
+- [ ] At the **top of the More sheet**, the same Workspace / Admin switch. In admin mode, the sheet lists Dashboard and Feedback first.
+- [ ] Keep the violet dot on the More tab for admins.
+- [ ] On admin pages, the bottom bar's "Home" goes to the workspace dashboard (a way back).
+
+#### D. Tests
+- [ ] **Gate:** in the `local` environment, an app owner without 2FA can open `/admin`; in `production` (`app()->detectEnvironment` / `$this->app['env']`), they get 404. A non-owner gets 404 everywhere.
+- [ ] **Sidebar:** an admin sees the switch with Workspace active on `/dashboard` and Admin active on `/admin` and `/admin/feedback`; in admin mode the workspace nav items aren't rendered; the old violet panel is gone; a dimmed Admin segment for an app owner without 2FA in production; regular users see no switch.
+- [ ] Playwright screenshots of the switch in both modes at desktop, and the More sheet at 390 px, light and dark.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
