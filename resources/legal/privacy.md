@@ -23,6 +23,8 @@ This Privacy Policy explains how **CV. EMVI Teknologi**, a limited partnership (
 
 **Invoices Hub creates for you:** if you turn on Hub invoices, we keep each invoice's number, dates and status, and a copy of the details printed on it (your business details, your client's name, address and contact person, what it's for, the amount and your payment instructions), so the invoice stays the same after it's issued. The PDF itself isn't stored; it's recreated from those details when it's downloaded or sent. We also record when, and by whom, Hub invoices were turned on.
 
+**Pro payments:** if you upgrade, the order number, amount, period, status, payment date and payment method type (for example "QRIS") DOKU reports back to us.
+
 **Feedback:** the text and screenshots you send through the Feedback page, plus the page you were on, your browser type, the Hub version, and, for feature requests, the time and version of the consent you accepted.
 
 **Technical data:** IP address, browser and device type, and pages requested, recorded in short-lived server and security logs and in error reports when something goes wrong.
@@ -46,6 +48,7 @@ We use a small number of trusted providers to run Hub. They may only use your da
 - **Resend** (United States): sending Hub's emails and reporting bounces.
 - **Laravel Nightwatch** (outside Indonesia): error and performance monitoring.
 - **Google and Apple** (outside Indonesia): sign-in, only if you choose "Continue with Google" or "Continue with Apple".
+- **DOKU** (PT Nusa Satu Inti Artha, Indonesia): processing your payment when you upgrade to Pro. We send DOKU your name, email, the amount and an order number. You enter your payment details on DOKU's page, not in Hub, so we never see or store your card or account details.
 
 We may also disclose data when required by Indonesian law or a valid order of a competent authority, or to protect the rights and safety of our users or the public. If EMVI is ever involved in a merger or sale, your data may be transferred to the new operator, which must keep protecting it as described here, and we'll tell you before that happens.
 
