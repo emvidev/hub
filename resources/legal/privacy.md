@@ -63,6 +63,7 @@ Hub's data is stored in Singapore, and some providers above process data in othe
 - **Server and security logs:** about 14 days.
 - **Data exports:** download links expire after 24 hours, and the files are deleted shortly after.
 - **Email records, invoices and feedback:** while your account exists, unless you delete them earlier.
+- **Pro payment records** (order number, amount, period, date, payment method type, and the name and email of the person who paid): for 10 years after the payment, because Indonesian tax and company-records law requires us to keep them, even if you delete your account. They're kept separately and used only for that purpose.
 
 ## 7. How we protect it
 
