@@ -320,6 +320,7 @@ A small `ActivityLogger` (or model method) records the events listed in section 
 - Every multi-record write in a DB transaction.
 - **Migrations (permanent from Phase 23):** never edit an existing migration. Every schema change must be a new migration (`php artisan make:migration`) with a working `down()`.
 - **Local database safety (permanent from Phase 23):** never wipe or reset the owner's local database without asking first (`migrate:fresh`, `migrate:refresh`, `migrate:reset`, `db:wipe`, or manual table drops). Use `php artisan migrate`; tests run on in-memory SQLite (`phpunit.xml`).
+- **The owner's local accounts (permanent from Phase 31):** never change the owner's own local accounts, in particular `emvi.dev@gmail.com`: not the user type, 2FA, password, email or workspace role. To try a scenario (e.g. "app owner without access"), use a test or a separate throwaway user. On 2026-12-06 `emvi.dev@gmail.com` was reverted to `customer` during Phase 31 work, which hid the admin switch from the owner.
 - **Hub is live (since 2026-12-04): production data must survive every deploy.**
   - The deploy runs only `php artisan migrate --force`, which applies new migrations. `migrate:fresh`, `refresh`, `reset` and `db:wipe` are blocked in production (`DB::prohibitDestructiveCommands`). Never ask the owner to rebuild the production database again.
   - Migrations are **additive by default**: new tables, new nullable columns (or columns with a default), new indexes.
@@ -2274,7 +2275,7 @@ The Admin section already exists in the sidebar (Phase 29), but it looks like an
 **AG notes:** Added `config/hub.php` `running_costs` (`HUB_COST_DROPLET_IDR=297000`, `HUB_COST_RESEND_IDR=0`) and `.env` templates; updated `UsageStatsCollector::collectAdminDashboard()` and `/admin` top card to "Does Hub pay for itself?" with covered/surplus/shortfall, breakdown, and Resend upgrade decision line; extracted shared violet `layouts/app/admin-panel.blade.php` with `App owner` badge, 2FA hint for incomplete app owners, top-of-More-sheet placement + violet dot on mobile More tab, and `Admin` badge on `/admin` and `/admin/feedback`; added `Phase30Test`, updated `Phase29Test`, and captured Playwright screenshots in `storage/app/screenshots/`.
 
 ### Phase 31 — Workspace / Admin switch, and no 2FA for admin locally
-**Status:** NOT STARTED
+**Status:** APPROVED
 
 **Why (owner decisions, 2026-12-06):**
 - The Phase 30 Admin panel sits in the middle of the workspace menu. The owner picked placement **B: a Workspace / Admin switch** (mockup reviewed in the browser).
@@ -2283,33 +2284,35 @@ The Admin section already exists in the sidebar (Phase 29), but it looks like an
 **No migration, no new packages.**
 
 #### A. Admin gate: 2FA required except locally
-- [ ] The `admin` gate: app owner **and** verified email **and** (2FA confirmed **or** `app()->environment('local')`).
+- [x] The `admin` gate: app owner **and** verified email **and** (2FA confirmed **or** `app()->environment('local')`).
   - Production, staging and **testing** still require 2FA, so the existing tests that prove 2FA is required keep passing unchanged.
   - Put the rule in one place, e.g. `User::canUseAdmin()`, used by the gate.
-- [ ] The Phase 30 hint "Turn on two-factor login to open Admin" never appears locally.
+- [x] The Phase 30 hint "Turn on two-factor login to open Admin" never appears locally.
 
 #### B. Desktop sidebar: Workspace / Admin switch
-- [ ] For users who pass the gate, directly **under the header** (workspace logo and name), show a segmented two-way switch: **Workspace** | **🛡 Admin** (shield icon; the Admin segment uses the violet admin accent from Phase 30).
+- [x] For users who pass the gate, directly **under the header** (workspace logo and name), show a segmented two-way switch: **Workspace** | **🛡 Admin** (shield icon; the Admin segment uses the violet admin accent from Phase 30).
   - The active segment is white with a subtle shadow. Each segment is a link: Workspace → `dashboard`, Admin → `admin.dashboard`.
   - On any `admin.*` route, Admin is active; everywhere else, Workspace is.
-- [ ] **In admin mode** (any `admin.*` route), the main menu shows only the admin items: **Dashboard**, **Feedback**.
+- [x] **In admin mode** (any `admin.*` route), the main menu shows only the admin items: **Dashboard**, **Feedback**.
   - Footer stays: Settings, Feedback, account, log out.
   - Keep the violet "Admin" badge by the page title (Phase 30).
-- [ ] **In workspace mode**, the normal workspace menu as before.
+- [x] **In workspace mode**, the normal workspace menu as before.
   - **Remove the Phase 30 violet Admin panel** from the middle of the menu; the switch replaces it.
-- [ ] **App owners who don't pass the gate** (production without 2FA): show the switch with the Admin segment **dimmed**. Clicking it opens a small popover, "Turn on two-factor login to open Admin", with a link to Settings → Security.
-- [ ] Regular users never see the switch.
+- [x] **App owners who don't pass the gate** (production without 2FA): show the switch with the Admin segment **dimmed**. Clicking it opens a small popover, "Turn on two-factor login to open Admin", with a link to Settings → Security.
+- [x] Regular users never see the switch.
 
 #### C. Mobile
-- [ ] At the **top of the More sheet**, the same Workspace / Admin switch. In admin mode, the sheet lists Dashboard and Feedback first.
-- [ ] Keep the violet dot on the More tab for admins.
-- [ ] On admin pages, the bottom bar's "Home" goes to the workspace dashboard (a way back).
+- [x] At the **top of the More sheet**, the same Workspace / Admin switch. In admin mode, the sheet lists Dashboard and Feedback first.
+- [x] Keep the violet dot on the More tab for admins.
+- [x] On admin pages, the bottom bar's "Home" goes to the workspace dashboard (a way back).
 
 #### D. Tests
-- [ ] **Gate:** in the `local` environment, an app owner without 2FA can open `/admin`; in `production` (`app()->detectEnvironment` / `$this->app['env']`), they get 404. A non-owner gets 404 everywhere.
-- [ ] **Sidebar:** an admin sees the switch with Workspace active on `/dashboard` and Admin active on `/admin` and `/admin/feedback`; in admin mode the workspace nav items aren't rendered; the old violet panel is gone; a dimmed Admin segment for an app owner without 2FA in production; regular users see no switch.
-- [ ] Playwright screenshots of the switch in both modes at desktop, and the More sheet at 390 px, light and dark.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] **Gate:** in the `local` environment, an app owner without 2FA can open `/admin`; in `production` (`app()->detectEnvironment` / `$this->app['env']`), they get 404. A non-owner gets 404 everywhere.
+- [x] **Sidebar:** an admin sees the switch with Workspace active on `/dashboard` and Admin active on `/admin` and `/admin/feedback`; in admin mode the workspace nav items aren't rendered; the old violet panel is gone; a dimmed Admin segment for an app owner without 2FA in production; regular users see no switch.
+- [x] Playwright screenshots of the switch in both modes at desktop, and the More sheet at 390 px, light and dark.
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**AG notes:** Added `User::canUseAdmin()` (allowing verified app owners without 2FA when `app()->environment('local')` while keeping 2FA required in `production`, `staging`, and `testing`), updated `Gate::define('admin', ...)`, replaced `admin-panel.blade.php` with `layouts/app/admin-switch.blade.php` directly below the sidebar header and at the top of the mobile More sheet, updated desktop sidebar & mobile More sheet for admin mode (`Dashboard` + `Feedback`), kept the mobile `More` violet dot and page `Admin` badges, updated `Phase30Test`, added `Phase31Test`, and captured Playwright screenshots in `storage/app/screenshots/`.
 
 ## 10. Deviations (AG writes here)
 
@@ -2419,6 +2422,7 @@ See "Phase 27 — fixes". |
 - 196 tests, Larastan, Pint and build green.
 - Note: early in a month the projection is sensitive (one busy day 1 projects a big month), which is acceptable for a warning. |
 | 30 | 2026-12-06 | APPROVED | Uncommitted at review time. The `running_costs` config (droplet 297.000, Resend 0) and the card replace the break-even bar. `admin-panel.blade.php` shows the violet panel to app owners; the links appear only when `Gate::allows('admin')`, otherwise the 2FA hint. Mobile and admin badges are in. 198 tests, Larastan, Pint and build green. The owner's "menu not there" was data, not code: the local `emvi.dev@gmail.com` was still `customer`. The reviewer ran `hub:app-owner` locally; the owner must still turn on 2FA to see the links. |
+| 31 | 2026-12-06 | APPROVED | Uncommitted at review time. `User::canUseAdmin()` (app owner + verified + (2FA or `local`)) is the single rule behind the `admin` gate. The new `admin-switch` partial replaces the Phase 30 panel (deleted), and admin mode shows only Dashboard and Feedback. 200 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 

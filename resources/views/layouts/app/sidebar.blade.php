@@ -14,7 +14,8 @@
                 default => null,
             };
             $mobileTitle = $title ?? ($isHome ? ($sidebarWorkspace?->name ?? __('Dashboard')) : config('app.name', 'Hub'));
-            $isMoreActive = request()->routeIs(['catalog.*', 'workspace.settings', 'settings.reminders', 'settings.invoices*', 'settings.plan*', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit', 'feedback.*']);
+            $inAdminMode = request()->routeIs('admin.*');
+            $isMoreActive = request()->routeIs(['admin.*', 'catalog.*', 'workspace.settings', 'settings.reminders', 'settings.invoices*', 'settings.plan*', 'settings.data', 'profile.edit', 'security.edit', 'appearance.edit', 'feedback.*']);
         @endphp
 
         <div x-data="{ moreOpen: false }" class="min-h-screen lg:flex">
@@ -34,33 +35,57 @@
                     @endif
                 </div>
 
+                @if (auth()->user()?->isAppOwner() || \Illuminate\Support\Facades\Gate::allows('admin'))
+                    <div class="px-3.5 pt-3">
+                        @include('layouts.app.admin-switch', ['mobile' => false])
+                    </div>
+                @endif
+
                 <nav class="flex flex-1 flex-col overflow-y-auto p-3.5" aria-label="{{ __('Main navigation') }}">
                     <div class="space-y-1">
-                        @foreach ([
-                            ['dashboard', 'dashboard', 'Home', 'house'],
-                            ['purchases.index', 'purchases.*', 'Purchases', 'file-lines'],
-                            ['clients.index', 'clients.*', 'Clients', 'users'],
-                            ['catalog.index', 'catalog.*', 'Catalog', 'tag'],
-                        ] as [$route, $activeRoute, $label, $icon])
-                            @php $active = request()->routeIs($activeRoute); @endphp
-                            <a
-                                href="{{ route($route) }}"
-                                wire:navigate
-                                @if ($active) aria-current="page" @endif
-                                @class([
-                                    'flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150',
-                                    'bg-surface-subtle font-semibold text-ink' => $active,
-                                    'text-ink-muted hover:bg-surface-subtle hover:text-ink' => ! $active,
-                                ])
-                            >
-                                <x-ui.icon :name="$icon" class="mr-3 w-4 text-center" />
-                                <span>{{ __($label) }}</span>
-                            </a>
-                        @endforeach
-                    </div>
-
-                    <div class="pt-2">
-                        @include('layouts.app.admin-panel', ['mobile' => false])
+                        @if ($inAdminMode)
+                            @foreach ([
+                                ['admin.dashboard', 'admin.dashboard', 'Dashboard', 'shield'],
+                                ['admin.feedback', 'admin.feedback', 'Feedback', 'inbox'],
+                            ] as [$route, $activeRoute, $label, $icon])
+                                @php $active = request()->routeIs($activeRoute); @endphp
+                                <a
+                                    href="{{ route($route) }}"
+                                    wire:navigate
+                                    @if ($active) aria-current="page" @endif
+                                    @class([
+                                        'flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150',
+                                        'bg-violet-50 font-semibold text-violet-900 dark:bg-violet-950/60 dark:text-violet-100' => $active,
+                                        'text-ink-muted hover:bg-surface-subtle hover:text-ink' => ! $active,
+                                    ])
+                                >
+                                    <x-ui.icon :name="$icon" class="mr-3 w-4 text-center" />
+                                    <span>{{ __($label) }}</span>
+                                </a>
+                            @endforeach
+                        @else
+                            @foreach ([
+                                ['dashboard', 'dashboard', 'Home', 'house'],
+                                ['purchases.index', 'purchases.*', 'Purchases', 'file-lines'],
+                                ['clients.index', 'clients.*', 'Clients', 'users'],
+                                ['catalog.index', 'catalog.*', 'Catalog', 'tag'],
+                            ] as [$route, $activeRoute, $label, $icon])
+                                @php $active = request()->routeIs($activeRoute); @endphp
+                                <a
+                                    href="{{ route($route) }}"
+                                    wire:navigate
+                                    @if ($active) aria-current="page" @endif
+                                    @class([
+                                        'flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-150',
+                                        'bg-surface-subtle font-semibold text-ink' => $active,
+                                        'text-ink-muted hover:bg-surface-subtle hover:text-ink' => ! $active,
+                                    ])
+                                >
+                                    <x-ui.icon :name="$icon" class="mr-3 w-4 text-center" />
+                                    <span>{{ __($label) }}</span>
+                                </a>
+                            @endforeach
+                        @endif
                     </div>
 
                     <div class="mt-auto space-y-1 border-t border-border-subtle pt-3">
@@ -257,8 +282,18 @@
                 <div class="relative z-10 w-full rounded-t-sheet border-t border-border-subtle bg-surface px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet">
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 dark:bg-zinc-700" aria-hidden="true"></div>
                     <div class="space-y-2">
-                        @include('layouts.app.admin-panel', ['mobile' => true])
+                        @include('layouts.app.admin-switch', ['mobile' => true])
                         <div class="space-y-1">
+                            @if ($inAdminMode && \Illuminate\Support\Facades\Gate::allows('admin'))
+                                <a href="{{ route('admin.dashboard') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-violet-800 hover:bg-violet-50 dark:text-violet-200 dark:hover:bg-violet-950/50">
+                                    <x-ui.icon name="shield" class="w-4 text-center" />
+                                    <span>{{ __('Dashboard') }}</span>
+                                </a>
+                                <a href="{{ route('admin.feedback') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-violet-800 hover:bg-violet-50 dark:text-violet-200 dark:hover:bg-violet-950/50">
+                                    <x-ui.icon name="inbox" class="w-4 text-center" />
+                                    <span>{{ __('Feedback') }}</span>
+                                </a>
+                            @endif
                             <a href="{{ route('catalog.index') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">
                                 <x-ui.icon name="tag" class="w-4 text-center text-ink-muted" />
                                 <span>{{ __('Catalog') }}</span>

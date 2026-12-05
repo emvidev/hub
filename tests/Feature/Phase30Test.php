@@ -28,37 +28,38 @@ function createPhase30User(bool $appOwner = false, bool $twoFactor = false): arr
 it('renders the highlighted Admin panel, App owner badge, More dot, and Admin page badges only for admins and shows 2FA hint when incomplete', function (): void {
     Cache::flush();
 
-    // Regular user: no panel, no dot
+    // Regular user: no switch, no dot
     [$regular, $regularWs] = createPhase30User(appOwner: false, twoFactor: true);
     $this->actingAs($regular);
     app(CurrentWorkspace::class)->set($regularWs);
 
     $this->get(route('dashboard'))
         ->assertOk()
-        ->assertDontSee('App owner')
+        ->assertDontSee('Workspace or Admin mode')
         ->assertDontSee('data-admin-dot', false)
         ->assertDontSee('Turn on two-factor login to open Admin');
 
-    // App owner without 2FA: sees panel + 2FA hint, no admin links, no More dot
+    // App owner without 2FA: sees dimmed switch + 2FA hint, no admin links, no More dot
     [$no2faOwner, $no2faWs] = createPhase30User(appOwner: true, twoFactor: false);
     $this->actingAs($no2faOwner);
     app(CurrentWorkspace::class)->set($no2faWs);
 
     $this->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('App owner')
+        ->assertSee('Workspace or Admin mode')
+        ->assertSee('data-admin-dimmed', false)
         ->assertSee('Turn on two-factor login to open Admin')
         ->assertDontSee('data-admin-dot', false)
         ->assertDontSee(route('admin.dashboard'));
 
-    // Full admin: sees panel, App owner badge, More dot, admin links, and Admin badge on admin pages
+    // Full admin: sees switch, More dot, admin links, and Admin badge on admin pages
     [$admin, $adminWs] = createPhase30User(appOwner: true, twoFactor: true);
     $this->actingAs($admin);
     app(CurrentWorkspace::class)->set($adminWs);
 
     $this->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('App owner')
+        ->assertSee('Workspace or Admin mode')
         ->assertSee('data-admin-dot', false)
         ->assertDontSee('Turn on two-factor login to open Admin');
 

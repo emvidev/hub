@@ -69,6 +69,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->type === UserType::AppOwner;
     }
 
+    public function canUseAdmin(): bool
+    {
+        return $this->isAppOwner()
+            && $this->hasVerifiedEmail()
+            && ($this->two_factor_confirmed_at !== null || app()->environment('local'));
+    }
+
     public function hasPassword(): bool
     {
         return is_string($this->password) && $this->password !== '';
