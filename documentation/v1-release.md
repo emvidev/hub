@@ -2036,7 +2036,15 @@ All three show the same content. Only the layout and emphasis differ.
   - <https://jokul.doku.com/docs/docs/http-notification/http-notification-best-practice/>
 
 #### A. Config
-- [ ] `config/services.php` → `doku`: `client_id`, `secret_key`, `base_url`. The base URL is `https://api-sandbox.doku.com` when `DOKU_ENV=sandbox` and `https://api.doku.com` when `DOKU_ENV=production`. Also add the env names (empty) to `.env.example` and `.env.production.example`.
+- [ ] `config/services.php` → `doku`, using the **owner's env names** (already in the local `.env`):
+  - `DOKU_MODE`: `sandbox` or `production`;
+  - `DOKU_SANDBOX_CLIENT_ID` and `DOKU_SANDBOX_SECRET_KEY`;
+  - `DOKU_LIVE_CLIENT_ID` and `DOKU_LIVE_SECRET_KEY`.
+  - The config resolves **one** `client_id` and `secret_key` pair from `DOKU_MODE`: the sandbox pair with `https://api-sandbox.doku.com`, or the live pair with `https://api.doku.com`. Code only reads the resolved `services.doku.client_id`, `secret_key` and `base_url`.
+  - Ignore `DOKU_SIMULATOR_ENABLED`; it isn't used.
+  - Add the names, with empty values, to `.env.example` and `.env.production.example`.
+  - Tests must never call DOKU: use `Http::fake` and `Http::preventStrayRequests()`.
+  - The reviewer verified the sandbox credentials on 2026-12-05 with a signed status request: the signature was accepted (`data_not_found`), and a wrong key got `invalid_signature`.
 - [ ] If DOKU isn't configured, the Plan tab shows "Online payment is temporarily unavailable. Contact support@emvi.dev." and no pay button. Hub must never crash because DOKU settings are missing.
 
 #### B. Data (new migration)
