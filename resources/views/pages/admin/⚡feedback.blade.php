@@ -189,7 +189,7 @@ new #[Title('Feedback Inbox')] class extends Component
 };
 ?>
 
-<div class="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6 lg:p-8">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <div class="flex items-center gap-2.5">

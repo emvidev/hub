@@ -44,7 +44,7 @@ new #[Title('Admin Dashboard')] class extends Component
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <div class="flex items-center gap-2.5">
-                <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('Admin dashboard') }}</h1>
+                <x-ui.heading size="xl" level="1">{{ __('Admin dashboard') }}</x-ui.heading>
                 <span class="inline-flex items-center rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
                     {{ __('Admin') }}
                 </span>

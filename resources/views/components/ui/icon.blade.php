@@ -70,4 +70,4 @@
     };
 @endphp
 
-<i class="fa-solid {{ $iconClass }} {{ $class }}" aria-hidden="true"></i>
+<i {{ $attributes->merge(['aria-hidden' => 'true'])->class(["fa-solid {$iconClass} {$class}"]) }}></i>

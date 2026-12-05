@@ -136,7 +136,9 @@
                                 class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors duration-100"
                             >
                                 <span class="truncate" x-text="option.label"></span>
-                                <x-ui.icon name="check" x-show="String(option.value) === String(value ?? '')" class="shrink-0 text-xs text-indigo-600 dark:text-indigo-400" />
+                                <span x-show="String(option.value) === String(value ?? '')" class="shrink-0 text-xs text-indigo-600 dark:text-indigo-400">
+                                    <x-ui.icon name="check" />
+                                </span>
                             </button>
                         </li>
                     </template>
