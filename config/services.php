@@ -47,4 +47,17 @@ return [
         ],
     ],
 
+    'doku' => [
+        'mode' => env('DOKU_MODE', 'sandbox'),
+        'client_id' => env('DOKU_MODE', 'sandbox') === 'production'
+            ? env('DOKU_LIVE_CLIENT_ID')
+            : env('DOKU_SANDBOX_CLIENT_ID'),
+        'secret_key' => env('DOKU_MODE', 'sandbox') === 'production'
+            ? env('DOKU_LIVE_SECRET_KEY')
+            : env('DOKU_SANDBOX_SECRET_KEY'),
+        'base_url' => env('DOKU_MODE', 'sandbox') === 'production'
+            ? 'https://api.doku.com'
+            : 'https://api-sandbox.doku.com',
+    ],
+
 ];

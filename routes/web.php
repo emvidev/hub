@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DokuWebhookController;
 use App\Http\Controllers\ResendWebhookController;
 use App\Http\Controllers\SocialAuthController;
 use App\Models\Feedback;
@@ -87,6 +88,7 @@ Route::view('about', 'pages.about')->name('about');
 Route::view('terms', 'pages.legal.terms')->name('terms');
 Route::view('privacy', 'pages.legal.privacy')->name('privacy');
 Route::post('webhooks/resend', ResendWebhookController::class)->name('webhooks.resend');
+Route::post('webhooks/doku', DokuWebhookController::class)->name('webhooks.doku');
 
 Route::middleware('throttle:social-auth')->group(function (): void {
     Route::get('auth/{provider}/redirect', [SocialAuthController::class, 'redirect'])->name('auth.social.redirect');

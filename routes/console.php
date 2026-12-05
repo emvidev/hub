@@ -2,6 +2,7 @@
 
 use App\Enums\UserType;
 use App\Mail\AdminUsageReportMail;
+use App\Models\PlanPayment;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\ChargeGenerator;
@@ -37,6 +38,17 @@ Artisan::command('hub:generate-charges', function (ChargeGenerator $generator, C
 
 Schedule::command('hub:generate-charges')->hourly()->withoutOverlapping()->onOneServer();
 Schedule::command('hub:plans:check')->daily()->withoutOverlapping()->onOneServer();
+Schedule::command('hub:plans:reconcile')->everyTenMinutes()->withoutOverlapping()->onOneServer();
+
+Artisan::command('hub:plans:prune-payments', function (): void {
+    $deleted = PlanPayment::query()
+        ->where('created_at', '<', CarbonImmutable::now()->subYears(10))
+        ->delete();
+
+    $this->info("Pruned {$deleted} plan payment(s).");
+})->purpose('Delete Pro payment records older than 10 years');
+
+Schedule::command('hub:plans:prune-payments')->monthly()->withoutOverlapping()->onOneServer();
 
 Artisan::command('hub:send-emails', function (EmailDispatcher $dispatcher, CurrentWorkspace $currentWorkspace): void {
     $queued = 0;

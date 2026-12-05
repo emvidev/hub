@@ -1,24 +1,42 @@
 <?php
 
-use App\Mail\UpgradeRequestMail;
+use App\Models\PlanPayment;
 use App\Models\User;
 use App\Models\Workspace;
-use App\Services\ActivityLogger;
 use App\Services\CurrentWorkspace;
+use App\Services\DokuClient;
 use App\Services\PlanEntitlements;
 use App\Support\ActionRateLimiter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 new #[Title('Plan')] class extends Component
 {
-    public bool $showConfirmModal = false;
+    #[Url(as: 'payment')]
+    public ?string $paymentId = null;
 
-    public bool $upgradeRequested = false;
+    public bool $showCheckoutModal = false;
+
+    public int $selectedMonths = 1;
+
+    public int $pollStartedAt = 0;
+
+    public bool $pollTimedOut = false;
+
+    public function mount(): void
+    {
+        if ($this->paymentId !== null && $this->paymentId !== '') {
+            $payment = $this->returnedPayment();
+            if ($payment->status === PlanPayment::STATUS_PENDING) {
+                $this->pollStartedAt = now()->timestamp;
+            }
+        }
+    }
 
     #[Computed]
     public function canManage(): bool
@@ -40,16 +58,44 @@ new #[Title('Plan')] class extends Component
     }
 
     #[Computed]
-    public function showRenewButton(): bool
+    public function dokuConfigured(): bool
     {
-        $workspace = $this->workspace();
-        if (! $workspace->isPro() || $workspace->plan_expires_at === null) {
-            return false;
+        return app(DokuClient::class)->isConfigured();
+    }
+
+    #[Computed]
+    public function returnedPayment(): ?PlanPayment
+    {
+        if ($this->paymentId === null || $this->paymentId === '') {
+            return null;
         }
 
-        $expiryLocal = CarbonImmutable::instance($workspace->plan_expires_at)->timezone($workspace->timezone);
+        return PlanPayment::query()
+            ->where('workspace_id', $this->workspace()->id)
+            ->findOrFail($this->paymentId);
+    }
 
-        return $expiryLocal->lte($workspace->today()->addDays(7));
+    #[Computed]
+    public function previewTotalIdr(): int
+    {
+        $months = in_array($this->selectedMonths, [1, 3, 12], true) ? $this->selectedMonths : 1;
+
+        return $months * (int) config('plans.pro.price_idr', 99000);
+    }
+
+    #[Computed]
+    public function previewActiveUntil(): string
+    {
+        $workspace = $this->workspace();
+        $months = in_array($this->selectedMonths, [1, 3, 12], true) ? $this->selectedMonths : 1;
+
+        $base = ($workspace->plan === 'pro' && $workspace->plan_expires_at !== null && CarbonImmutable::parse($workspace->plan_expires_at)->isFuture())
+            ? CarbonImmutable::parse($workspace->plan_expires_at)
+            : CarbonImmutable::now();
+
+        return $base->addMonthsNoOverflow($months)
+            ->timezone($workspace->timezone)
+            ->format('M j, Y');
     }
 
     /**
@@ -69,51 +115,102 @@ new #[Title('Plan')] class extends Component
         ];
     }
 
-    public function openConfirmModal(): void
+    public function openCheckoutModal(): void
     {
         abort_unless($this->canManage(), 403);
+        abort_unless($this->dokuConfigured(), 404);
         $this->resetValidation();
-        $this->showConfirmModal = true;
+        $this->showCheckoutModal = true;
     }
 
-    public function requestUpgrade(ActivityLogger $activities): void
+    public function pollPayment(): void
+    {
+        $payment = $this->returnedPayment();
+        if (! $payment instanceof PlanPayment || $payment->status !== PlanPayment::STATUS_PENDING) {
+            return;
+        }
+
+        if ($this->pollStartedAt > 0 && (now()->timestamp - $this->pollStartedAt) >= 120) {
+            $this->pollTimedOut = true;
+        }
+    }
+
+    public function startPayment(DokuClient $doku): void
     {
         abort_unless($this->canManage(), 403);
 
-        $workspace = $this->workspace();
-        $requester = Auth::user();
-        if (! $requester instanceof User) {
-            abort(403);
-        }
-
-        $retryAfter = ActionRateLimiter::hitOrFail('plan-upgrade', $workspace->id, 3, 86400);
-        if ($retryAfter !== null) {
-            $minutes = ActionRateLimiter::minutesRemaining($retryAfter);
-            $this->showConfirmModal = false;
-            $this->addError('upgrade', trans_choice('Too many upgrade requests today. Please try again in :count minute.|Too many upgrade requests today. Please try again in :count minutes.', $minutes, ['count' => $minutes]));
+        if (! $doku->isConfigured()) {
+            $this->showCheckoutModal = false;
+            $this->addError('payment', __('Online payment is temporarily unavailable. Contact support@emvi.dev.'));
 
             return;
         }
 
-        $usage = $this->usage();
-        $adminEmail = (string) config('hub.admin_email');
-
-        if ($adminEmail !== '') {
-            Mail::to($adminEmail)->send(new UpgradeRequestMail(
-                workspace: $workspace,
-                requester: $requester,
-                usage: $usage,
-                requestedAtDate: $workspace->today()->format('M j, Y'),
-            ));
-        }
-
-        $activities->log($workspace, $workspace, 'plan.upgrade_requested', $requester, [
-            'usage' => $usage,
+        $this->validate([
+            'selectedMonths' => ['required', 'integer', 'in:1,3,12'],
         ]);
 
-        $this->showConfirmModal = false;
-        $this->upgradeRequested = true;
-        $this->dispatch('notify', message: __("Thanks! We'll email you payment details within 1 business day."));
+        $workspace = $this->workspace();
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        $retryAfter = ActionRateLimiter::hitOrFail('plan-payment', $workspace->id, 10, 3600);
+        if ($retryAfter !== null) {
+            $minutes = ActionRateLimiter::minutesRemaining($retryAfter);
+            $this->showCheckoutModal = false;
+            $this->addError('payment', trans_choice('Too many payment attempts. Please try again in :count minute.|Too many payment attempts. Please try again in :count minutes.', $minutes, ['count' => $minutes]));
+
+            return;
+        }
+
+        $existingPending = PlanPayment::query()
+            ->where('workspace_id', $workspace->id)
+            ->where('status', PlanPayment::STATUS_PENDING)
+            ->where('months', $this->selectedMonths)
+            ->where('expires_at', '>', CarbonImmutable::now())
+            ->whereNotNull('payment_url')
+            ->latest('created_at')
+            ->first();
+
+        if ($existingPending instanceof PlanPayment && is_string($existingPending->payment_url) && $existingPending->payment_url !== '') {
+            $this->redirect($existingPending->payment_url, navigate: false);
+
+            return;
+        }
+
+        $pricePerMonth = (int) config('plans.pro.price_idr', 99000);
+        $payment = PlanPayment::create([
+            'workspace_id' => $workspace->id,
+            'user_id' => $user->id,
+            'workspace_name' => $workspace->name,
+            'payer_name' => $user->name,
+            'payer_email' => $user->email,
+            'order_number' => 'HUBPRO-'.(string) Str::ulid(),
+            'months' => $this->selectedMonths,
+            'amount_idr' => $this->selectedMonths * $pricePerMonth,
+            'status' => PlanPayment::STATUS_PENDING,
+            'expires_at' => CarbonImmutable::now()->addMinutes(60),
+        ]);
+
+        try {
+            $checkout = $doku->createCheckoutPayment($payment, $user);
+        } catch (Throwable $e) {
+            report($e);
+            $payment->update(['status' => PlanPayment::STATUS_FAILED]);
+            $this->showCheckoutModal = false;
+            $this->addError('payment', __("Couldn't start the payment. Please try again."));
+
+            return;
+        }
+
+        $payment->update([
+            'payment_url' => $checkout['payment_url'],
+            'expires_at' => $checkout['expires_at'],
+        ]);
+
+        $this->redirect($checkout['payment_url'], navigate: false);
     }
 
     public function workspace(): Workspace
@@ -126,15 +223,46 @@ new #[Title('Plan')] class extends Component
 <section class="w-full">
     <x-pages::settings.layout :heading="__('Plan')" :subheading="__('See your current plan, monthly usage, and what Pro includes.')">
         <div class="space-y-6">
-            @error('upgrade')
-                <x-ui.callout color="amber" :heading="__('Daily limit reached')">
+            @error('payment')
+                <x-ui.callout color="amber" :heading="__('Payment unavailable')">
                     {{ $message }}
                 </x-ui.callout>
             @enderror
 
-            @if ($upgradeRequested)
-                <x-ui.callout color="blue" :heading="__('Request received')">
-                    {{ __("Thanks! We'll email you payment details within 1 business day.") }}
+            @if ($this->returnedPayment !== null)
+                @php($returned = $this->returnedPayment)
+                @if ($returned->status === \App\Models\PlanPayment::STATUS_PAID)
+                    @php($proDate = ($returned->pro_until ?? $this->workspace()->plan_expires_at)?->timezone($this->workspace()->timezone)->format('M j, Y'))
+                    <x-ui.callout color="blue" :heading="__('Payment confirmed')">
+                        {{ __("You're on Pro until :date. Thank you!", ['date' => $proDate ?? '—']) }}
+                    </x-ui.callout>
+                @elseif ($returned->status === \App\Models\PlanPayment::STATUS_PENDING)
+                    <div @if (! $pollTimedOut) wire:poll.3s="pollPayment" @endif>
+                        <x-ui.callout color="amber" :heading="__('Confirming payment')">
+                            @if ($pollTimedOut)
+                                {{ __("We'll email you as soon as it's confirmed.") }}
+                            @else
+                                {{ __('Waiting for DOKU to confirm your payment…') }}
+                            @endif
+                        </x-ui.callout>
+                    </div>
+                @else
+                    <x-ui.callout color="red" :heading="__('Payment incomplete')">
+                        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <span>{{ __("Payment didn't go through.") }}</span>
+                            @if ($this->canManage && $this->dokuConfigured)
+                                <x-ui.button type="button" size="sm" variant="secondary" wire:click="openCheckoutModal">
+                                    {{ __('Try again') }}
+                                </x-ui.button>
+                            @endif
+                        </div>
+                    </x-ui.callout>
+                @endif
+            @endif
+
+            @if (! $this->dokuConfigured)
+                <x-ui.callout color="neutral" :heading="__('Online payment unavailable')">
+                    {{ __('Online payment is temporarily unavailable. Contact support@emvi.dev.') }}
                 </x-ui.callout>
             @endif
 
@@ -160,9 +288,9 @@ new #[Title('Plan')] class extends Component
                     @endif
                 </div>
 
-                @if ($this->canManage && (! $this->isPro || $this->showRenewButton))
-                    <x-ui.button type="button" variant="primary" class="shrink-0" wire:click="openConfirmModal">
-                        {{ $this->isPro ? __('Renew') : __('Request upgrade to Pro') }}
+                @if ($this->canManage && $this->dokuConfigured)
+                    <x-ui.button type="button" variant="primary" class="shrink-0" wire:click="openCheckoutModal">
+                        {{ $this->isPro ? __('Renew Pro') : __('Upgrade to Pro') }}
                     </x-ui.button>
                 @endif
             </div>
@@ -240,7 +368,6 @@ new #[Title('Plan')] class extends Component
                                 __('WhatsApp reminders'),
                                 __('Send from your own email domain'),
                                 __('Team members'),
-                                __('Pay online (DOKU)'),
                             ] as $soonFeature)
                                 <tr>
                                     <td class="px-4 py-3 font-medium text-ink">{{ $soonFeature }}</td>
@@ -253,33 +380,64 @@ new #[Title('Plan')] class extends Component
                         </tbody>
                     </table>
                 </div>
-
-                <p class="text-xs text-ink-muted">
-                    {{ __("Online payment is coming soon. For now we'll send you payment details by email.") }}
-                </p>
             </div>
         </div>
 
-        <x-ui.modal wire:model="showConfirmModal" :flush="true" class="max-w-md">
+        @if ($this->canManage && $this->dokuConfigured)
+            <x-ui.modal wire:model="showCheckoutModal" :flush="true" class="max-w-md">
             <div class="flex min-h-0 flex-1 flex-col">
                 <div class="shrink-0 border-b border-border-subtle px-6 py-4">
-                    <x-ui.heading size="lg">{{ $this->isPro ? __('Renew Pro plan') : __('Request upgrade to Pro') }}</x-ui.heading>
+                    <x-ui.heading size="lg">{{ $this->isPro ? __('Renew Pro') : __('Upgrade to Pro') }}</x-ui.heading>
                     <x-ui.text class="mt-0.5 text-xs text-ink-muted">
-                        {{ __('IDR 99.000 / month · manual bank transfer for now.') }}
+                        {{ __('IDR 99.000 / month · Pay via bank transfer/VA, QRIS, e-wallets, or cards.') }}
                     </x-ui.text>
                 </div>
 
-                <div class="flex-1 space-y-3 px-6 py-5 text-sm text-ink-muted">
-                    <p>{{ __("We'll email payment instructions to your account and activate Pro for :workspace once payment is confirmed.", ['workspace' => $this->workspace()->name]) }}</p>
+                <div class="flex-1 space-y-4 px-6 py-5">
+                    <div class="space-y-2">
+                        <p class="text-xs font-medium text-ink-muted">{{ __('Choose period') }}</p>
+                        <div class="grid grid-cols-3 gap-2">
+                            @foreach ([
+                                1 => __('1 month'),
+                                3 => __('3 months'),
+                                12 => __('12 months'),
+                            ] as $months => $label)
+                                <button
+                                    type="button"
+                                    wire:click="$set('selectedMonths', {{ $months }})"
+                                    @class([
+                                        'rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors',
+                                        'border-ink bg-surface-subtle text-ink ring-1 ring-ink' => $selectedMonths === $months,
+                                        'border-border-subtle bg-surface-elevated text-ink-muted hover:border-border-strong hover:text-ink' => $selectedMonths !== $months,
+                                    ])
+                                >
+                                    {{ $label }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-border-subtle bg-surface-subtle/60 p-3.5 space-y-1">
+                        <p class="text-sm font-semibold text-ink">
+                            {{ trans_choice('IDR :amount for :count month|IDR :amount for :count months', $selectedMonths, [
+                                'amount' => number_format($this->previewTotalIdr, 0, ',', '.'),
+                                'count' => $selectedMonths,
+                            ]) }}
+                        </p>
+                        <p class="text-xs text-ink-muted">
+                            {{ __('Pro active until :date', ['date' => $this->previewActiveUntil]) }}
+                        </p>
+                    </div>
                 </div>
 
                 <div class="flex shrink-0 justify-end gap-3 border-t border-border-subtle bg-surface-subtle/60 px-6 py-4">
-                    <x-ui.button type="button" variant="ghost" wire:click="$set('showConfirmModal', false)">{{ __('Cancel') }}</x-ui.button>
-                    <x-ui.button type="button" variant="primary" icon="paper-plane" wire:click="requestUpgrade">
-                        {{ $this->isPro ? __('Send renewal request') : __('Send request') }}
+                    <x-ui.button type="button" variant="ghost" wire:click="$set('showCheckoutModal', false)">{{ __('Cancel') }}</x-ui.button>
+                    <x-ui.button type="button" variant="primary" wire:click="startPayment" wire:loading.attr="disabled">
+                        {{ __('Pay with DOKU') }}
                     </x-ui.button>
                 </div>
             </div>
         </x-ui.modal>
+        @endif
     </x-pages::settings.layout>
 </section>

@@ -7,7 +7,7 @@ Record your clients and what they bought (monthly/yearly recurring retainers and
 ## Plans
 
 - **Free:** up to 25 clients, 25 catalogue items, 50 active purchases, and 10 Hub invoices/month (Payment first style).
-- **Pro (IDR 99.000/month):** unlimited clients, catalogue items, active purchases, and Hub invoices, all three invoice styles, and no "Sent with Hub" branding. WhatsApp reminders, custom email domains, team members, and online payments (DOKU) are coming soon.
+- **Pro (IDR 99.000/month):** unlimited clients, catalogue items, active purchases, and Hub invoices, all three invoice styles, and no "Sent with Hub" branding. Upgrade anytime from Settings → Plan and pay online with DOKU (bank transfer/VA, QRIS, e-wallets, and cards). WhatsApp reminders, custom email domains, and team members are coming soon.
 
 ## Local Setup (Laravel Herd)
 

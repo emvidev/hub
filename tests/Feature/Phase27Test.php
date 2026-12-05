@@ -6,7 +6,6 @@ use App\Mail\ClientInvoiceMail;
 use App\Mail\ClientPaymentReminderMail;
 use App\Mail\OwnerDailyDigestMail;
 use App\Mail\PlanExpiryNoticeMail;
-use App\Mail\UpgradeRequestMail;
 use App\Models\CatalogItem;
 use App\Models\Charge;
 use App\Models\Client;
@@ -309,10 +308,7 @@ it('shows Sent with Hub branding on Free and removes it on Pro across PDFs and c
         ->not->toContain('Sent with Hub');
 });
 
-it('displays usage meters on Plan tab, emails admin on upgrade request, rate-limits, and blocks members', function (): void {
-    Mail::fake();
-    config()->set('hub.admin_email', 'founder@hub.test');
-
+it('displays usage meters on Plan tab and blocks members from managing plan payments', function (): void {
     [$owner, $workspace] = createPhase27Owner();
     $member = User::factory()->create();
     $workspace->users()->attach($member->id, ['role' => 'member']);
@@ -326,26 +322,15 @@ it('displays usage meters on Plan tab, emails admin on upgrade request, rate-lim
     Livewire::test('pages::settings.plan')
         ->assertSee('2/25')
         ->assertSee('1/25')
-        ->assertSee('IDR 99.000 / month')
-        ->call('openConfirmModal')
-        ->assertSet('showConfirmModal', true)
-        ->call('requestUpgrade')
-        ->assertSet('upgradeRequested', true);
+        ->assertSee('IDR 99.000 / month');
 
-    Mail::assertSent(UpgradeRequestMail::class, fn (UpgradeRequestMail $mail): bool => $mail->hasTo('founder@hub.test'));
-
-    // 2nd and 3rd succeed, 4th is rate-limited
-    Livewire::test('pages::settings.plan')->call('requestUpgrade')->assertHasNoErrors();
-    Livewire::test('pages::settings.plan')->call('requestUpgrade')->assertHasNoErrors();
-    Livewire::test('pages::settings.plan')->call('requestUpgrade')->assertHasErrors(['upgrade']);
-
-    // Member cannot request upgrade
+    // Member cannot open checkout or start payment
     $this->actingAs($member);
     app(CurrentWorkspace::class)->set($workspace);
 
     Livewire::test('pages::settings.plan')
         ->assertSet('canManage', false)
-        ->call('requestUpgrade')
+        ->call('openCheckoutModal')
         ->assertForbidden();
 });
 

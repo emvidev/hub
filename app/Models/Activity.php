@@ -71,6 +71,9 @@ class Activity extends Model
             'purchase.reminders_toggled' => __('Reminders updated'),
             'invoice_settings.enabled' => __('Hub invoices turned on'),
             'plan.upgrade_requested' => __('Upgrade to Pro requested'),
+            'plan.pro_activated' => is_array($props) && is_string($props['pro_until'] ?? null)
+                ? __('Pro activated until :date (DOKU)', ['date' => $props['pro_until']])
+                : __('Pro activated (DOKU)'),
             'plan.changed' => is_array($props) && is_string($props['plan'] ?? null)
                 ? __('Plan updated to :plan', ['plan' => ucfirst($props['plan'])])
                 : __('Plan updated'),

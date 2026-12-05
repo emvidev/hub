@@ -25,7 +25,7 @@ Free for up to :clients clients, :catalog catalog items, and :purchases active p
 
 ## Plans
 
-Hub is free to start (up to 25 clients, 25 catalogue items, 50 active purchases, and 10 Hub invoices per month on the Payment first style). The **Pro** plan (IDR 99.000/month) unlocks unlimited clients, catalogue items, active purchases, and Hub invoices, all three invoice styles, and removes the "Sent with Hub" branding. WhatsApp reminders, custom email domains, and team members are coming soon. For now, upgrades are arranged by email; paying online is coming soon.
+Hub is free to start (up to 25 clients, 25 catalogue items, 50 active purchases, and 10 Hub invoices per month on the Payment first style). The **Pro** plan (IDR 99.000/month) unlocks unlimited clients, catalogue items, active purchases, and Hub invoices, all three invoice styles, and removes the "Sent with Hub" branding. WhatsApp reminders, custom email domains, and team members are coming soon. Upgrade to Pro anytime from Settings → Plan and pay online with DOKU (bank transfer/VA, QRIS, e-wallets and cards).
 
 ## Your data
 
