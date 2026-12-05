@@ -18,4 +18,10 @@ return [
             'text' => 'I understand that feature requests are reviewed before being considered, with no guarantee they will be built. Decisions depend on usefulness and demand, and some features may be part of a paid plan in the future.',
         ],
     ],
+    'resend_plan' => [
+        'daily_limit' => (int) env('HUB_RESEND_DAILY_LIMIT', 100),
+        'monthly_limit' => (int) env('HUB_RESEND_MONTHLY_LIMIT', 3000),
+        'domains_limit' => (int) env('HUB_RESEND_DOMAINS_LIMIT', 3),
+        'upgrade_cost_idr' => (int) env('HUB_RESEND_PRO_COST_IDR', 330000),
+    ],
 ];

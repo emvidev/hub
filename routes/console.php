@@ -2,6 +2,7 @@
 
 use App\Enums\UserType;
 use App\Mail\AdminUsageReportMail;
+use App\Models\MailSendCount;
 use App\Models\PlanPayment;
 use App\Models\User;
 use App\Models\Workspace;
@@ -49,6 +50,16 @@ Artisan::command('hub:plans:prune-payments', function (): void {
 })->purpose('Delete Pro payment records older than 10 years');
 
 Schedule::command('hub:plans:prune-payments')->monthly()->withoutOverlapping()->onOneServer();
+
+Artisan::command('hub:mail-counts:prune', function (): void {
+    $deleted = MailSendCount::query()
+        ->where('date', '<', CarbonImmutable::now('UTC')->subDays(400)->toDateString())
+        ->delete();
+
+    $this->info("Pruned {$deleted} mail send count row(s).");
+})->purpose('Delete mail send count rows older than 400 days');
+
+Schedule::command('hub:mail-counts:prune')->daily()->withoutOverlapping()->onOneServer();
 
 Artisan::command('hub:send-emails', function (EmailDispatcher $dispatcher, CurrentWorkspace $currentWorkspace): void {
     $queued = 0;

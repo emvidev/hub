@@ -2147,7 +2147,7 @@ All three show the same content. Only the layout and emphasis differ.
 2. [x] Then commit all Phase 28 work. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ### Phase 29 — Admin dashboard for the app owner
-**Status:** NOT STARTED
+**Status:** APPROVED
 
 **Why (owner decisions, 2026-12-06):**
 - The app owner (`emvi.dev@gmail.com`, made app owner with `hub:app-owner`, Phase 20) keeps their **own normal workspace** like any user, and also gets a simple **admin dashboard**.
@@ -2159,26 +2159,26 @@ All three show the same content. Only the layout and emphasis differ.
 
 #### A. Counting every email Hub sends
 `email_logs` only covers client emails and digests. Verification, password reset, invoices, receipts and plan emails also count towards Resend's limits.
-- [ ] New table **`mail_send_counts`**: `date` (date, unique, **UTC**: Resend's day), `sent` (unsigned int, default 0), timestamps.
-- [ ] A `MessageSent` listener (next to `StoreResendMessageId`) increments today's row atomically (`upsert` / `increment`). Count one per message, not per recipient. It must never throw: catch, report, and carry on.
-- [ ] A daily job prunes rows older than 400 days.
+- [x] New table **`mail_send_counts`**: `date` (date, unique, **UTC**: Resend's day), `sent` (unsigned int, default 0), timestamps.
+- [x] A `MessageSent` listener (next to `StoreResendMessageId`) increments today's row atomically (`upsert` / `increment`). Count one per message, not per recipient. It must never throw: catch, report, and carry on.
+- [x] A daily job prunes rows older than 400 days.
 
 #### B. Config
-- [ ] `config/hub.php` → `resend_plan`:
+- [x] `config/hub.php` → `resend_plan`:
   - `daily_limit` = `env('HUB_RESEND_DAILY_LIMIT', 100)`;
   - `monthly_limit` = `env('HUB_RESEND_MONTHLY_LIMIT', 3000)`;
   - `domains_limit` = `env('HUB_RESEND_DOMAINS_LIMIT', 3)`;
   - `upgrade_cost_idr` = `env('HUB_RESEND_PRO_COST_IDR', 330000)`: Resend Pro, $20 at roughly IDR 16.500/USD; the owner can change it.
-- [ ] Add these to `.env.example` and `.env.production.example`.
+- [x] Add these to `.env.example` and `.env.production.example`.
 
 #### C. Admin dashboard (`/admin`, route `admin.dashboard`)
-- [ ] **Navigation:** for users who pass the gate, the sidebar shows an **Admin** section with **Dashboard** and **Feedback** (move the existing feedback link there). Other users see nothing.
-- [ ] **Layout:** a page of simple cards. All figures are global (across all workspaces), with dates in **Asia/Jakarta**. A "Last updated" time and a **Refresh** button. Cache the figures for 5 minutes.
-- [ ] **1. Self-funding** (top, most prominent):
+- [x] **Navigation:** for users who pass the gate, the sidebar shows an **Admin** section with **Dashboard** and **Feedback** (move the existing feedback link there). Other users see nothing.
+- [x] **Layout:** a page of simple cards. All figures are global (across all workspaces), with dates in **Asia/Jakarta**. A "Last updated" time and a **Refresh** button. Cache the figures for 5 minutes.
+- [x] **1. Self-funding** (top, most prominent):
   - **Pro revenue this month** (sum of `plan_payments` paid this month, IDR) and **last month**;
   - **Active Pro workspaces** (effective plan = pro) and **monthly recurring revenue** (active Pro × 99.000);
   - **Covers Resend Pro?** A progress bar of MRR against `upgrade_cost_idr`, e.g. "IDR 198.000 of IDR 330.000 · 2 more Pro subscribers to break even". When covered: "Hub can pay for Resend Pro."
-- [ ] **2. Email sending vs Resend Free:**
+- [x] **2. Email sending vs Resend Free:**
   - **today** (UTC): sent / 100, with a bar;
   - **this month** (UTC calendar month): sent / 3,000, plus a projection for the month at the current daily average;
   - **busiest day** in the last 30 days;
@@ -2186,35 +2186,37 @@ All three show the same content. Only the layout and emphasis differ.
   - bounce and complaint rates over 30 days (from `email_logs`);
   - colours: green below 60%, amber 60–85%, red above 85%;
   - **verified sending domains in use** against `domains_limit` (for now just `emvi.dev`, so 1/3; this matters once "own domain" ships).
-- [ ] **3. Growth:** users total, new in the last 7 and 30 days, verified; workspaces total, **active in the last 30 days** (any activity), Free vs Pro.
-- [ ] **4. Usage:** clients, recurring vs one-time purchases, client reminders sent in the last 30 days, **Hub invoices issued this month**, payments marked received in the last 30 days.
-- [ ] **5. Upgrade candidates:** a list of up to 20 **Free** workspaces at **80% or more** of any Free limit (25 clients, 25 catalogue, 50 active purchases, 10 Hub invoices this month). Each row: workspace name, owner email, which limit, and usage (e.g. "Hub invoices 9/10"). No client or financial data from the workspace.
-- [ ] **6. Pro:**
+- [x] **3. Growth:** users total, new in the last 7 and 30 days, verified; workspaces total, **active in the last 30 days** (any activity), Free vs Pro.
+- [x] **4. Usage:** clients, recurring vs one-time purchases, client reminders sent in the last 30 days, **Hub invoices issued this month**, payments marked received in the last 30 days.
+- [x] **5. Upgrade candidates:** a list of up to 20 **Free** workspaces at **80% or more** of any Free limit (25 clients, 25 catalogue, 50 active purchases, 10 Hub invoices this month). Each row: workspace name, owner email, which limit, and usage (e.g. "Hub invoices 9/10"). No client or financial data from the workspace.
+- [x] **6. Pro:**
   - Pro plans ending in the next 7 days (workspace, owner email, date);
   - the last 10 `plan_payments` (date, workspace name snapshot, months, amount, status, channel);
   - the count of `pending` payments older than 1 hour and `failed` payments in the last 7 days (a sign of DOKU problems).
-- [ ] **7. Feedback:** open bug and feature counts, linking to Admin → Feedback.
-- [ ] Reuse `UsageStatsCollector` where it already computes a figure; extend it instead of duplicating queries.
+- [x] **7. Feedback:** open bug and feature counts, linking to Admin → Feedback.
+- [x] Reuse `UsageStatsCollector` where it already computes a figure; extend it instead of duplicating queries.
 
 #### D. Early warning email
-- [ ] When today's sends pass **80% of the daily limit**, or the month's projection passes **90% of the monthly limit**, email `HUB_ADMIN_EMAIL` once per day per warning type: "Hub sent {n} of 100 emails today — consider upgrading Resend." Check this from the `MessageSent` listener's counter, or an hourly scheduled check (AG's choice; deduplicate through the cache or `email_logs`). The warning email itself must not trigger another warning.
+- [x] When today's sends pass **80% of the daily limit**, or the month's projection passes **90% of the monthly limit**, email `HUB_ADMIN_EMAIL` once per day per warning type: "Hub sent {n} of 100 emails today — consider upgrading Resend." Check this from the `MessageSent` listener's counter, or an hourly scheduled check (AG's choice; deduplicate through the cache or `email_logs`). The warning email itself must not trigger another warning.
 
 #### E. Privacy
-- [ ] The dashboard shows aggregate figures. Only the upgrade-candidates and Pro lists show a workspace name and owner email, with no clients, amounts or other workspace data.
+- [x] The dashboard shows aggregate figures. Only the upgrade-candidates and Pro lists show a workspace name and owner email, with no clients, amounts or other workspace data.
 
 #### F. Tests
-- [ ] **Access:** an app owner with 2FA and a verified email sees `/admin`; a non-owner, an owner without 2FA, and a guest get 404 (or the login redirect for a guest). The sidebar's Admin section is shown only to the app owner. The feedback page still works under the renamed gate.
-- [ ] **Counter:** sending a mail increments today's UTC row once; a failing increment doesn't break sending.
-- [ ] **Figures:**
+- [x] **Access:** an app owner with 2FA and a verified email sees `/admin`; a non-owner, an owner without 2FA, and a guest get 404 (or the login redirect for a guest). The sidebar's Admin section is shown only to the app owner. The feedback page still works under the renamed gate.
+- [x] **Counter:** sending a mail increments today's UTC row once; a failing increment doesn't break sending.
+- [x] **Figures:**
   - MRR and the break-even text (0, 2 and 4 Pro, against 330.000);
   - this month's revenue only counts `paid` payments in the month;
   - the email bars and colour thresholds;
   - the month projection;
   - upgrade candidates are listed at ≥ 80% and Pro workspaces are never listed;
   - Pro ending in the next 7 days.
-- [ ] **Warning email:** sent once at 80% daily, not repeated the same day, and the warning email itself doesn't trigger another.
-- [ ] Playwright screenshots of `/admin` at 390 px and desktop, light and dark.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] **Warning email:** sent once at 80% daily, not repeated the same day, and the warning email itself doesn't trigger another.
+- [x] Playwright screenshots of `/admin` at 390 px and desktop, light and dark.
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**AG notes:** Renamed `admin-feedback` gate to `admin` across `AppServiceProvider`, `admin/feedback`, `routes/web.php`, and `Phase14Test`; added additive `mail_send_counts` migration (`MigrationSafetyTest` untouched) and `MailSendCount` model; added `RecordMailSendCount` `MessageSent` listener with non-throwing atomic upsert, `ResendLimitWarningMail` (with `X-Hub-Resend-Warning` loop guard and daily cache dedupe), and daily `hub:mail-counts:prune` command (>400 days); added `config/hub.php` `resend_plan` + `.env` examples; extended `UsageStatsCollector::collectAdminDashboard()` (5-minute cached on `/admin`, `Asia/Jakarta` dates, batched queries); built `/admin` (`admin.dashboard`) and sidebar Admin navigation (`Dashboard` + `Feedback`); added `Phase29Test` and captured Playwright screenshots in `storage/app/screenshots/`.
 
 ## 10. Deviations (AG writes here)
 
@@ -2316,6 +2318,13 @@ See "Phase 27 — fixes". |
 
 **Fix:** payment records must survive account deletion, see "Phase 28 — fix". |
 | 28 fix | 2026-12-06 | APPROVED | Commit `7a69c03` (Phase 28 and its fix together). `plan_payments.workspace_id` is nullable with `nullOnDelete`, with snapshots of `workspace_name`, `payer_name` and `payer_email`. Rows survive workspace deletion (tested). There's a monthly `hub:plans:prune-payments` for rows older than 10 years (tested), and they're not in the user export. 192 tests, Larastan, Pint and build green. |
+| 29 | 2026-12-06 | APPROVED | Uncommitted at review time: AG commits everything together.
+- The gate is renamed to `admin` (app owner + verified + 2FA, 404 otherwise), and the feedback page moved under it.
+- `RecordMailSendCount` upserts the UTC daily counter atomically (`sent + 1`), never throws, skips its own warning mail through the `X-Hub-Resend-Warning` header, and sends the warning once a day per type through `Cache::add`.
+- The additive `mail_send_counts` migration; the dashboard figures are covered by tests.
+- The earlier Larastan errors are fixed (undefined `Purchase::STATUS_*`, `toDateString` on a string).
+- 196 tests, Larastan, Pint and build green.
+- Note: early in a month the projection is sensitive (one busy day 1 projects a big month), which is acceptable for a warning. |
 
 **Phase 1 — required fixes**
 

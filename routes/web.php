@@ -22,6 +22,7 @@ Route::get('/', function (): RedirectResponse {
 })->name('home');
 
 Route::middleware(['auth'])->group(function (): void {
+    Route::livewire('admin', 'pages::admin.dashboard')->name('admin.dashboard');
     Route::livewire('admin/feedback', 'pages::admin.feedback')->name('admin.feedback');
 });
 
@@ -71,7 +72,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
 
         $currentWorkspaceId = app(CurrentWorkspace::class)->id();
         $canView = ($currentWorkspaceId !== null && $record->workspace_id === $currentWorkspaceId)
-            || Gate::allows('admin-feedback');
+            || Gate::allows('admin');
 
         abort_unless($canView, 404);
 

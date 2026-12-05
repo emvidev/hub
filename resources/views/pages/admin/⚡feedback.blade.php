@@ -31,7 +31,7 @@ new #[Title('Feedback Inbox')] class extends Component
 
     public function mount(): void
     {
-        abort_unless(Gate::allows('admin-feedback'), 404);
+        abort_unless(Gate::allows('admin'), 404);
     }
 
     /**
@@ -40,7 +40,7 @@ new #[Title('Feedback Inbox')] class extends Component
     #[Computed]
     public function items(): Collection
     {
-        abort_unless(Gate::allows('admin-feedback'), 404);
+        abort_unless(Gate::allows('admin'), 404);
 
         $query = Feedback::withoutGlobalScope('workspace')
             ->with(['workspace', 'user', 'attachments', 'duplicateOf'])
@@ -76,7 +76,7 @@ new #[Title('Feedback Inbox')] class extends Component
 
     public function startEditing(int $feedbackId): void
     {
-        abort_unless(Gate::allows('admin-feedback'), 404);
+        abort_unless(Gate::allows('admin'), 404);
 
         $feedback = Feedback::withoutGlobalScope('workspace')->findOrFail($feedbackId);
         $this->editingId = $feedback->id;
@@ -94,7 +94,7 @@ new #[Title('Feedback Inbox')] class extends Component
 
     public function save(): void
     {
-        abort_unless(Gate::allows('admin-feedback'), 404);
+        abort_unless(Gate::allows('admin'), 404);
 
         if ($this->editingId === null) {
             return;

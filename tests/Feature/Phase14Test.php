@@ -265,7 +265,7 @@ test('admin feedback page requires verified admin email with 2fa and supports st
         'title' => 'Dark PDF export',
     ]);
 
-    expect(Gate::forUser($adminValid)->allows('admin-feedback'))->toBeTrue();
+    expect(Gate::forUser($adminValid)->allows('admin'))->toBeTrue();
     $this->actingAs($adminValid)
         ->get(route('admin.feedback'))
         ->assertOk()

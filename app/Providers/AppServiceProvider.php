@@ -43,7 +43,7 @@ class AppServiceProvider extends ServiceProvider
 
     protected function configureGates(): void
     {
-        Gate::define('admin-feedback', function (User $user): bool {
+        Gate::define('admin', function (User $user): bool {
             return $user->isAppOwner()
                 && $user->hasVerifiedEmail()
                 && $user->two_factor_confirmed_at !== null;
