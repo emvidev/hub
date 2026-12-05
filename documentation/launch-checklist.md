@@ -57,3 +57,35 @@ Ordered checklist for deploying and verifying Hub on a **DigitalOcean Droplet** 
 - [ ] Mark the payment received on the dashboard and verify the Undo toast works.
 - [ ] Request a data export in **Settings → Data**, click the email download link, and verify the ZIP downloads cleanly over HTTPS.
 - [ ] Delete the smoke-test account in **Settings → Data** and confirm all workspace data is removed.
+
+## 7. Next deploy: Phases 24–31 (open items, check before and after)
+
+Production runs commit `49ddd3e` (Phase 23 and earlier). Everything below is local until the owner says "push" and "deploy".
+
+**Before pushing or deploying**
+- [ ] Local DOKU simulator test (owner): Settings → Plan → Upgrade to Pro → Pay with DOKU → pay the VA with DOKU's sandbox simulator → wait about 5 minutes → `php artisan hub:plans:reconcile`. Expect: Settings → Plan shows "Pro until …", a receipt email in the local mail catcher, and Admin → Dashboard shows IDR 99.000 under Pro income. (The reviewer already confirmed that sandbox checkout creation and the status lookup are accepted by DOKU, 2026-12-06.)
+- [ ] Remove `DOKU_LIVE_CLIENT_ID` / `DOKU_LIVE_SECRET_KEY` from the **local** `.env`. Live keys belong on the server only.
+- [ ] PPN on Pro: confirm with an accountant whether EMVI must charge tax. The Terms say "including any tax we're required to charge", which is fine either way.
+
+**Server, before running the deploy**
+- [ ] `~/deploy-hub.sh`: add `php artisan backup:run --only-db --disable-notifications` directly above `php artisan migrate --force`.
+- [ ] Shared `.env`: add `DOKU_MODE=sandbox`, the `DOKU_SANDBOX_*` and `DOKU_LIVE_*` keys, and optionally `HUB_COST_DROPLET_IDR=297000`, `HUB_COST_RESEND_IDR=0` and the `HUB_RESEND_*` limits (the defaults match Resend Free).
+- [ ] DOKU **sandbox** Back Office: set the notification URL to `https://hub.emvi.dev/webhooks/doku`.
+- [ ] Short note to existing users: free client emails and Hub invoices will now carry a small "Sent with Hub" line (Terms §7, "reasonable notice").
+
+**Deploy and right after**
+- [ ] Run `~/deploy-hub.sh`. It applies the new, additive migrations (invoices, invoice settings, auto_invoice, template, plan_expires_at, plan_payments, mail_send_counts); no data is lost.
+- [ ] `sudo supervisorctl restart hub:*`, then confirm `hub:worker` and `hub:nightwatch` are RUNNING.
+- [ ] `php artisan hub:app-owner emvi.dev@gmail.com`, then turn on **2FA** for that account on the live site (required for Admin in production).
+- [ ] Open Admin → Dashboard: the figures load, the email bars show, and "3 more Pro subscribers to cover running costs" appears.
+- [ ] Live DOKU sandbox payment: upgrade once with `DOKU_MODE=sandbox`. Pro must switch on **within seconds** through the notification, without the 10-minute check. Check the receipt email.
+- [ ] Hub invoices: turn them on in Settings → Invoices (consent), pick a style, preview, then "Create invoice" on a test charge and send it to yourself. Check the PDF (one page, about 30 KB, no-tax line, "Sent with Hub" on Free).
+
+**Going live with payments**
+- [ ] DOKU **production** Back Office: set the notification URL to `https://hub.emvi.dev/webhooks/doku`.
+- [ ] Server `.env`: `DOKU_MODE=production`, then `php artisan config:cache` (or redeploy).
+- [ ] One small real payment to confirm, then refund it outside Hub and correct the plan with `php artisan hub:plan <email> free` if needed.
+
+**Watch after launch**
+- [ ] Admin → Dashboard email bars: move to Resend Pro when they turn amber or red, or once Pro income covers running costs plus Resend (7 Pro subscribers).
+- [ ] First Resend limit warning email: it goes to `HUB_ADMIN_EMAIL`.
