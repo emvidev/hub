@@ -2330,6 +2330,39 @@ The Admin section already exists in the sidebar (Phase 29), but it looks like an
 
 **AG notes:** Extracted `App\Actions\SendSetPasswordLink` to check `Password::sendResetLink()` status (`RESET_LINK_SENT`, `RESET_THROTTLED`, fallback) and catch/report transport exceptions; wired it into both `settings/⚡security.blade.php` and `settings/⚡data.blade.php` (the only two `sendResetLink` callers in `app/` and `resources/`); added `tests/Feature/Phase32Test.php`.
 
+### Phase 33 — Set-password link from Settings must work while logged in
+**Status:** NOT STARTED
+
+**Why:** found on production, 2026-12-06. "Email me a set-password link" (Settings → Security and Data) sends Fortify's reset link (`/reset-password/{token}`). That route has Fortify's **guest** middleware (`RedirectIfAuthenticated`), so a logged-in user clicking the link is silently redirected to the dashboard. The link only works when the user is logged out (the login page's "Forgot password" flow), so for its intended users (Google/Apple accounts setting a first password) the feature is broken.
+
+**Approach:** keep the emailed link, which proves control of the email, but give it a **dedicated page for logged-in users**. Leave Fortify's guest reset flow unchanged. No migration, no new packages.
+
+- [ ] **New authenticated route** `GET/POST settings/set-password/{token}` (route name `password.set`; middleware `auth`, `verified`). A Livewire page with "New password" and "Confirm password", using the same password rules as registration and Fortify reset (`Password::defaults()`).
+  - Validate the token with the password broker for the **current** user (`Password::broker()->tokenExists($user, $token)`). Invalid or expired → "This link has expired. Request a new one from Settings → Security." with a button back.
+  - **Only for users without a password** (`! hasPassword()`). If the user already has one, redirect to Settings → Security with "You already have a password."
+  - On success:
+    - set the password (hashed) and delete the token (`deleteToken`);
+    - **keep the user logged in** and regenerate the session;
+    - log the activity "Password set";
+    - send the security notice email "A password was added to your Hub account" (with "If this wasn't you, contact support@emvi.dev");
+    - redirect to Settings → Security with the toast "Password set. You can now turn on two-factor login."
+- [ ] **The email:** `SendSetPasswordLink` (Phase 32) now sends its **own** notification, **"Set your Hub password"**, whose button links to `route('password.set', $token)`, not Fortify's reset mail.
+  - Create the token with `Password::broker()->createToken($user)`.
+  - Keep the throttle: the broker's `recentlyCreatedToken` check, mapped to Phase 32's "Please wait a minute…" message.
+  - Keep Phase 32's sent, throttled and couldn't-send messages.
+  - Expires with `auth.passwords.users.expire` (60 minutes); say so in the email.
+- [ ] **If someone who is logged out opens the link,** `auth` sends them to login; after logging in (e.g. with Google) they come back to the page through `redirect()->intended()`.
+- [ ] Fortify's `/reset-password/{token}` (Forgot password while logged out) stays exactly as is.
+- [ ] **Tests:**
+  - while logged in, the link opens the form (no redirect to the dashboard) and setting a password works: the user is still logged in, the token is gone and the notice email is sent;
+  - an expired or wrong token shows the expired message;
+  - another user's token doesn't work for the current user;
+  - a user who already has a password is redirected;
+  - logged out → login → back to the form;
+  - throttled → the wait message;
+  - Fortify's guest reset still works.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
