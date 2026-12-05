@@ -2218,6 +2218,44 @@ All three show the same content. Only the layout and emphasis differ.
 
 **AG notes:** Renamed `admin-feedback` gate to `admin` across `AppServiceProvider`, `admin/feedback`, `routes/web.php`, and `Phase14Test`; added additive `mail_send_counts` migration (`MigrationSafetyTest` untouched) and `MailSendCount` model; added `RecordMailSendCount` `MessageSent` listener with non-throwing atomic upsert, `ResendLimitWarningMail` (with `X-Hub-Resend-Warning` loop guard and daily cache dedupe), and daily `hub:mail-counts:prune` command (>400 days); added `config/hub.php` `resend_plan` + `.env` examples; extended `UsageStatsCollector::collectAdminDashboard()` (5-minute cached on `/admin`, `Asia/Jakarta` dates, batched queries); built `/admin` (`admin.dashboard`) and sidebar Admin navigation (`Dashboard` + `Feedback`); added `Phase29Test` and captured Playwright screenshots in `storage/app/screenshots/`.
 
+### Phase 30 — "Does Hub pay for itself?" card based on running costs
+**Status:** NOT STARTED
+
+**Why (owner decision, 2026-12-06):** the self-funding card from Phase 29 compares Pro income against Resend Pro only. Replace that comparison with Hub's **actual monthly running costs**, so the card answers "is Hub paying its own way?" honestly.
+
+**Real costs today (owner):**
+- **DigitalOcean droplet: $18/month**, about **IDR 297.000** at IDR 16.500/USD, counted in full for Hub;
+- **Resend: $0** (Free plan).
+- **Not counted:** the `emvi.dev` domain. Hub runs on the subdomain `hub.emvi.dev`, and the main domain is accounted for separately.
+
+**No migration, no new packages.**
+
+#### A. Config
+- [ ] `config/hub.php` → `running_costs`: a list of `['label' => …, 'idr' => …]` built from env, with defaults:
+  - `Droplet (DigitalOcean)` → `HUB_COST_DROPLET_IDR`, default **297000**;
+  - `Resend` → `HUB_COST_RESEND_IDR`, default **0**.
+  - Entries with 0 are still listed (shown as "free"), so it's clear they're counted.
+- [ ] Keep `resend_plan.upgrade_cost_idr` (330000). It's the cost Resend **would** add after an upgrade.
+- [ ] Add the two new env names, with defaults, to `.env.example` and `.env.production.example`.
+
+#### B. The card (top of `/admin`, replacing Phase 29's break-even bar)
+- [ ] **Main line:**
+  - **not yet covered:** "Pro income **IDR {MRR}** / month · running costs **IDR {total}** · **{n} more Pro subscribers** to cover them", with a progress bar of MRR against the total;
+  - **covered:** one compact green line: "Hub pays for itself: **+IDR {MRR − total}** / month".
+  - `n` = ceil((total − MRR) / 99.000), at least 0.
+- [ ] **Breakdown** (small, muted, under the main line): each cost and its amount, e.g. "Droplet (DigitalOcean) IDR 297.000 · Resend free", and "Total IDR 297.000".
+- [ ] **Resend decision line** (only while the Resend cost is 0): "Upgrading Resend would add IDR 330.000 → you'd need **{m}** Pro subscribers to cover everything", where `m` = ceil((total + 330.000) / 99.000). When the email bars (Phase 29) are amber or red, add: "Email sending is close to Resend Free's limits."
+- [ ] MRR stays as in Phase 29: active Pro workspaces × 99.000.
+- [ ] Don't count DOKU fees as a cost. EMVI's price is the full IDR 99.000 (owner decision).
+
+#### C. Tests
+- [ ] With the defaults:
+  - 0 Pro → "3 more Pro subscribers" (297.000 / 99.000 = 3), and the Resend line says 7 (627.000 / 99.000 → 7);
+  - 3 Pro → covered, "+IDR 0 / month" shown as covered;
+  - 4 Pro → "+IDR 99.000 / month".
+- [ ] Changing the env values changes the totals; a 0 cost shows as "free"; the Resend line is hidden when the Resend cost is above 0.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
