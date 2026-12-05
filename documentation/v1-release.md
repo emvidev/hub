@@ -2013,6 +2013,117 @@ All three show the same content. Only the layout and emphasis differ.
 3. [x] **About page:** remove "online payments (DOKU)" from the coming-soon list. DOKU is how users will pay for Pro, not a Pro feature (owner clarification). Instead, end the Plans paragraph with: "For now, upgrades are arranged by email; paying online is coming soon."
 4. [x] Commit all Phase 27 work. Set **READY FOR REVIEW** and stop. **Don't push.**
 
+### Phase 28 — Pay for Pro online with DOKU Checkout
+**Status:** NOT STARTED
+
+**Why (owner decision, 2026-12-05):** upgrades to Pro are paid **online through DOKU**, not arranged by email. This replaces Phase 27's "Request upgrade" email flow.
+
+**DOKU's role:** DOKU is only how **users pay EMVI for Pro**. It has nothing to do with users' clients paying their invoices.
+
+**Kept from Phase 27:**
+- the plans, limits and `effectivePlan()`;
+- the expiry emails (`hub:plans:check`);
+- `hub:plan`, which stays as the owner's manual tool for complimentary Pro, corrections, and refunds handled outside Hub.
+
+**Hub is live:** additive migrations only; `MigrationSafetyTest` passes untouched. **No new packages:** use Laravel's HTTP client and PHP's `hash_hmac`.
+
+**Integration:** **DOKU Checkout** (hosted payment page, non-SNAP API).
+- Hub creates a payment, gets `payment.url`, and redirects the user there; the user pays with any channel DOKU offers (VA, QRIS, e-wallet, card).
+- DOKU sends an **HTTP notification** to Hub when the payment is done.
+- Reference: <https://developers.doku.com/accept-payments/doku-checkout/integration-guide/backend-integration>.
+- Signature scheme (verify against the live docs while building): headers `Client-Id`, `Request-Id`, `Request-Timestamp` (UTC ISO 8601) and `Signature`. The signature is `HMACSHA256=` + base64(HMAC-SHA256(secret, component string)). The component string is the lines `Client-Id:…`, `Request-Id:…`, `Request-Timestamp:…`, `Request-Target:…` and `Digest:…` joined by `\n`. `Digest` is base64(SHA-256(JSON body)). For notifications, `Request-Target` is **Hub's own path** (`/webhooks/doku`).
+  - <https://jokul.doku.com/docs/docs/technical-references/generate-signature/>
+  - <https://jokul.doku.com/docs/docs/http-notification/http-notification-best-practice/>
+
+#### A. Config
+- [ ] `config/services.php` → `doku`: `client_id`, `secret_key`, `base_url`. The base URL is `https://api-sandbox.doku.com` when `DOKU_ENV=sandbox` and `https://api.doku.com` when `DOKU_ENV=production`. Also add the env names (empty) to `.env.example` and `.env.production.example`.
+- [ ] If DOKU isn't configured, the Plan tab shows "Online payment is temporarily unavailable. Contact support@emvi.dev." and no pay button. Hub must never crash because DOKU settings are missing.
+
+#### B. Data (new migration)
+- [ ] **`plan_payments`:**
+  - `id` ulid; `workspace_id` FK cascade; `user_id` FK users null, nullOnDelete;
+  - `order_number` string(64) unique: Hub's invoice number sent to DOKU, e.g. `HUBPRO-{ulid}`;
+  - `months` tinyint; `amount_idr` unsigned int;
+  - `status` string(10): `pending`, `paid`, `failed` or `expired`;
+  - `payment_url` text null; `expires_at` timestamp; `paid_at` timestamp null; `payment_channel` string(50) null;
+  - `pro_until` timestamp null: the expiry this payment produced;
+  - timestamps;
+  - index (`workspace_id`, `status`).
+  - Store **no** card data and no full raw payloads. The channel name and the DOKU transaction status are enough.
+
+#### C. Paying (Settings → Plan)
+- [ ] Replace "Request upgrade to Pro" with **"Upgrade to Pro"** (or **"Renew Pro"** for Pro workspaces). Owners and admins only.
+- [ ] A small sheet: **choose the period**, 1 month (default), 3 months or 12 months, at IDR 99.000 per month with no discount. Show the total, e.g. "IDR 297.000 for 3 months", and "Pro active until {date}", calculated like `hub:plan` (from the later of now and the current expiry, with `addMonthsNoOverflow`). Then **"Pay with DOKU"**.
+- [ ] On submit:
+  - create a `pending` `plan_payments` row;
+  - call DOKU Checkout `POST /checkout/v1/payment` with:
+    - `order.invoice_number` = `order_number`, `order.amount` = the total;
+    - `order.callback_url` = the Plan tab with `?payment={id}`;
+    - `payment.payment_due_date` = 60 minutes;
+    - `customer`: the requester's name and email;
+  - save `payment_url` and `expires_at`, and **redirect the user to the DOKU page**.
+  - On an API error, mark the row `failed`, show "Couldn't start the payment. Please try again.", and report the error.
+- [ ] **Rate limit:** 10 payment starts per workspace per hour. If a `pending`, unexpired payment already exists for the same months, reuse its URL instead of creating a new one.
+- [ ] **Back from DOKU** (`?payment={id}`, scoped to the workspace): show the status.
+  - `paid`: "You're on Pro until {date}. Thank you!";
+  - `pending`: "Waiting for DOKU to confirm your payment…", rechecked every few seconds with `wire:poll` for up to 2 minutes, then "We'll email you as soon as it's confirmed.";
+  - `failed` or `expired`: "Payment didn't go through." with "Try again".
+
+#### D. The DOKU notification (`POST /webhooks/doku`)
+- [ ] CSRF-exempt like `webhooks/resend`. Behind Cloudflare, so trust the existing proxy config.
+- [ ] **Verify the signature first,** with the scheme above and a constant-time comparison. Reject with 401 when it's invalid, `Client-Id` doesn't match, or `Request-Timestamp` is more than 10 minutes off. Log rejections without the body.
+- [ ] Find the payment by `order.invoice_number`. Unknown order → 200 and ignore (so DOKU stops retrying), with a warning log.
+- [ ] **Check the amount** (`order.amount`) equals `amount_idr`. A mismatch → don't activate, log an error, and email the app owner.
+- [ ] `transaction.status`:
+  - `SUCCESS` → **activate Pro once:**
+    - in a transaction, lock the payment row;
+    - if it's already `paid`, return 200 (DOKU may send the same notification more than once);
+    - otherwise set it `paid` with `paid_at` and `payment_channel`;
+    - extend the workspace's `plan = 'pro'` and `plan_expires_at` from the later of now and the current expiry, using `forceFill`;
+    - store `pro_until`;
+    - log the activity "Pro activated until {date} (DOKU)";
+    - queue `ProPaymentReceiptMail` to the payer;
+  - `FAILED` → `failed`;
+  - anything else → leave as is.
+  - Always return 200 after a valid signature.
+- [ ] **Safety net:**
+  - a scheduled command every 10 minutes checks `pending` payments older than 5 minutes through DOKU's **check-status API** (`GET /orders/v1/status/{order_number}`, signed), and applies the same activation;
+  - after `expires_at` plus 30 minutes, with no success, it marks them `expired`.
+  - This covers missed notifications.
+
+#### E. Receipt email (`ProPaymentReceiptMail`)
+- [ ] To the payer, with the workspace owners in CC when the payer isn't the owner. Subject "Your Hub Pro payment receipt". Contents:
+  - order number, date, months, amount (IDR), payment channel, "Pro active until {date}";
+  - **"Payment receipt", not "invoice"**;
+  - the EMVI legal name (CV. EMVI Teknologi) and support@emvi.dev.
+  - HTML and plain text.
+
+#### F. Remove Phase 27's manual request flow
+- [ ] Remove the request-upgrade email (`UpgradeRequestMail`), its rate limiter and its copy, and the "Pay for Pro online — coming soon" note. Keep `hub:plan`.
+- [ ] Copy:
+  - About: "Upgrade to Pro anytime from Settings → Plan and pay online with DOKU (bank transfer/VA, QRIS, e-wallets and cards).";
+  - PRODUCT.md and the README to match.
+  - The reviewer will update Terms section 7 and the Privacy Policy (DOKU as a payment processor).
+
+#### G. Tests (fake DOKU with `Http::fake`)
+- [ ] **Start payment:** the request body has the right amount, order number and callback URL; the signature headers are correct (a known test vector); the user is redirected to `payment_url`; an API error marks the payment failed; a pending payment is reused; the rate limit applies; members can't start a payment; with DOKU unconfigured there's no button.
+- [ ] **Notification:**
+  - a valid signature with `SUCCESS` activates Pro with the right expiry (including extending an active Pro) and sends the receipt;
+  - the **same notification twice** activates only once;
+  - an invalid signature, wrong `Client-Id` or stale timestamp → 401 and nothing changes;
+  - an amount mismatch → no activation, and the owner is emailed;
+  - an unknown order → 200, ignored;
+  - `FAILED` marks the payment failed.
+- [ ] **Reconcile:** a pending payment whose status check returns SUCCESS gets activated; a stale one gets expired.
+- [ ] **Return page:** shows paid, pending (with polling) and failed, and another workspace's payment ID gives 404.
+- [ ] Playwright screenshots of the upgrade sheet and the return states, at 390 px and desktop, light and dark.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**Owner steps (when deploying, not before):**
+- create the DOKU merchant account and get the **sandbox** Client ID and Secret Key, then the production ones;
+- set the notification URL in the DOKU Back Office to `https://hub.emvi.dev/webhooks/doku`;
+- add the keys to the shared `.env`.
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
