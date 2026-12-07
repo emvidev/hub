@@ -27,6 +27,10 @@ class Charge extends Model
 
     public const KIND_BALANCE = 'balance';
 
+    public const PAYMENT_METHOD_BANK = 'bank';
+
+    public const PAYMENT_METHOD_LINK = 'link';
+
     protected $fillable = [
         'workspace_id',
         'purchase_id',
@@ -43,6 +47,8 @@ class Charge extends Model
         'notes',
         'invoice_number',
         'invoice_number_set_at',
+        'payment_method',
+        'payment_link',
         'invoice_sent_at',
     ];
 
@@ -72,6 +78,43 @@ class Charge extends Model
             'voided_at' => 'datetime',
             'invoice_number_set_at' => 'datetime',
             'invoice_sent_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return array{instructions: ?string, link: ?string}
+     */
+    public function paymentDetails(?Workspace $workspace = null): array
+    {
+        $ws = $workspace ?? $this->workspace;
+        $rawInstructions = is_string($ws->payment_instructions) && trim($ws->payment_instructions) !== ''
+            ? trim($ws->payment_instructions)
+            : null;
+        $rawDefaultLink = is_string($ws->payment_link) && str_starts_with(strtolower($ws->payment_link), 'https://')
+            ? $ws->payment_link
+            : null;
+
+        if ($this->payment_method === self::PAYMENT_METHOD_BANK) {
+            return [
+                'instructions' => $rawInstructions,
+                'link' => null,
+            ];
+        }
+
+        if ($this->payment_method === self::PAYMENT_METHOD_LINK) {
+            $chargeLink = is_string($this->payment_link) && str_starts_with(strtolower($this->payment_link), 'https://')
+                ? $this->payment_link
+                : null;
+
+            return [
+                'instructions' => null,
+                'link' => $chargeLink ?? $rawDefaultLink,
+            ];
+        }
+
+        return [
+            'instructions' => $rawInstructions,
+            'link' => $rawDefaultLink,
         ];
     }
 

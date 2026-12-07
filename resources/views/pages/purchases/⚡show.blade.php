@@ -100,6 +100,10 @@ new #[Title('Purchase details')] class extends Component
 
     public ?string $createInvoiceChargeId = null;
 
+    public string $invoicePaymentMethod = Charge::PAYMENT_METHOD_BANK;
+
+    public string $invoicePaymentLink = '';
+
     public string $createInvoicePreviewNumber = '';
 
     public string $createInvoiceLineLabel = '';
@@ -357,6 +361,9 @@ new #[Title('Purchase details')] class extends Component
                 ? __('Send the invoice for the payment?')
                 : __('Send the invoice for the balance?'))
             : __('Send invoice');
+        $choice = $this->resolveInitialPaymentChoice($charge, $this->workspace());
+        $this->invoicePaymentMethod = $choice['method'];
+        $this->invoicePaymentLink = $choice['link'];
         $this->showSendInvoiceModal = true;
     }
 
@@ -383,6 +390,10 @@ new #[Title('Purchase details')] class extends Component
         $validated = $this->validate([
             'invoicePdf' => ['required', 'file', 'mimes:pdf', 'max:5120'],
             'sendInvoiceNumber' => ['nullable', 'string', 'max:50'],
+            'invoicePaymentMethod' => ['required', 'string', 'in:bank,link'],
+            'invoicePaymentLink' => $this->invoicePaymentMethod === Charge::PAYMENT_METHOD_LINK
+                ? ['required', 'url:https', 'max:500']
+                : ['nullable', 'string', 'max:500'],
         ]);
 
         $charge = $this->purchase->charges()
@@ -390,6 +401,8 @@ new #[Title('Purchase details')] class extends Component
             ->whereNull('paid_at')
             ->whereNull('voided_at')
             ->findOrFail((string) $this->sendInvoiceChargeId);
+
+        $this->saveChargePaymentChoice($charge, $validated['invoicePaymentMethod'], $validated['invoicePaymentLink'] ?? null);
 
         $actor = Auth::user();
         $actorUser = $actor instanceof User ? $actor : null;
@@ -465,6 +478,9 @@ new #[Title('Purchase details')] class extends Component
             : ($charge->kindLabel() ?? __('Full payment'));
         $this->createInvoiceAmount = Currency::format($charge->amount_minor, $charge->currency);
         $this->createInvoiceDueDate = $charge->due_date?->format('M j, Y') ?? __('Due on delivery');
+        $choice = $this->resolveInitialPaymentChoice($charge, $workspace);
+        $this->invoicePaymentMethod = $choice['method'];
+        $this->invoicePaymentLink = $choice['link'];
         $this->showCreateInvoiceModal = true;
     }
 
@@ -516,10 +532,19 @@ new #[Title('Purchase details')] class extends Component
             return;
         }
 
+        $validated = $this->validate([
+            'invoicePaymentMethod' => ['required', 'string', 'in:bank,link'],
+            'invoicePaymentLink' => $this->invoicePaymentMethod === Charge::PAYMENT_METHOD_LINK
+                ? ['required', 'url:https', 'max:500']
+                : ['nullable', 'string', 'max:500'],
+        ]);
+
         $charge = $this->purchase->charges()
             ->whereNull('paid_at')
             ->whereNull('voided_at')
             ->findOrFail((string) $this->createInvoiceChargeId);
+
+        $this->saveChargePaymentChoice($charge, $validated['invoicePaymentMethod'], $validated['invoicePaymentLink'] ?? null);
 
         $actor = Auth::user();
         $actorUser = $actor instanceof User ? $actor : null;
@@ -530,6 +555,43 @@ new #[Title('Purchase details')] class extends Component
         $this->reset(['showCreateInvoiceModal', 'createInvoiceChargeId']);
         $this->refreshPurchase();
         $this->dispatch('notify', message: __('Invoice :number sent to :name', ['number' => $invoice->number, 'name' => $client->greetingName()]));
+    }
+
+    /**
+     * @return array{method: string, link: string}
+     */
+    private function resolveInitialPaymentChoice(Charge $charge, Workspace $workspace): array
+    {
+        if (in_array($charge->payment_method, [Charge::PAYMENT_METHOD_BANK, Charge::PAYMENT_METHOD_LINK], true)) {
+            return [
+                'method' => $charge->payment_method,
+                'link' => $charge->payment_method === Charge::PAYMENT_METHOD_LINK
+                    ? ($charge->payment_link ?? $workspace->payment_link ?? '')
+                    : ($workspace->payment_link ?? ''),
+            ];
+        }
+
+        $hasBank = is_string($workspace->payment_instructions) && trim($workspace->payment_instructions) !== '';
+        $hasDefaultLink = is_string($workspace->payment_link) && trim($workspace->payment_link) !== '';
+
+        $method = $hasBank
+            ? Charge::PAYMENT_METHOD_BANK
+            : ($hasDefaultLink ? Charge::PAYMENT_METHOD_LINK : Charge::PAYMENT_METHOD_BANK);
+
+        return [
+            'method' => $method,
+            'link' => $workspace->payment_link ?? '',
+        ];
+    }
+
+    private function saveChargePaymentChoice(Charge $charge, string $method, ?string $link): void
+    {
+        $trimmedLink = is_string($link) ? trim($link) : '';
+
+        $charge->forceFill([
+            'payment_method' => $method,
+            'payment_link' => $method === Charge::PAYMENT_METHOD_LINK && $trimmedLink !== '' ? $trimmedLink : null,
+        ])->save();
     }
 
     public function resendHubInvoice(string $invoiceId): void
@@ -1802,6 +1864,8 @@ new #[Title('Purchase details')] class extends Component
                 <p class="text-xs text-ink-muted">
                     {{ __('This invoice does not include VAT or other taxes and is not a tax invoice.') }}
                 </p>
+
+                @include('partials.invoice-payment-method')
 
                 @if ($createInvoiceAfterDelivery)
                     <div class="pt-1">

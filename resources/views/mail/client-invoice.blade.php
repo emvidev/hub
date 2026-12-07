@@ -2,12 +2,18 @@
     $accentColor = $workspace->emailAccentColor();
     $accentTextColor = $workspace->emailAccentTextColor();
 
-    $paymentLink = is_string($workspace->payment_link) && str_starts_with(strtolower($workspace->payment_link), 'https://')
-        ? $workspace->payment_link
-        : null;
-    $paymentInstructions = is_string($workspace->payment_instructions) && trim($workspace->payment_instructions) !== ''
-        ? trim($workspace->payment_instructions)
-        : null;
+    $paymentDetails = isset($charge) && $charge !== null
+        ? $charge->paymentDetails($workspace)
+        : [
+            'instructions' => is_string($workspace->payment_instructions) && trim($workspace->payment_instructions) !== ''
+                ? trim($workspace->payment_instructions)
+                : null,
+            'link' => is_string($workspace->payment_link) && str_starts_with(strtolower($workspace->payment_link), 'https://')
+                ? $workspace->payment_link
+                : null,
+        ];
+    $paymentLink = $paymentDetails['link'];
+    $paymentInstructions = $paymentDetails['instructions'];
 
     $instructionLines = $paymentInstructions !== null
         ? preg_split('/\r\n|\r|\n/', $paymentInstructions) ?: []

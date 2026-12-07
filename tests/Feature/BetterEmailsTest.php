@@ -128,17 +128,17 @@ it('validates https payment_link, escapes payment_instructions, shows fallback, 
 
     // Reject http:// payment_link
     Livewire::actingAs($user)
-        ->test('pages::settings.reminders')
+        ->test('pages::settings.invoices')
         ->set('paymentLink', 'http://insecure.example.com/pay')
-        ->call('saveSettings')
+        ->call('savePaymentDetails')
         ->assertHasErrors(['paymentLink']);
 
     // Save valid https payment_link & instructions with XSS attempt
     Livewire::actingAs($user)
-        ->test('pages::settings.reminders')
+        ->test('pages::settings.invoices')
         ->set('paymentLink', 'https://pay.example.com/studio')
         ->set('paymentInstructions', "Bank IBAN: DE00123\n<script>alert(1)</script>")
-        ->call('saveSettings')
+        ->call('savePaymentDetails')
         ->assertHasNoErrors();
 
     $workspace->refresh();

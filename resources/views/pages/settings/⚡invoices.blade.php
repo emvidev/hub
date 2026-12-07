@@ -43,6 +43,10 @@ new #[Title('Invoice settings')] class extends Component
 
     public bool $showLogo = true;
 
+    public string $paymentInstructions = '';
+
+    public string $paymentLink = '';
+
     public bool $showConsentModal = false;
 
     public bool $consentNoTax = false;
@@ -71,6 +75,34 @@ new #[Title('Invoice settings')] class extends Component
         $this->registrationNumber = $settings->registration_number ?? '';
         $this->footerNote = $settings->footer_note ?? '';
         $this->showLogo = $settings->show_logo;
+        $this->paymentInstructions = $workspace->payment_instructions ?? '';
+        $this->paymentLink = $workspace->payment_link ?? '';
+    }
+
+    public function savePaymentDetails(ActivityLogger $activities): void
+    {
+        abort_unless($this->canManage(), 403);
+
+        $workspace = $this->workspace();
+        $validated = $this->validate([
+            'paymentInstructions' => ['nullable', 'string', 'max:1000'],
+            'paymentLink' => ['nullable', 'url:https', 'max:500'],
+        ]);
+
+        $workspace->update([
+            'payment_instructions' => trim((string) ($validated['paymentInstructions'] ?? '')) ?: null,
+            'payment_link' => trim((string) ($validated['paymentLink'] ?? '')) ?: null,
+        ]);
+
+        $actor = Auth::user();
+        $activities->log(
+            workspace: $workspace,
+            subject: $workspace,
+            event: 'invoice_settings.payment_details_updated',
+            actor: $actor instanceof User ? $actor : null,
+        );
+
+        $this->dispatch('notify', message: __('Payment details updated.'));
     }
 
     #[Computed]
@@ -288,6 +320,48 @@ new #[Title('Invoice settings')] class extends Component
                     {{ __('Only workspace owners and admins can change invoice settings.') }}
                 </x-ui.callout>
             @endif
+
+            <form wire:submit="savePaymentDetails" class="space-y-4 rounded-xl border border-border-subtle p-4">
+                <div>
+                    <x-ui.heading size="md">{{ __('How clients pay you') }}</x-ui.heading>
+                    <x-ui.text size="xs" class="mt-0.5">{{ __('Shown on your invoices and in payment reminders.') }}</x-ui.text>
+                </div>
+
+                @if ($enabled && trim($paymentInstructions) === '' && trim($paymentLink) === '')
+                    <x-ui.callout color="amber" :heading="__('No payment details yet')">
+                        {{ __("Your invoices will say 'Contact :business for payment details'. Add your bank details.", ['business' => $businessName !== '' ? $businessName : $this->workspace()->name]) }}
+                    </x-ui.callout>
+                @endif
+
+                <x-ui.textarea
+                    name="paymentInstructions"
+                    wire:model="paymentInstructions"
+                    :label="__('Bank details')"
+                    placeholder="BCA 123 456 7890 a.n. Your Business Name"
+                    rows="3"
+                    :disabled="! $this->canManage"
+                />
+
+                <div class="space-y-1">
+                    <x-ui.input
+                        name="paymentLink"
+                        wire:model="paymentLink"
+                        type="url"
+                        :label="__('Default payment link (optional)')"
+                        placeholder="https://pay.example.com/your-studio"
+                        :disabled="! $this->canManage"
+                    />
+                    <p class="text-xs text-ink-muted">
+                        {{ __('Only if you have a link that never changes (e.g. QRIS page). You can paste a unique link per invoice when sending.') }}
+                    </p>
+                </div>
+
+                @if ($this->canManage)
+                    <div class="flex justify-end">
+                        <x-ui.button type="submit" variant="primary" icon="floppy-disk">{{ __('Save payment details') }}</x-ui.button>
+                    </div>
+                @endif
+            </form>
 
             <div class="flex flex-col gap-4 rounded-xl border border-border-subtle p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="space-y-1">
@@ -514,13 +588,6 @@ new #[Title('Invoice settings')] class extends Component
                         :description="__('Include your workspace logo at the top of generated invoices.')"
                         :disabled="! $this->canManage"
                     />
-
-                    <p class="text-xs text-ink-muted">
-                        {{ __('Payment instructions and your payment link come from') }}
-                        <a href="{{ route('settings.reminders') }}" wire:navigate class="font-medium text-ink underline decoration-border-subtle underline-offset-4 hover:decoration-ink">
-                            {{ __('Settings → Reminders') }}
-                        </a>.
-                    </p>
                 </div>
 
                 @if ($this->canManage)

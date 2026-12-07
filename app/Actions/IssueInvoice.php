@@ -93,6 +93,8 @@ class IssueInvoice
                 ? $settings->template
                 : InvoiceSettings::TEMPLATE_PAYMENT_FIRST;
 
+            $paymentDetails = $locked->paymentDetails($workspace);
+
             $snapshot = [
                 'template' => $effectiveTemplate,
                 'hub_branding' => $this->entitlements->showsHubBranding($workspace),
@@ -112,8 +114,8 @@ class IssueInvoice
                 'line_label' => $this->resolveLineLabel($locked, $purchase),
                 'amount_minor' => $locked->amount_minor,
                 'currency' => $locked->currency,
-                'payment_instructions' => $workspace->payment_instructions,
-                'payment_link' => $workspace->payment_link,
+                'payment_instructions' => $paymentDetails['instructions'],
+                'payment_link' => $paymentDetails['link'],
                 'footer_note' => $settings->footer_note,
             ];
 

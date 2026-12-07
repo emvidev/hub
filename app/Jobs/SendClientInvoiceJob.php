@@ -84,6 +84,7 @@ class SendClientInvoiceJob implements ShouldQueue
                 chargeKind: $charge->kind,
                 attachmentPath: $fullPath,
                 attachmentName: $log->attachment_name,
+                charge: $charge,
             ));
 
             Storage::disk('local')->delete($this->storageRelativePath);

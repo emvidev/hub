@@ -173,6 +173,7 @@ class SendClientReminderJob implements ShouldQueue
                     : null,
                 attachedInvoiceNumber: $attachedInvoiceNumber,
                 pdfBytes: $pdfBytes,
+                charge: $charge,
             ));
 
             $sentAt = now();

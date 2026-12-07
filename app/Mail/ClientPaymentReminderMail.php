@@ -53,6 +53,7 @@ class ClientPaymentReminderMail extends Mailable
         public readonly ?CarbonImmutable $invoiceSentAt = null,
         public readonly ?string $attachedInvoiceNumber = null,
         public readonly ?string $pdfBytes = null,
+        public readonly ?Charge $charge = null,
     ) {
         $localizedDue = $dueDate->toMutable();
         $localizedDue->locale(app()->getLocale());

@@ -89,6 +89,7 @@ class SendHubInvoiceJob implements ShouldQueue
                 chargeKind: $charge->kind,
                 attachmentName: $log->attachment_name ?: $safeNumber.'.pdf',
                 pdfBytes: $pdfBytes,
+                charge: $charge,
             ));
 
             $sentAt = now();

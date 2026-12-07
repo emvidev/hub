@@ -39,6 +39,7 @@ class ClientInvoiceMail extends Mailable
         public readonly ?string $attachmentPath = null,
         public readonly ?string $attachmentName = null,
         public readonly ?string $pdfBytes = null,
+        public readonly ?Charge $charge = null,
     ) {
         if ($dueDate !== null) {
             $localizedDue = $dueDate->toMutable();

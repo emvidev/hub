@@ -20,10 +20,6 @@ new #[Title('Reminder settings')] class extends Component
 
     public bool $clientRemindersEnabled = false;
 
-    public string $paymentInstructions = '';
-
-    public string $paymentLink = '';
-
     public string $previewType = 'client_due_soon';
 
     public function mount(): void
@@ -32,8 +28,6 @@ new #[Title('Reminder settings')] class extends Component
         $this->digestEnabled = $workspace->digest_enabled;
         $this->invoiceRemindersEnabled = $workspace->invoice_reminders_enabled;
         $this->clientRemindersEnabled = $workspace->client_reminders_enabled;
-        $this->paymentInstructions = $workspace->payment_instructions ?? '';
-        $this->paymentLink = $workspace->payment_link ?? '';
     }
 
     public function saveSettings(): void
@@ -44,8 +38,6 @@ new #[Title('Reminder settings')] class extends Component
             'digestEnabled' => ['boolean'],
             'invoiceRemindersEnabled' => ['boolean'],
             'clientRemindersEnabled' => ['boolean'],
-            'paymentInstructions' => ['nullable', 'string', 'max:1000'],
-            'paymentLink' => ['nullable', 'url:https', 'max:500'],
         ]);
 
         if ((bool) $validated['clientRemindersEnabled'] && blank($workspace->contact_email)) {
@@ -60,8 +52,6 @@ new #[Title('Reminder settings')] class extends Component
                 ? (bool) $validated['invoiceRemindersEnabled']
                 : $workspace->invoice_reminders_enabled,
             'client_reminders_enabled' => (bool) $validated['clientRemindersEnabled'],
-            'payment_instructions' => trim((string) ($validated['paymentInstructions'] ?? '')) ?: null,
-            'payment_link' => trim((string) ($validated['paymentLink'] ?? '')) ?: null,
         ];
 
         if ($this->clientRemindersEnabled && ! $workspace->client_reminders_enabled) {
@@ -194,8 +184,22 @@ new #[Title('Reminder settings')] class extends Component
                         <x-ui.text class="mt-0.5">{{ __('Shown inside client reminder emails so clients can pay right away.') }}</x-ui.text>
                     </div>
 
-                    <x-ui.input name="paymentLink" wire:model="paymentLink" type="url" :label="__('Payment link (optional, https only)')" placeholder="https://pay.example.com/your-studio" />
-                    <x-ui.textarea name="paymentInstructions" wire:model="paymentInstructions" :label="__('Payment instructions (optional)')" rows="3" :placeholder="__('Bank name, IBAN / account number, and reference to include')" />
+                    @php
+                        $summaryWorkspace = $this->workspace();
+                        $summaryParts = [];
+                        if (is_string($summaryWorkspace->payment_instructions) && trim($summaryWorkspace->payment_instructions) !== '') {
+                            $summaryParts[] = \Illuminate\Support\Str::limit(trim($summaryWorkspace->payment_instructions), 60);
+                        }
+                        if (is_string($summaryWorkspace->payment_link) && trim($summaryWorkspace->payment_link) !== '') {
+                            $summaryParts[] = __('payment link');
+                        }
+                    @endphp
+                    <div class="rounded-xl border border-border-subtle bg-surface-subtle/60 px-3.5 py-2.5 text-xs text-ink-muted">
+                        <span>{{ $summaryParts !== [] ? implode(' · ', $summaryParts) : __('No payment details yet.') }}</span>
+                        <a href="{{ route('settings.invoices') }}" wire:navigate class="ml-1.5 font-medium text-ink underline underline-offset-4">
+                            {{ __('Edit in Settings → Invoices') }}
+                        </a>
+                    </div>
                 </div>
 
                 <div class="flex justify-end">

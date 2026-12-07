@@ -70,6 +70,8 @@
                 autocapitalize="characters"
                 spellcheck="false"
             />
+
+            @include('partials.invoice-payment-method')
         </div>
 
         <div class="flex shrink-0 justify-end gap-3 border-t border-zinc-200 bg-zinc-50/80 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-900">

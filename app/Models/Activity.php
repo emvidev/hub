@@ -70,6 +70,7 @@ class Activity extends Model
             'purchase.delivered' => __('Work delivered'),
             'purchase.reminders_toggled' => __('Reminders updated'),
             'invoice_settings.enabled' => __('Hub invoices turned on'),
+            'invoice_settings.payment_details_updated' => __('Payment details updated'),
             'plan.upgrade_requested' => __('Upgrade to Pro requested'),
             'plan.pro_activated' => is_array($props) && is_string($props['pro_until'] ?? null)
                 ? __('Pro activated until :date (DOKU)', ['date' => $props['pro_until']])
