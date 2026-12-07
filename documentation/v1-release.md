@@ -2386,6 +2386,50 @@ The Admin section already exists in the sidebar (Phase 29), but it looks like an
 
 **AG notes:** Updated `purchases/⚡show.blade.php` (`updateWorkStatus`, `openCreateInvoicePreview`, `openSendInvoice`, `switchToUploadInvoice`, `switchToCreateInvoice`) and `partials/send-invoice-modal.blade.php` so marking a one-time purchase Delivered opens the Hub invoice preview when Hub invoices are enabled and eligible (with `"Attach your own PDF instead"` and `Not now`), opens the upload modal with the monthly limit callout when Free is at 10 invoices, or opens the standard upload modal when Hub invoices are off; added `"No PDF? Let Hub create the invoice"` in the upload modal; added `tests/Feature/Phase34Test.php`.
 
+### Phase 35 — How clients pay: bank details in Settings → Invoices, bank or payment link per invoice
+**Status:** NOT STARTED
+
+**Why:** the owner reported this on 2026-12-07. A Hub invoice said "Contact EMVI Technologies for payment details" because the payment details live in **Settings → Reminders**, where nobody looks for them. Payment links are also often **unique per invoice** (Xendit, Midtrans, bank payment links), so one workspace-wide link doesn't fit.
+
+**Decided by the owner:**
+- The **bank details live in Settings → Invoices**.
+- When sending an invoice, the owner chooses per invoice: **bank transfer** (the details from Settings) or a **payment link** (pasted for that invoice).
+
+**Data:** an **additive migration** only (Hub is live: no renames, no drops).
+- `charges.payment_method`: nullable string, `bank` or `link`.
+- `charges.payment_link`: nullable string, max 500.
+- Keep `workspaces.payment_instructions` (= bank details) and `workspaces.payment_link` (= the default link) as they are.
+
+- [ ] **Settings → Invoices:** new first section, **"How clients pay you"**. It can be edited whether Hub invoices are on or off, has its own Save, and its activity is logged.
+  - **Bank details:** the existing `payment_instructions`, max 1000. Placeholder: "BCA 123 456 7890 a.n. Your Business Name". Several lines are fine (several banks or an e-wallet).
+  - **Default payment link (optional):** the existing `payment_link`, `url:https`, max 500. Help text: "Only if you have a link that never changes (e.g. QRIS page). You can paste a unique link per invoice when sending."
+  - Note: "Shown on your invoices and in payment reminders."
+  - **Warning:** when Hub invoices are on and both fields are empty, show an amber callout: "Your invoices will say 'Contact … for payment details'. Add your bank details."
+- [ ] **Settings → Reminders:** remove the two fields and their validation and saving. In their place, show one read-only line with what clients see (the start of the bank details and/or "payment link"), or "No payment details yet". Either way, add a link to **Settings → Invoices**.
+- [ ] **The choice when sending:** a **"How should the client pay?"** control with **Bank transfer | Payment link** options. It appears in both the **Create invoice** preview (including the one that opens after Delivered) and the **upload your own PDF** modal.
+  - **Bank transfer:** shows the bank details read-only, with "Edit in Settings → Invoices". If they're empty, show an amber note with that link. Sending is still allowed.
+  - **Payment link:** a **required** `url:https` input (max 500), filled in with the default link when there is one.
+  - **What it starts on:** the charge's saved choice; otherwise **bank** if bank details exist; otherwise **link** if a default link exists; otherwise **bank**.
+  - **On send,** save `payment_method` and `payment_link` on the charge: with bank, `payment_link` is null.
+- [ ] **What the invoice and emails show** (one helper, e.g. `Charge::paymentDetails(): array{instructions: ?string, link: ?string}`, used by `IssueInvoice` snapshots, `client-invoice` mail, `client-payment-reminder` mail and Hub-invoice mail):
+  - `payment_method = bank` → bank details only;
+  - `payment_method = link` → that link only, no bank details;
+  - **null** (older charges, or auto-invoices created by the reminder job) → the current behaviour: workspace bank details **and** the default link.
+  The invoice snapshot stores whatever the helper returns, so issued invoices stay frozen as today.
+- [ ] **Unchanged:** invoices already issued; the PDF templates' layout (they already handle instructions-only, link-only, both, or neither); numbering; limits.
+- [ ] **Tests:**
+  - Settings → Invoices saves bank details and the default link, with Hub invoices on and off;
+  - the warning shows when Hub invoices are on and both fields are empty;
+  - Reminders no longer saves the fields and shows the summary;
+  - Create invoice with **bank** → the snapshot has instructions and no link, and the charge's choice is saved;
+  - with **link** → the link is required and https, and the snapshot has the link and no instructions;
+  - the upload modal saves the choice, and the invoice email shows it;
+  - a later reminder for that charge uses the charge's choice;
+  - a charge with no choice keeps the current behaviour;
+  - what the control starts on, in each of the four cases;
+  - the migration is additive.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
