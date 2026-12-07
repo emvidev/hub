@@ -13,6 +13,7 @@ Route::middleware(['auth'])->group(function (): void {
     Route::redirect('settings', 'settings/workspace');
 
     Route::livewire('settings/profile', 'pages::settings.profile')->middleware(['verified', 'workspace'])->name('profile.edit');
+    Route::livewire('settings/set-password/{token}', 'pages::settings.set-password')->middleware(['verified'])->name('password.set');
 
     Route::get('exports/{workspace}/{file}', function (Request $request, Workspace $workspace, string $file): StreamedResponse {
         $user = $request->user();

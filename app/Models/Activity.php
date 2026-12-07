@@ -91,6 +91,7 @@ class Activity extends Model
             'email.complained' => __('Email marked as spam'),
             'user.social_linked' => __('Sign-in method connected'),
             'user.social_unlinked' => __('Sign-in method disconnected'),
+            'user.password_set' => __('Password set'),
             default => __(ucfirst(str_replace(['.', '_'], ' ', $this->event))),
         };
     }
