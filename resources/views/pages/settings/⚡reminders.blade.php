@@ -190,8 +190,8 @@ new #[Title('Reminder settings')] class extends Component
                         if (is_string($summaryWorkspace->payment_instructions) && trim($summaryWorkspace->payment_instructions) !== '') {
                             $summaryParts[] = \Illuminate\Support\Str::limit(trim($summaryWorkspace->payment_instructions), 60);
                         }
-                        if (is_string($summaryWorkspace->payment_link) && trim($summaryWorkspace->payment_link) !== '') {
-                            $summaryParts[] = __('payment link');
+                        if ($summaryWorkspace->accepts_payment_links) {
+                            $summaryParts[] = __('Payment links: per invoice');
                         }
                     @endphp
                     <div class="rounded-xl border border-border-subtle bg-surface-subtle/60 px-3.5 py-2.5 text-xs text-ink-muted">

@@ -126,21 +126,15 @@ it('validates https payment_link, escapes payment_instructions, shows fallback, 
     expect($fallbackHtml)->not->toContain('How to pay')
         ->not->toContain('Reply to this email for payment details.');
 
-    // Reject http:// payment_link
+    // Save instructions with XSS attempt via Settings Invoices
     Livewire::actingAs($user)
         ->test('pages::settings.invoices')
-        ->set('paymentLink', 'http://insecure.example.com/pay')
-        ->call('savePaymentDetails')
-        ->assertHasErrors(['paymentLink']);
-
-    // Save valid https payment_link & instructions with XSS attempt
-    Livewire::actingAs($user)
-        ->test('pages::settings.invoices')
-        ->set('paymentLink', 'https://pay.example.com/studio')
         ->set('paymentInstructions', "Bank IBAN: DE00123\n<script>alert(1)</script>")
         ->call('savePaymentDetails')
         ->assertHasNoErrors();
 
+    // Legacy workspace payment_link (https) + escaped instructions still render safely
+    $workspace->forceFill(['payment_link' => 'https://pay.example.com/studio'])->save();
     $workspace->refresh();
 
     $paidMail = new ClientPaymentReminderMail(

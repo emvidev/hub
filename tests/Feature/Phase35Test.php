@@ -47,7 +47,7 @@ function createPhase35Setup(array $workspaceOverrides = [], bool $invoicesEnable
     return [$user, $workspace, $client];
 }
 
-it('saves bank details and default payment link in Settings Invoices whether Hub invoices are on or off and shows empty warning', function (): void {
+it('saves bank details and payment-links switch in Settings Invoices whether Hub invoices are on or off and shows empty warning', function (): void {
     [$user, $workspace] = createPhase35Setup(invoicesEnabled: false);
     $this->actingAs($user);
     app(CurrentWorkspace::class)->set($workspace);
@@ -55,48 +55,48 @@ it('saves bank details and default payment link in Settings Invoices whether Hub
     // Works with Hub invoices OFF
     Livewire::test('pages::settings.invoices')
         ->assertSee('How clients pay you')
-        ->assertDontSee('Add your bank details.')
+        ->assertDontSee('Add bank details or turn on payment links.')
         ->set('paymentInstructions', 'BCA 123 456 7890 a.n. Studio')
-        ->set('paymentLink', 'https://pay.studio.test/qris')
+        ->set('acceptsPaymentLinks', true)
         ->call('savePaymentDetails')
         ->assertHasNoErrors();
 
     expect($workspace->fresh()?->payment_instructions)->toBe('BCA 123 456 7890 a.n. Studio')
-        ->and($workspace->fresh()?->payment_link)->toBe('https://pay.studio.test/qris');
+        ->and($workspace->fresh()?->accepts_payment_links)->toBeTrue();
 
     expect(Activity::withoutGlobalScope('workspace')
         ->where('workspace_id', $workspace->id)
         ->where('event', 'invoice_settings.payment_details_updated')
         ->exists())->toBeTrue();
 
-    // When Hub invoices are ON and both fields are empty, shows warning callout
+    // When Hub invoices are ON and bank details are empty and switch is off, shows warning callout
     InvoiceSettings::forWorkspace($workspace)->update(['enabled' => true]);
-    $workspace->update(['payment_instructions' => null, 'payment_link' => null]);
+    $workspace->update(['payment_instructions' => null, 'accepts_payment_links' => false]);
 
     Livewire::test('pages::settings.invoices')
-        ->assertSee('Add your bank details.')
+        ->assertSee('Add bank details or turn on payment links.')
         ->set('paymentInstructions', 'Mandiri 999 888')
         ->call('savePaymentDetails')
         ->assertHasNoErrors()
-        ->assertDontSee('Add your bank details.');
+        ->assertDontSee('Add bank details or turn on payment links.');
 });
 
 it('removes payment detail fields from Settings Reminders and shows read-only summary', function (): void {
     [$user, $workspace] = createPhase35Setup([
         'payment_instructions' => 'BCA 123 456 7890',
-        'payment_link' => 'https://pay.studio.test/qris',
+        'accepts_payment_links' => true,
     ]);
     $this->actingAs($user);
     app(CurrentWorkspace::class)->set($workspace);
 
     Livewire::test('pages::settings.reminders')
         ->assertSee('BCA 123 456 7890')
-        ->assertSee('payment link')
+        ->assertSee('Payment links: per invoice')
         ->assertSee('Edit in Settings → Invoices')
         ->assertDontSee('Payment link (optional, https only)');
 
     // When empty, shows "No payment details yet."
-    $workspace->update(['payment_instructions' => null, 'payment_link' => null]);
+    $workspace->update(['payment_instructions' => null, 'accepts_payment_links' => false]);
     Livewire::test('pages::settings.reminders')
         ->assertSee('No payment details yet.');
 });
@@ -105,7 +105,7 @@ it('handles Create invoice with bank vs link choice, validates https link, and s
     Queue::fake();
     [$user, $workspace, $client] = createPhase35Setup([
         'payment_instructions' => 'BCA 123 456 7890',
-        'payment_link' => 'https://pay.studio.test/default',
+        'accepts_payment_links' => true,
     ], invoicesEnabled: true);
 
     $purchase = Purchase::factory()->create([
@@ -173,7 +173,7 @@ it('saves payment choice in upload modal and uses charge choice in invoice and r
 
     [$user, $workspace, $client] = createPhase35Setup([
         'payment_instructions' => 'BCA 123 456 7890',
-        'payment_link' => 'https://pay.studio.test/default',
+        'accepts_payment_links' => true,
         'client_reminders_enabled' => true,
         'client_reminders_enabled_at' => now()->subDays(10),
     ]);
@@ -244,6 +244,7 @@ it('keeps null payment_method backward compatible and initializes the control ac
     [$user, $workspace, $client] = createPhase35Setup([
         'payment_instructions' => 'Bank ABC 111',
         'payment_link' => 'https://pay.studio.test/default',
+        'accepts_payment_links' => true,
     ], invoicesEnabled: true);
 
     $purchase = Purchase::factory()->create([
@@ -287,15 +288,15 @@ it('keeps null payment_method backward compatible and initializes the control ac
         ->call('openCreateInvoicePreview', $nullCharge->id)
         ->assertSet('invoicePaymentMethod', Charge::PAYMENT_METHOD_BANK);
 
-    // Case 3: no bank details, default link exists -> starts on link
-    $workspace->update(['payment_instructions' => null, 'payment_link' => 'https://pay.studio.test/default']);
+    // Case 3: no bank details, switch on -> starts on link with empty link
+    $workspace->update(['payment_instructions' => null, 'accepts_payment_links' => true]);
     Livewire::test('pages::purchases.show', ['purchase' => $purchase])
         ->call('openCreateInvoicePreview', $nullCharge->id)
         ->assertSet('invoicePaymentMethod', Charge::PAYMENT_METHOD_LINK)
-        ->assertSet('invoicePaymentLink', 'https://pay.studio.test/default');
+        ->assertSet('invoicePaymentLink', '');
 
-    // Case 4: neither exists -> starts on bank
-    $workspace->update(['payment_instructions' => null, 'payment_link' => null]);
+    // Case 4: neither exists (no bank details, switch off) -> starts on bank
+    $workspace->update(['payment_instructions' => null, 'accepts_payment_links' => false]);
     Livewire::test('pages::purchases.show', ['purchase' => $purchase])
         ->call('openCreateInvoicePreview', $nullCharge->id)
         ->assertSet('invoicePaymentMethod', Charge::PAYMENT_METHOD_BANK);

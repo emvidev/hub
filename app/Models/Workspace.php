@@ -28,6 +28,7 @@ class Workspace extends Model
         'brand_color',
         'payment_instructions',
         'payment_link',
+        'accepts_payment_links',
         'client_reminders_enabled',
         'client_reminders_enabled_at',
         'digest_enabled',
@@ -38,6 +39,7 @@ class Workspace extends Model
         'currency' => 'USD',
         'timezone' => 'UTC',
         'plan' => 'free',
+        'accepts_payment_links' => false,
         'client_reminders_enabled' => false,
         'digest_enabled' => true,
         'invoice_reminders_enabled' => false,
@@ -47,6 +49,7 @@ class Workspace extends Model
     {
         return [
             'plan_expires_at' => 'datetime',
+            'accepts_payment_links' => 'boolean',
             'client_reminders_enabled' => 'boolean',
             'client_reminders_enabled_at' => 'datetime',
             'digest_enabled' => 'boolean',

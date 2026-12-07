@@ -2519,7 +2519,7 @@ No other schema change.
 **AG notes:** Added additive migration `2026_12_07_000002_create_admin_actions_table.php` and `AdminAction` model (`MigrationSafetyTest` untouched); extracted `SetWorkspacePlan` and `ReconcilePlanPayment` and wired them into `HubPlanCommand`, `HubPlansReconcileCommand`, and the new Admin UI; added `admin.subscribers`, `admin.users`, `admin.payments`, `admin.emails`, and `admin.log` routes + sidebar/mobile links + Dashboard links; built `pages::admin.plan-actions`, `subscribers`, `users`, `payments` (with `"Check with DOKU now"` and 10s throttle), `emails` (masked recipients, last 200 failed/bounced), and `log`; added `tests/Feature/Phase36Test.php`. Note: non-admin access returns `404` consistently with the existing `admin` gate (`abort_unless(Gate::allows('admin'), 404)`).
 
 ### Phase 37 — Payment links: an on/off switch instead of a default link; app version shown correctly
-**Status:** NOT STARTED
+**Status:** APPROVED
 
 **Why:** decided by the owner on 2026-12-07.
 - **Payment links are unique and change over time,** so a saved default link would usually be wrong. Settings only needs a switch saying whether this business accepts payment links at all; the link itself is pasted per invoice when sending.
@@ -2530,25 +2530,25 @@ No other schema change.
 - **In the same migration,** set it to `true` for workspaces whose `payment_link` is non-empty. Live users who saved a link in the old Reminders settings keep their behaviour.
 - **Keep** `workspaces.payment_link` as the **saved link from before**: no drop and no rename.
 
-- [ ] **Settings → Invoices → "How clients pay you":**
+- [x] **Settings → Invoices → "How clients pay you":**
   - **Remove** the "Default payment link" input and its validation.
   - **Add** a switch, **"I also accept payment links"**, with the hint "You'll paste the link for each invoice when you send it." It saves with the bank details.
   - **Saved link from before:** only when `workspaces.payment_link` is non-empty, show a small read-only box, "Saved link from before: {link}. Used only for older payments.", with a **Remove** button. Remove sets `payment_link` to null and logs the activity. Nobody can add or edit this link any more.
   - **The warning** (Hub invoices on) now shows when there are **no bank details and the switch is off**. The text says to add bank details or turn on payment links.
-- [ ] **Settings → Reminders summary:** shows the bank details (start) and "Payment links: per invoice" when the switch is on.
-- [ ] **The send modals** (the Create invoice preview, including after Delivered, and the upload-your-own-PDF modal):
+- [x] **Settings → Reminders summary:** shows the bank details (start) and "Payment links: per invoice" when the switch is on.
+- [x] **The send modals** (the Create invoice preview, including after Delivered, and the upload-your-own-PDF modal):
   - **Switch off:** show **no** "How should the client pay?" control; the method is `bank`. If there are no bank details, show the existing amber note.
   - **Switch on:** show the **Bank transfer | Payment link** control. The link input **starts empty**; the only exception is when this same charge already has a saved link from an earlier send, in which case it's filled with that link. It is **never** filled from `workspaces.payment_link`.
   - **What it starts on:** the charge's saved choice; otherwise **bank** if bank details exist; otherwise **link** if the switch is on; otherwise **bank**.
-- [ ] **`Charge::paymentDetails()`:**
+- [x] **`Charge::paymentDetails()`:**
   - `link` → the charge's own link only (**no** fallback to the workspace link);
   - `bank` → bank details only;
   - **null** (older charges) → unchanged: the bank details plus the saved link from before, if any.
-- [ ] **App version:**
+- [x] **App version:**
   - set `config/hub.php` `version` to **`1.1.0`** (this release adds features);
   - change `tests/Feature/Phase17Test.php` (and any other test) to build the expected text from `config('hub.version')` rather than the literal `1.0.0`, and keep the revision assertions.
   - Also follow the new section 6 rule on the app version.
-- [ ] **Tests:**
+- [x] **Tests:**
   - the migration turns the switch on only for workspaces with a saved link;
   - Settings saves the switch, the default-link input is gone, and the saved link from before shows and can be removed;
   - switch off → no control in either modal, and the method is saved as bank;
@@ -2558,7 +2558,9 @@ No other schema change.
   - a null-method charge still shows the saved link from before in reminders;
   - the warning conditions;
   - the version shows `config('hub.version')`.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**AG notes:** Added additive migration `2026_12_07_051717_add_accepts_payment_links_to_workspaces_table.php` (adds `accepts_payment_links` default `false` and backfills `true` where `payment_link` is non-empty; keeps `payment_link` untouched); updated `Workspace`, `Charge::paymentDetails()` (no workspace link fallback for `link` charges), `Activity` (`invoice_settings.saved_payment_link_removed`), `settings/⚡invoices.blade.php` (switch + read-only legacy link box with Remove + updated warning), `settings/⚡reminders.blade.php` (`Payment links: per invoice`), `partials/invoice-payment-method.blade.php` and `purchases/⚡show.blade.php` (hide control and force `bank` when switch is off; never prefill from legacy workspace link); bumped `config/hub.php` `version` to `1.1.0`; updated `Phase17Test.php` and `Phase35Test.php` and added `tests/Feature/Phase37Test.php` without hardcoding the version number in tests.
 
 ## 10. Deviations (AG writes here)
 
@@ -2698,6 +2700,16 @@ See "Phase 27 — fixes". |
 - The migration is additive (`admin_actions`).
 - Phase13Test was updated for the privacy date the reviewer changed.
 - 222 tests, Larastan, Pint and build green. |
+| 37 | 2026-12-07 | APPROVED | Uncommitted at review time.
+- The migration is additive (`accepts_payment_links`, default false) and turns the switch on only where a non-empty `payment_link` exists.
+- `paymentDetails()` for `link` uses the charge's link only, with no workspace fallback; null keeps the legacy behaviour.
+- In the modals:
+  - switch off → bank is forced server-side, whatever the client sends;
+  - switch on → the link starts empty, and only the same charge's own link refills it.
+- The default-link input is gone, the saved link from before can be removed, and the warning text is updated.
+- Version 1.1.0, and Phase17Test reads it from config.
+- Phase 35 and BetterEmails tests were updated to the switch, with the http-link rejection test now moved to the modal path.
+- 229 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 

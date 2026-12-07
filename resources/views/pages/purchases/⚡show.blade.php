@@ -390,8 +390,10 @@ new #[Title('Purchase details')] class extends Component
         $validated = $this->validate([
             'invoicePdf' => ['required', 'file', 'mimes:pdf', 'max:5120'],
             'sendInvoiceNumber' => ['nullable', 'string', 'max:50'],
-            'invoicePaymentMethod' => ['required', 'string', 'in:bank,link'],
-            'invoicePaymentLink' => $this->invoicePaymentMethod === Charge::PAYMENT_METHOD_LINK
+            'invoicePaymentMethod' => $workspace->accepts_payment_links
+                ? ['required', 'string', 'in:bank,link']
+                : ['nullable', 'string'],
+            'invoicePaymentLink' => $workspace->accepts_payment_links && $this->invoicePaymentMethod === Charge::PAYMENT_METHOD_LINK
                 ? ['required', 'url:https', 'max:500']
                 : ['nullable', 'string', 'max:500'],
         ]);
@@ -402,7 +404,14 @@ new #[Title('Purchase details')] class extends Component
             ->whereNull('voided_at')
             ->findOrFail((string) $this->sendInvoiceChargeId);
 
-        $this->saveChargePaymentChoice($charge, $validated['invoicePaymentMethod'], $validated['invoicePaymentLink'] ?? null);
+        $chosenMethod = $workspace->accepts_payment_links
+            ? (string) ($validated['invoicePaymentMethod'] ?? Charge::PAYMENT_METHOD_BANK)
+            : Charge::PAYMENT_METHOD_BANK;
+        $chosenLink = $chosenMethod === Charge::PAYMENT_METHOD_LINK
+            ? ($validated['invoicePaymentLink'] ?? null)
+            : null;
+
+        $this->saveChargePaymentChoice($charge, $chosenMethod, $chosenLink);
 
         $actor = Auth::user();
         $actorUser = $actor instanceof User ? $actor : null;
@@ -533,8 +542,10 @@ new #[Title('Purchase details')] class extends Component
         }
 
         $validated = $this->validate([
-            'invoicePaymentMethod' => ['required', 'string', 'in:bank,link'],
-            'invoicePaymentLink' => $this->invoicePaymentMethod === Charge::PAYMENT_METHOD_LINK
+            'invoicePaymentMethod' => $workspace->accepts_payment_links
+                ? ['required', 'string', 'in:bank,link']
+                : ['nullable', 'string'],
+            'invoicePaymentLink' => $workspace->accepts_payment_links && $this->invoicePaymentMethod === Charge::PAYMENT_METHOD_LINK
                 ? ['required', 'url:https', 'max:500']
                 : ['nullable', 'string', 'max:500'],
         ]);
@@ -544,7 +555,14 @@ new #[Title('Purchase details')] class extends Component
             ->whereNull('voided_at')
             ->findOrFail((string) $this->createInvoiceChargeId);
 
-        $this->saveChargePaymentChoice($charge, $validated['invoicePaymentMethod'], $validated['invoicePaymentLink'] ?? null);
+        $chosenMethod = $workspace->accepts_payment_links
+            ? (string) ($validated['invoicePaymentMethod'] ?? Charge::PAYMENT_METHOD_BANK)
+            : Charge::PAYMENT_METHOD_BANK;
+        $chosenLink = $chosenMethod === Charge::PAYMENT_METHOD_LINK
+            ? ($validated['invoicePaymentLink'] ?? null)
+            : null;
+
+        $this->saveChargePaymentChoice($charge, $chosenMethod, $chosenLink);
 
         $actor = Auth::user();
         $actorUser = $actor instanceof User ? $actor : null;
@@ -562,25 +580,27 @@ new #[Title('Purchase details')] class extends Component
      */
     private function resolveInitialPaymentChoice(Charge $charge, Workspace $workspace): array
     {
+        if (! $workspace->accepts_payment_links) {
+            return [
+                'method' => Charge::PAYMENT_METHOD_BANK,
+                'link' => '',
+            ];
+        }
+
         if (in_array($charge->payment_method, [Charge::PAYMENT_METHOD_BANK, Charge::PAYMENT_METHOD_LINK], true)) {
             return [
                 'method' => $charge->payment_method,
                 'link' => $charge->payment_method === Charge::PAYMENT_METHOD_LINK
-                    ? ($charge->payment_link ?? $workspace->payment_link ?? '')
-                    : ($workspace->payment_link ?? ''),
+                    ? ($charge->payment_link ?? '')
+                    : '',
             ];
         }
 
         $hasBank = is_string($workspace->payment_instructions) && trim($workspace->payment_instructions) !== '';
-        $hasDefaultLink = is_string($workspace->payment_link) && trim($workspace->payment_link) !== '';
-
-        $method = $hasBank
-            ? Charge::PAYMENT_METHOD_BANK
-            : ($hasDefaultLink ? Charge::PAYMENT_METHOD_LINK : Charge::PAYMENT_METHOD_BANK);
 
         return [
-            'method' => $method,
-            'link' => $workspace->payment_link ?? '',
+            'method' => $hasBank ? Charge::PAYMENT_METHOD_BANK : Charge::PAYMENT_METHOD_LINK,
+            'link' => '',
         ];
     }
 

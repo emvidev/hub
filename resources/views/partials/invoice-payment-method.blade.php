@@ -1,38 +1,42 @@
 @php
     $bankInstructions = $this->workspace()->payment_instructions;
     $hasBankInstructions = is_string($bankInstructions) && trim($bankInstructions) !== '';
+    $acceptsLinks = (bool) $this->workspace()->accepts_payment_links;
+    $effectiveMethod = $acceptsLinks ? $invoicePaymentMethod : \App\Models\Charge::PAYMENT_METHOD_BANK;
 @endphp
 <div class="space-y-2.5 rounded-xl border border-border-subtle p-3.5">
-    <p class="text-xs font-medium text-ink">{{ __('How should the client pay?') }}</p>
+    @if ($acceptsLinks)
+        <p class="text-xs font-medium text-ink">{{ __('How should the client pay?') }}</p>
 
-    <div class="grid grid-cols-2 gap-1 rounded-lg border border-border-subtle bg-surface-subtle p-1" role="radiogroup" aria-label="{{ __('How should the client pay?') }}">
-        <button
-            type="button"
-            wire:click="$set('invoicePaymentMethod', 'bank')"
-            aria-pressed="{{ $invoicePaymentMethod === 'bank' ? 'true' : 'false' }}"
-            @class([
-                'rounded-md px-2.5 py-1.5 text-xs font-semibold transition-all',
-                'bg-surface text-ink shadow-xs dark:bg-surface-elevated' => $invoicePaymentMethod === 'bank',
-                'text-ink-muted hover:text-ink' => $invoicePaymentMethod !== 'bank',
-            ])
-        >
-            {{ __('Bank transfer') }}
-        </button>
-        <button
-            type="button"
-            wire:click="$set('invoicePaymentMethod', 'link')"
-            aria-pressed="{{ $invoicePaymentMethod === 'link' ? 'true' : 'false' }}"
-            @class([
-                'rounded-md px-2.5 py-1.5 text-xs font-semibold transition-all',
-                'bg-surface text-ink shadow-xs dark:bg-surface-elevated' => $invoicePaymentMethod === 'link',
-                'text-ink-muted hover:text-ink' => $invoicePaymentMethod !== 'link',
-            ])
-        >
-            {{ __('Payment link') }}
-        </button>
-    </div>
+        <div class="grid grid-cols-2 gap-1 rounded-lg border border-border-subtle bg-surface-subtle p-1" role="radiogroup" aria-label="{{ __('How should the client pay?') }}">
+            <button
+                type="button"
+                wire:click="$set('invoicePaymentMethod', 'bank')"
+                aria-pressed="{{ $effectiveMethod === 'bank' ? 'true' : 'false' }}"
+                @class([
+                    'rounded-md px-2.5 py-1.5 text-xs font-semibold transition-all',
+                    'bg-surface text-ink shadow-xs dark:bg-surface-elevated' => $effectiveMethod === 'bank',
+                    'text-ink-muted hover:text-ink' => $effectiveMethod !== 'bank',
+                ])
+            >
+                {{ __('Bank transfer') }}
+            </button>
+            <button
+                type="button"
+                wire:click="$set('invoicePaymentMethod', 'link')"
+                aria-pressed="{{ $effectiveMethod === 'link' ? 'true' : 'false' }}"
+                @class([
+                    'rounded-md px-2.5 py-1.5 text-xs font-semibold transition-all',
+                    'bg-surface text-ink shadow-xs dark:bg-surface-elevated' => $effectiveMethod === 'link',
+                    'text-ink-muted hover:text-ink' => $effectiveMethod !== 'link',
+                ])
+            >
+                {{ __('Payment link') }}
+            </button>
+        </div>
+    @endif
 
-    @if ($invoicePaymentMethod === 'bank')
+    @if ($effectiveMethod === 'bank')
         @if ($hasBankInstructions)
             <div class="space-y-1 text-xs">
                 <p class="whitespace-pre-line rounded-lg bg-surface-subtle/70 p-2.5 text-ink">{{ trim((string) $bankInstructions) }}</p>

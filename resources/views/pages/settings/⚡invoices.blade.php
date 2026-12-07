@@ -45,7 +45,7 @@ new #[Title('Invoice settings')] class extends Component
 
     public string $paymentInstructions = '';
 
-    public string $paymentLink = '';
+    public bool $acceptsPaymentLinks = false;
 
     public bool $showConsentModal = false;
 
@@ -76,7 +76,7 @@ new #[Title('Invoice settings')] class extends Component
         $this->footerNote = $settings->footer_note ?? '';
         $this->showLogo = $settings->show_logo;
         $this->paymentInstructions = $workspace->payment_instructions ?? '';
-        $this->paymentLink = $workspace->payment_link ?? '';
+        $this->acceptsPaymentLinks = (bool) $workspace->accepts_payment_links;
     }
 
     public function savePaymentDetails(ActivityLogger $activities): void
@@ -86,12 +86,12 @@ new #[Title('Invoice settings')] class extends Component
         $workspace = $this->workspace();
         $validated = $this->validate([
             'paymentInstructions' => ['nullable', 'string', 'max:1000'],
-            'paymentLink' => ['nullable', 'url:https', 'max:500'],
+            'acceptsPaymentLinks' => ['boolean'],
         ]);
 
         $workspace->update([
             'payment_instructions' => trim((string) ($validated['paymentInstructions'] ?? '')) ?: null,
-            'payment_link' => trim((string) ($validated['paymentLink'] ?? '')) ?: null,
+            'accepts_payment_links' => (bool) ($validated['acceptsPaymentLinks'] ?? false),
         ]);
 
         $actor = Auth::user();
@@ -103,6 +103,34 @@ new #[Title('Invoice settings')] class extends Component
         );
 
         $this->dispatch('notify', message: __('Payment details updated.'));
+    }
+
+    public function removeSavedPaymentLink(ActivityLogger $activities): void
+    {
+        abort_unless($this->canManage(), 403);
+
+        $workspace = $this->workspace();
+        $workspace->update([
+            'payment_link' => null,
+        ]);
+
+        $actor = Auth::user();
+        $activities->log(
+            workspace: $workspace,
+            subject: $workspace,
+            event: 'invoice_settings.saved_payment_link_removed',
+            actor: $actor instanceof User ? $actor : null,
+        );
+
+        $this->dispatch('notify', message: __('Saved payment link removed.'));
+    }
+
+    #[Computed]
+    public function savedLegacyPaymentLink(): ?string
+    {
+        $link = $this->workspace()->payment_link;
+
+        return is_string($link) && trim($link) !== '' ? trim($link) : null;
     }
 
     #[Computed]
@@ -327,9 +355,9 @@ new #[Title('Invoice settings')] class extends Component
                     <x-ui.text size="xs" class="mt-0.5">{{ __('Shown on your invoices and in payment reminders.') }}</x-ui.text>
                 </div>
 
-                @if ($enabled && trim($paymentInstructions) === '' && trim($paymentLink) === '')
+                @if ($enabled && trim($paymentInstructions) === '' && ! $acceptsPaymentLinks)
                     <x-ui.callout color="amber" :heading="__('No payment details yet')">
-                        {{ __("Your invoices will say 'Contact :business for payment details'. Add your bank details.", ['business' => $businessName !== '' ? $businessName : $this->workspace()->name]) }}
+                        {{ __("Your invoices will say 'Contact :business for payment details'. Add bank details or turn on payment links.", ['business' => $businessName !== '' ? $businessName : $this->workspace()->name]) }}
                     </x-ui.callout>
                 @endif
 
@@ -342,19 +370,26 @@ new #[Title('Invoice settings')] class extends Component
                     :disabled="! $this->canManage"
                 />
 
-                <div class="space-y-1">
-                    <x-ui.input
-                        name="paymentLink"
-                        wire:model="paymentLink"
-                        type="url"
-                        :label="__('Default payment link (optional)')"
-                        placeholder="https://pay.example.com/your-studio"
-                        :disabled="! $this->canManage"
-                    />
-                    <p class="text-xs text-ink-muted">
-                        {{ __('Only if you have a link that never changes (e.g. QRIS page). You can paste a unique link per invoice when sending.') }}
-                    </p>
-                </div>
+                <x-ui.switch
+                    name="acceptsPaymentLinks"
+                    wire:model="acceptsPaymentLinks"
+                    :label="__('I also accept payment links')"
+                    :description="__('You\'ll paste the link for each invoice when you send it.')"
+                    :disabled="! $this->canManage"
+                />
+
+                @if ($this->savedLegacyPaymentLink !== null)
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface-subtle/60 px-3 py-2 text-xs text-ink-muted">
+                        <p class="min-w-0 break-all">
+                            {{ __('Saved link from before: :link. Used only for older payments.', ['link' => $this->savedLegacyPaymentLink]) }}
+                        </p>
+                        @if ($this->canManage)
+                            <x-ui.button type="button" size="xs" variant="ghost" wire:click="removeSavedPaymentLink">
+                                {{ __('Remove') }}
+                            </x-ui.button>
+                        @endif
+                    </div>
+                @endif
 
                 @if ($this->canManage)
                     <div class="flex justify-end">

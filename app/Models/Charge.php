@@ -108,7 +108,7 @@ class Charge extends Model
 
             return [
                 'instructions' => null,
-                'link' => $chargeLink ?? $rawDefaultLink,
+                'link' => $chargeLink,
             ];
         }
 

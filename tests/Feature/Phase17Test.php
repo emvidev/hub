@@ -272,14 +272,16 @@ test('footer shows app version plus build from REVISION file and feedback stores
         $workspace->users()->attach($user->id, ['role' => 'owner']);
         app(CurrentWorkspace::class)->set($workspace);
 
+        $version = (string) config('hub.version');
+
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Hub 1.0.0 · 3825e6d');
+            ->assertSee("Hub {$version} · 3825e6d");
 
         $this->get(route('about'))
             ->assertOk()
-            ->assertSee('Hub 1.0.0')
+            ->assertSee("Hub {$version}")
             ->assertDontSee('3825e6d');
 
         $this->actingAs($user);
@@ -291,7 +293,7 @@ test('footer shows app version plus build from REVISION file and feedback stores
             ->assertHasNoErrors();
 
         $feedback = Feedback::withoutGlobalScope('workspace')->latest('id')->firstOrFail();
-        expect($feedback->app_version)->toBe('1.0.0 · 3825e6d');
+        expect($feedback->app_version)->toBe("{$version} · 3825e6d");
     } finally {
         if ($hadRevision && is_string($previousRevision)) {
             file_put_contents($revisionPath, $previousRevision);
