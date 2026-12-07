@@ -246,7 +246,7 @@ it('renders Terms and Privacy legal pages from Markdown with Last updated date',
     $this->get(route('privacy'))
         ->assertOk()
         ->assertSee('Privacy Policy')
-        ->assertSee('Last updated: December 5, 2026')
+        ->assertSee('Last updated: December 7, 2026')
         ->assertSee('Your rights');
 });
 

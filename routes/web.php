@@ -23,7 +23,12 @@ Route::get('/', function (): RedirectResponse {
 
 Route::middleware(['auth'])->group(function (): void {
     Route::livewire('admin', 'pages::admin.dashboard')->name('admin.dashboard');
+    Route::livewire('admin/subscribers', 'pages::admin.subscribers')->name('admin.subscribers');
+    Route::livewire('admin/users', 'pages::admin.users')->name('admin.users');
+    Route::livewire('admin/payments', 'pages::admin.payments')->name('admin.payments');
+    Route::livewire('admin/emails', 'pages::admin.emails')->name('admin.emails');
     Route::livewire('admin/feedback', 'pages::admin.feedback')->name('admin.feedback');
+    Route::livewire('admin/log', 'pages::admin.log')->name('admin.log');
 });
 
 Route::middleware(['auth', 'verified'])->group(function (): void {

@@ -328,7 +328,10 @@ new #[Title('Admin Dashboard')] class extends Component
         </div>
 
         <div class="space-y-2">
-            <p class="text-xs font-medium text-ink-muted">{{ __('Pro ending in the next 7 days') }}</p>
+            <div class="flex items-center justify-between">
+                <p class="text-xs font-medium text-ink-muted">{{ __('Pro ending in the next 7 days') }}</p>
+                <a href="{{ route('admin.subscribers') }}" wire:navigate class="text-xs font-medium text-ink underline underline-offset-4 hover:text-ink-muted">{{ __('View subscribers') }}</a>
+            </div>
             @if ($pro['expiring_soon'] === [])
                 <x-ui.text size="sm" class="text-ink-muted">{{ __('None ending in the next 7 days.') }}</x-ui.text>
             @else
@@ -356,7 +359,10 @@ new #[Title('Admin Dashboard')] class extends Component
         </div>
 
         <div class="space-y-2">
-            <p class="text-xs font-medium text-ink-muted">{{ __('Last 10 Pro payments') }}</p>
+            <div class="flex items-center justify-between">
+                <p class="text-xs font-medium text-ink-muted">{{ __('Last 10 Pro payments') }}</p>
+                <a href="{{ route('admin.payments') }}" wire:navigate class="text-xs font-medium text-ink underline underline-offset-4 hover:text-ink-muted">{{ __('View payments') }}</a>
+            </div>
             @if ($pro['recent_payments'] === [])
                 <x-ui.text size="sm" class="text-ink-muted">{{ __('No payments yet.') }}</x-ui.text>
             @else

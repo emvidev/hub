@@ -78,6 +78,7 @@ class Activity extends Model
             'plan.changed' => is_array($props) && is_string($props['plan'] ?? null)
                 ? __('Plan updated to :plan', ['plan' => ucfirst($props['plan'])])
                 : __('Plan updated'),
+            'plan.changed_by_support' => __('Plan changed by Hub support'),
             'invoice.issued' => is_array($props) && is_string($props['number'] ?? null)
                 ? __('Invoice :number issued', ['number' => $props['number']])
                 : __('Invoice issued'),

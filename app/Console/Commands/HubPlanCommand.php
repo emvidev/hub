@@ -2,10 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\SetWorkspacePlan;
 use App\Models\User;
 use App\Models\Workspace;
-use App\Services\ActivityLogger;
-use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
 class HubPlanCommand extends Command
@@ -18,7 +17,7 @@ class HubPlanCommand extends Command
 
     protected $description = 'Set or extend a workspace plan (free or pro) for a user\'s owned workspace.';
 
-    public function handle(ActivityLogger $activities): int
+    public function handle(SetWorkspacePlan $setPlan): int
     {
         $email = mb_strtolower(trim((string) $this->argument('email')));
         $plan = mb_strtolower(trim((string) $this->argument('plan')));
@@ -89,36 +88,15 @@ class HubPlanCommand extends Command
         }
 
         if ($plan === 'pro') {
-            $base = ($workspace->plan === 'pro' && $workspace->plan_expires_at !== null && CarbonImmutable::parse($workspace->plan_expires_at)->isFuture())
-                ? CarbonImmutable::parse($workspace->plan_expires_at)
-                : CarbonImmutable::now();
+            $newExpiry = $setPlan->handle($workspace, 'pro', $months);
+            $dateText = $newExpiry?->toDateString() ?? '';
 
-            $newExpiry = $base->addMonthsNoOverflow($months);
-
-            $workspace->forceFill([
-                'plan' => 'pro',
-                'plan_expires_at' => $newExpiry,
-            ])->save();
-
-            $activities->log($workspace, $workspace, 'plan.changed', properties: [
-                'plan' => 'pro',
-                'plan_expires_at' => $newExpiry->toIso8601String(),
-                'months' => $months,
-            ]);
-
-            $this->info("Workspace [{$workspace->name}] ({$workspace->id}) set to Pro until {$newExpiry->toDateString()}.");
+            $this->info("Workspace [{$workspace->name}] ({$workspace->id}) set to Pro until {$dateText}.");
 
             return self::SUCCESS;
         }
 
-        $workspace->forceFill([
-            'plan' => 'free',
-            'plan_expires_at' => null,
-        ])->save();
-
-        $activities->log($workspace, $workspace, 'plan.changed', properties: [
-            'plan' => 'free',
-        ]);
+        $setPlan->handle($workspace, 'free');
 
         $this->info("Workspace [{$workspace->name}] ({$workspace->id}) downgraded to Free.");
 

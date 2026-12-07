@@ -19,6 +19,7 @@
         'chevron-down' => 'fa-chevron-down',
         'circle-check' => 'fa-circle-check',
         'circle-info' => 'fa-circle-info',
+        'clock' => 'fa-clock',
         'calendar', 'calendar-days' => 'fa-calendar-days',
         'copy' => 'fa-copy',
         'database' => 'fa-database',

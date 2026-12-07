@@ -46,7 +46,12 @@
                         @if ($inAdminMode)
                             @foreach ([
                                 ['admin.dashboard', 'admin.dashboard', 'Dashboard', 'shield'],
+                                ['admin.subscribers', 'admin.subscribers', 'Subscribers', 'users'],
+                                ['admin.users', 'admin.users', 'Users', 'user'],
+                                ['admin.payments', 'admin.payments', 'Payments', 'file-lines'],
+                                ['admin.emails', 'admin.emails', 'Emails', 'envelope'],
                                 ['admin.feedback', 'admin.feedback', 'Feedback', 'inbox'],
+                                ['admin.log', 'admin.log', 'Admin log', 'clock'],
                             ] as [$route, $activeRoute, $label, $icon])
                                 @php $active = request()->routeIs($activeRoute); @endphp
                                 <a
@@ -289,9 +294,29 @@
                                     <x-ui.icon name="shield" class="w-4 text-center" />
                                     <span>{{ __('Dashboard') }}</span>
                                 </a>
+                                <a href="{{ route('admin.subscribers') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-violet-800 hover:bg-violet-50 dark:text-violet-200 dark:hover:bg-violet-950/50">
+                                    <x-ui.icon name="users" class="w-4 text-center" />
+                                    <span>{{ __('Subscribers') }}</span>
+                                </a>
+                                <a href="{{ route('admin.users') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-violet-800 hover:bg-violet-50 dark:text-violet-200 dark:hover:bg-violet-950/50">
+                                    <x-ui.icon name="user" class="w-4 text-center" />
+                                    <span>{{ __('Users') }}</span>
+                                </a>
+                                <a href="{{ route('admin.payments') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-violet-800 hover:bg-violet-50 dark:text-violet-200 dark:hover:bg-violet-950/50">
+                                    <x-ui.icon name="file-lines" class="w-4 text-center" />
+                                    <span>{{ __('Payments') }}</span>
+                                </a>
+                                <a href="{{ route('admin.emails') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-violet-800 hover:bg-violet-50 dark:text-violet-200 dark:hover:bg-violet-950/50">
+                                    <x-ui.icon name="envelope" class="w-4 text-center" />
+                                    <span>{{ __('Emails') }}</span>
+                                </a>
                                 <a href="{{ route('admin.feedback') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-violet-800 hover:bg-violet-50 dark:text-violet-200 dark:hover:bg-violet-950/50">
                                     <x-ui.icon name="inbox" class="w-4 text-center" />
                                     <span>{{ __('Feedback') }}</span>
+                                </a>
+                                <a href="{{ route('admin.log') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-violet-800 hover:bg-violet-50 dark:text-violet-200 dark:hover:bg-violet-950/50">
+                                    <x-ui.icon name="clock" class="w-4 text-center" />
+                                    <span>{{ __('Admin log') }}</span>
                                 </a>
                             @endif
                             <a href="{{ route('catalog.index') }}" wire:navigate x-on:click="moreOpen = false" class="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink hover:bg-surface-subtle">

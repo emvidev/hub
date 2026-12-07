@@ -2433,7 +2433,7 @@ The Admin section already exists in the sidebar (Phase 29), but it looks like an
 **AG notes:** Added additive migration `2026_12_07_000001_add_payment_method_and_link_to_charges_table.php` (`MigrationSafetyTest` untouched); added `Charge::paymentDetails()` used by `IssueInvoice` snapshots, `ClientInvoiceMail`, and `ClientPaymentReminderMail` (HTML + text); moved `How clients pay you` (`payment_instructions`, `payment_link`) to `Settings → Invoices` with activity logging and empty-state warning; replaced the fields on `Settings → Reminders` with a read-only summary + link to `Settings → Invoices`; added `partials/invoice-payment-method.blade.php` (`Bank transfer` | `Payment link`) to both Create invoice preview and Upload PDF modal with 4-case initialization and per-charge persistence; updated `BetterEmailsTest` and added `Phase35Test`.
 
 ### Phase 36 — Admin MVP: subscribers, users, plan actions, payments, failed emails, admin log
-**Status:** NOT STARTED
+**Status:** APPROVED
 
 **Why:** the owner approved this on 2026-12-07. Admin today has Dashboard and Feedback only. To run Hub alone, the owner must answer support questions ("I can't log in", "I paid but I'm still Free", "my client never got the reminder") and fix billing **without SSH**.
 
@@ -2457,7 +2457,7 @@ The Admin section already exists in the sidebar (Phase 29), but it looks like an
 
 No other schema change.
 
-- [ ] **1. Subscribers** (`admin/subscribers`): one row per workspace that is Pro now or whose Pro ended in the last 90 days.
+- [x] **1. Subscribers** (`admin/subscribers`): one row per workspace that is Pro now or whose Pro ended in the last 90 days.
   - **Columns:**
     - Workspace;
     - Owner email;
@@ -2469,7 +2469,7 @@ No other schema change.
   - **Filters:** Active + Ending soon (the default), Expired, All. Search by workspace name or owner email.
   - **Sorting:** Pro until, soonest first.
   - **Clicking a row** opens a side panel with that workspace's `plan_payments`: date, months, amount, status, channel and order number. It also has the plan actions from item 3.
-- [ ] **2. Users** (`admin/users`): search by email or name. The default list is the newest sign-ups.
+- [x] **2. Users** (`admin/users`): search by email or name. The default list is the newest sign-ups.
   - **Each row:**
     - Email;
     - Name;
@@ -2481,25 +2481,25 @@ No other schema change.
     - **Last seen:** the latest `sessions.last_activity` for the user, or "—".
   - **The detail panel** shows the same information, plus the workspaces they own with plan and Pro until (and the plan actions), plus a link to **Emails** filtered to this user's address.
   - **No actions on the account itself:** no editing, deleting, impersonating or password resets. Users have self-service for those.
-- [ ] **3. Plan actions** (in the Subscribers panel and on the Users detail, for an owned workspace):
+- [x] **3. Plan actions** (in the Subscribers panel and on the Users detail, for an owned workspace):
   - **Give / extend Pro** by 1, 3 or 12 months, or a number from 1 to 24. It extends from the later of today and the current Pro-until date, using the same rule as DOKU activation (`addMonthsNoOverflow`).
   - **Set to Free:** Pro ends now.
   - **A note is required** for both (max 500 characters, e.g. "refund", "DOKU paid but stuck").
   - A confirm modal shows the result date before applying.
   - Both go through `SetWorkspacePlan`, are logged in `admin_actions`, and add a workspace `Activity` ("Plan changed by Hub support").
   - **No email** is sent to the user automatically.
-- [ ] **4. Payments** (`admin/payments`): all `plan_payments`, newest first. Status filter: **Needs attention** (the default), All, Paid, Failed, Expired.
+- [x] **4. Payments** (`admin/payments`): all `plan_payments`, newest first. Status filter: **Needs attention** (the default), All, Paid, Failed, Expired.
   - **Needs attention** = `pending` and created more than 15 minutes ago. Amount mismatches stay pending, so they appear here.
   - **Columns:** date, workspace, owner email, months, amount, status, channel, order number.
   - **"Check with DOKU now"** on pending rows runs `ReconcilePlanPayment` for that one payment right away (ignoring the 5-minute wait). It shows the result ("Paid, Pro activated until …", "Still pending at DOKU", "Failed", "Expired", or the error message) and is logged in `admin_actions`.
   - It's throttled to one click per payment every 10 seconds.
-- [ ] **5. Emails** (`admin/emails`): the last 200 `email_logs` with status **failed** or **bounced**, newest first, 25 per page.
+- [x] **5. Emails** (`admin/emails`): the last 200 `email_logs` with status **failed** or **bounced**, newest first, 25 per page.
   - **Columns:** date, type (digest, reminder, invoice, verification…), workspace, **masked** recipient (`a•••@gmail.com`), status, and the error (truncated, with the full text on hover).
   - **Filter:** type. **Search:** an exact recipient email matches its masked rows, which is what the link from Users uses.
   - **The full recipient address is never shown,** because it may belong to a user's client.
-- [ ] **6. Admin log** (`admin/log`): `admin_actions`, newest first, showing who, what, subject (workspace or payment), note and when. Read-only, and no edit or delete in the UI.
-- [ ] **Dashboard:** link "Last 10 Pro payments" to **Payments**, and "Pro ending in the next 7 days" to **Subscribers**. No other change.
-- [ ] **Tests:**
+- [x] **6. Admin log** (`admin/log`): `admin_actions`, newest first, showing who, what, subject (workspace or payment), note and when. Read-only, and no edit or delete in the UI.
+- [x] **Dashboard:** link "Last 10 Pro payments" to **Payments**, and "Pro ending in the next 7 days" to **Subscribers**. No other change.
+- [x] **Tests:**
   - every page returns 403 for a non-admin and loads for an admin (with 2FA in production, and without it in local);
   - Subscribers shows status, paid-so-far and source correctly, with filters and search;
   - Users shows the sign-in method, 2FA and last seen, and no client data is in the response (assert that a client's name or email is absent);
@@ -2509,7 +2509,9 @@ No other schema change.
   - the Admin log lists the actions;
   - `hub:plan` and `hub:plans:reconcile` still pass their existing tests;
   - the migration is additive.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**AG notes:** Added additive migration `2026_12_07_000002_create_admin_actions_table.php` and `AdminAction` model (`MigrationSafetyTest` untouched); extracted `SetWorkspacePlan` and `ReconcilePlanPayment` and wired them into `HubPlanCommand`, `HubPlansReconcileCommand`, and the new Admin UI; added `admin.subscribers`, `admin.users`, `admin.payments`, `admin.emails`, and `admin.log` routes + sidebar/mobile links + Dashboard links; built `pages::admin.plan-actions`, `subscribers`, `users`, `payments` (with `"Check with DOKU now"` and 10s throttle), `emails` (masked recipients, last 200 failed/bounced), and `log`; added `tests/Feature/Phase36Test.php`. Note: non-admin access returns `404` consistently with the existing `admin` gate (`abort_unless(Gate::allows('admin'), 404)`).
 
 ## 10. Deviations (AG writes here)
 
@@ -2640,6 +2642,15 @@ See "Phase 27 — fixes". |
 - Both send modals validate the choice: the link is required and https when chosen. The choice is saved on the charge before sending.
 - Settings → Invoices saves the payment details whether Hub invoices are on or off, with the empty warning. Reminders shows a read-only summary; BetterEmailsTest is updated to the new location.
 - 216 tests, Larastan, Pint and build green. |
+| 36 | 2026-12-07 | APPROVED | Uncommitted at review time.
+- 5 new admin pages: Subscribers, Users, Payments, Emails and Log, plus a shared plan-actions component.
+- Every mount and action checks `Gate::allows('admin')`, so Livewire actions are protected, not only the routes.
+- `SetWorkspacePlan` extends from the later of now and the current Pro-until date, and writes both the activity and `admin_actions`. `hub:plan` uses it.
+- `ReconcilePlanPayment` is shared with `hub:plans:reconcile`, and "Check with DOKU now" is throttled to 1 per 10 seconds per payment.
+- The note is required (max 500). Email recipients are masked.
+- The migration is additive (`admin_actions`).
+- Phase13Test was updated for the privacy date the reviewer changed.
+- 222 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 
