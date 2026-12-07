@@ -1,4 +1,4 @@
-Last updated: December 5, 2026
+Last updated: December 7, 2026
 
 This Privacy Policy explains how **CV. EMVI Teknologi**, a limited partnership (*persekutuan komanditer*) established in the Republic of Indonesia ("EMVI", "we", "us"), handles personal data in Hub at hub.emvi.dev ("Hub"). We follow Indonesia's Personal Data Protection Law (Law No. 27 of 2022, "PDP Law").
 
@@ -34,6 +34,7 @@ This Privacy Policy explains how **CV. EMVI Teknologi**, a limited partnership (
 - **Creating your account, running your workspace, and sending the emails you turn on** (daily summary, client reminders): to perform our agreement with you.
 - **Account security** (sign-in, two-factor authentication, rate limiting, detecting abuse): our legitimate interest in keeping Hub safe, and performing our agreement.
 - **Service emails** (verifying your email, password resets, export links, replies to your feedback): to perform our agreement.
+- **Support and billing** (looking up your account status, sign-in method, plan and Pro payments when you contact us or a payment needs checking, and correcting your plan): to perform our agreement. Our support tools don't show your clients or your business records.
 - **Fixing bugs and improving Hub** (error reports, feedback and overall usage counts): our legitimate interest in a reliable service.
 - **Keeping records the law requires, and responding to lawful requests from authorities:** legal obligation.
 
