@@ -2562,6 +2562,19 @@ No other schema change.
 
 **AG notes:** Added additive migration `2026_12_07_051717_add_accepts_payment_links_to_workspaces_table.php` (adds `accepts_payment_links` default `false` and backfills `true` where `payment_link` is non-empty; keeps `payment_link` untouched); updated `Workspace`, `Charge::paymentDetails()` (no workspace link fallback for `link` charges), `Activity` (`invoice_settings.saved_payment_link_removed`), `settings/⚡invoices.blade.php` (switch + read-only legacy link box with Remove + updated warning), `settings/⚡reminders.blade.php` (`Payment links: per invoice`), `partials/invoice-payment-method.blade.php` and `purchases/⚡show.blade.php` (hide control and force `bank` when switch is off; never prefill from legacy workspace link); bumped `config/hub.php` `version` to `1.1.0`; updated `Phase17Test.php` and `Phase35Test.php` and added `tests/Feature/Phase37Test.php` without hardcoding the version number in tests.
 
+### Phase 38 — "About Hub" links on the public and sign-in pages
+**Status:** NOT STARTED
+
+**Why:** the owner asked on 2026-12-07 where people can read what Hub is. `/about` exists and the reviewer rewrote its text (`resources/content/about.md`, committed), but the only links to it are in the app footer and in email footers. Visitors deciding whether to sign up never see it.
+
+Copy and layout only. No logic, no migration.
+
+- [ ] `layouts/auth/split.blade.php` (login, sign-up): add **"About Hub"** before Terms in **both** footers (the desktop side panel and the mobile footer), with the same link style as the Terms link next to it.
+- [ ] `layouts/auth/simple.blade.php` (forgot password, reset password, verify email, etc.): add a small footer that matches split's mobile footer: `Hub {version}`, **About Hub**, **Terms**, **Privacy**.
+- [ ] `layouts/public.blade.php` (About, Terms, Privacy): add **"About Hub"** before Terms. On the About page itself, the link may stay (no special-casing).
+- [ ] **Tests:** login, sign-up, forgot-password and `/terms` each contain a link to `route('about')`. The About page shows the new headline and the Free limits; the existing Phase 14 test already covers this.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
 ## 10. Deviations (AG writes here)
 
 | # | Phase | What differs from spec | Why |
