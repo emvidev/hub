@@ -2563,17 +2563,19 @@ No other schema change.
 **AG notes:** Added additive migration `2026_12_07_051717_add_accepts_payment_links_to_workspaces_table.php` (adds `accepts_payment_links` default `false` and backfills `true` where `payment_link` is non-empty; keeps `payment_link` untouched); updated `Workspace`, `Charge::paymentDetails()` (no workspace link fallback for `link` charges), `Activity` (`invoice_settings.saved_payment_link_removed`), `settings/⚡invoices.blade.php` (switch + read-only legacy link box with Remove + updated warning), `settings/⚡reminders.blade.php` (`Payment links: per invoice`), `partials/invoice-payment-method.blade.php` and `purchases/⚡show.blade.php` (hide control and force `bank` when switch is off; never prefill from legacy workspace link); bumped `config/hub.php` `version` to `1.1.0`; updated `Phase17Test.php` and `Phase35Test.php` and added `tests/Feature/Phase37Test.php` without hardcoding the version number in tests.
 
 ### Phase 38 — "About Hub" links on the public and sign-in pages
-**Status:** NOT STARTED
+**Status:** APPROVED
 
 **Why:** the owner asked on 2026-12-07 where people can read what Hub is. `/about` exists and the reviewer rewrote its text (`resources/content/about.md`, committed), but the only links to it are in the app footer and in email footers. Visitors deciding whether to sign up never see it.
 
 Copy and layout only. No logic, no migration.
 
-- [ ] `layouts/auth/split.blade.php` (login, sign-up): add **"About Hub"** before Terms in **both** footers (the desktop side panel and the mobile footer), with the same link style as the Terms link next to it.
-- [ ] `layouts/auth/simple.blade.php` (forgot password, reset password, verify email, etc.): add a small footer that matches split's mobile footer: `Hub {version}`, **About Hub**, **Terms**, **Privacy**.
-- [ ] `layouts/public.blade.php` (About, Terms, Privacy): add **"About Hub"** before Terms. On the About page itself, the link may stay (no special-casing).
-- [ ] **Tests:** login, sign-up, forgot-password and `/terms` each contain a link to `route('about')`. The About page shows the new headline and the Free limits; the existing Phase 14 test already covers this.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] `layouts/auth/split.blade.php` (login, sign-up): add **"About Hub"** before Terms in **both** footers (the desktop side panel and the mobile footer), with the same link style as the Terms link next to it.
+- [x] `layouts/auth/simple.blade.php` (forgot password, reset password, verify email, etc.): add a small footer that matches split's mobile footer: `Hub {version}`, **About Hub**, **Terms**, **Privacy**.
+- [x] `layouts/public.blade.php` (About, Terms, Privacy): add **"About Hub"** before Terms. On the About page itself, the link may stay (no special-casing).
+- [x] **Tests:** login, sign-up, forgot-password and `/terms` each contain a link to `route('about')`. The About page shows the new headline and the Free limits; the existing Phase 14 test already covers this.
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**AG notes:** `layouts/auth/split.blade.php` (both desktop and mobile footers) and `layouts/public.blade.php` already had the `About Hub` link before `Terms`; added the matching footer (`Hub {version}`, `About Hub`, `Terms`, `Privacy`) to `resources/views/layouts/auth/simple.blade.php` and added `tests/Feature/Phase38Test.php`.
 
 ## 10. Deviations (AG writes here)
 
@@ -2723,6 +2725,10 @@ See "Phase 27 — fixes". |
 - Version 1.1.0, and Phase17Test reads it from config.
 - Phase 35 and BetterEmails tests were updated to the switch, with the http-link rejection test now moved to the modal path.
 - 229 tests, Larastan, Pint and build green. |
+| 38 | 2026-12-07 | APPROVED | Uncommitted at review time.
+- The split (login, sign-up) and public layouts already linked About Hub. The reviewer's "only in emails" finding was wrong, because a truncated search hid those links.
+- AG added the matching footer to `auth/simple` (forgot, reset, verify) and Phase38Test.
+- 230 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 

@@ -15,6 +15,15 @@
                 <div class="flex flex-col gap-6">
                     {{ $slot }}
                 </div>
+
+                <footer class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4 text-xs text-ink-muted">
+                    <span>{{ \App\Support\HubVersion::publicLabel() }}</span>
+                    <div class="flex items-center gap-3">
+                        <a href="{{ route('about') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('About Hub') }}</a>
+                        <a href="{{ route('terms') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Terms') }}</a>
+                        <a href="{{ route('privacy') }}" class="underline decoration-border-subtle underline-offset-4 hover:text-ink">{{ __('Privacy') }}</a>
+                    </div>
+                </footer>
             </div>
         </div>
         <x-ui.toast />
