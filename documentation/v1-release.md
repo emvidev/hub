@@ -320,6 +320,11 @@ A small `ActivityLogger` (or model method) records the events listed in section 
 - Every multi-record write in a DB transaction.
 - **Migrations (permanent from Phase 23):** never edit an existing migration. Every schema change must be a new migration (`php artisan make:migration`) with a working `down()`.
 - **Local database safety (permanent from Phase 23):** never wipe or reset the owner's local database without asking first (`migrate:fresh`, `migrate:refresh`, `migrate:reset`, `db:wipe`, or manual table drops). Use `php artisan migrate`; tests run on in-memory SQLite (`phpunit.xml`).
+- **App version (permanent from Phase 37):** `config/hub.php` → `version` is the release number users see ("Hub 1.1.0"). It changes **with each push the owner calls**, using semantic versioning:
+  - **minor** (1.1.0 → 1.2.0) when the push contains a new feature;
+  - **patch** (1.2.0 → 1.2.1) when it contains only fixes.
+
+  The reviewer bumps it in its own commit right before pushing. No test may hard-code the version number. The build revision (`REVISION`, written by the deploy script) is shown next to it inside the app.
 - **The owner's local accounts (permanent from Phase 31):** never change the owner's own local accounts, in particular `emvi.dev@gmail.com`: not the user type, 2FA, password, email or workspace role. To try a scenario (e.g. "app owner without access"), use a test or a separate throwaway user. On 2026-12-06 `emvi.dev@gmail.com` was reverted to `customer` during Phase 31 work, which hid the admin switch from the owner.
 - **Hub is live (since 2026-12-04): production data must survive every deploy.**
   - The deploy runs only `php artisan migrate --force`, which applies new migrations. `migrate:fresh`, `refresh`, `reset` and `db:wipe` are blocked in production (`DB::prohibitDestructiveCommands`). Never ask the owner to rebuild the production database again.
@@ -2512,6 +2517,48 @@ No other schema change.
 - [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 **AG notes:** Added additive migration `2026_12_07_000002_create_admin_actions_table.php` and `AdminAction` model (`MigrationSafetyTest` untouched); extracted `SetWorkspacePlan` and `ReconcilePlanPayment` and wired them into `HubPlanCommand`, `HubPlansReconcileCommand`, and the new Admin UI; added `admin.subscribers`, `admin.users`, `admin.payments`, `admin.emails`, and `admin.log` routes + sidebar/mobile links + Dashboard links; built `pages::admin.plan-actions`, `subscribers`, `users`, `payments` (with `"Check with DOKU now"` and 10s throttle), `emails` (masked recipients, last 200 failed/bounced), and `log`; added `tests/Feature/Phase36Test.php`. Note: non-admin access returns `404` consistently with the existing `admin` gate (`abort_unless(Gate::allows('admin'), 404)`).
+
+### Phase 37 — Payment links: an on/off switch instead of a default link; app version shown correctly
+**Status:** NOT STARTED
+
+**Why:** decided by the owner on 2026-12-07.
+- **Payment links are unique and change over time,** so a saved default link would usually be wrong. Settings only needs a switch saying whether this business accepts payment links at all; the link itself is pasted per invoice when sending.
+- **Also,** the app version always shows "Hub 1.0.0", because `config/hub.php` hard-codes it and nobody bumps it.
+
+**Data:** one **additive** migration.
+- `workspaces.accepts_payment_links`: boolean, default false.
+- **In the same migration,** set it to `true` for workspaces whose `payment_link` is non-empty. Live users who saved a link in the old Reminders settings keep their behaviour.
+- **Keep** `workspaces.payment_link` as the **saved link from before**: no drop and no rename.
+
+- [ ] **Settings → Invoices → "How clients pay you":**
+  - **Remove** the "Default payment link" input and its validation.
+  - **Add** a switch, **"I also accept payment links"**, with the hint "You'll paste the link for each invoice when you send it." It saves with the bank details.
+  - **Saved link from before:** only when `workspaces.payment_link` is non-empty, show a small read-only box, "Saved link from before: {link}. Used only for older payments.", with a **Remove** button. Remove sets `payment_link` to null and logs the activity. Nobody can add or edit this link any more.
+  - **The warning** (Hub invoices on) now shows when there are **no bank details and the switch is off**. The text says to add bank details or turn on payment links.
+- [ ] **Settings → Reminders summary:** shows the bank details (start) and "Payment links: per invoice" when the switch is on.
+- [ ] **The send modals** (the Create invoice preview, including after Delivered, and the upload-your-own-PDF modal):
+  - **Switch off:** show **no** "How should the client pay?" control; the method is `bank`. If there are no bank details, show the existing amber note.
+  - **Switch on:** show the **Bank transfer | Payment link** control. The link input **starts empty**; the only exception is when this same charge already has a saved link from an earlier send, in which case it's filled with that link. It is **never** filled from `workspaces.payment_link`.
+  - **What it starts on:** the charge's saved choice; otherwise **bank** if bank details exist; otherwise **link** if the switch is on; otherwise **bank**.
+- [ ] **`Charge::paymentDetails()`:**
+  - `link` → the charge's own link only (**no** fallback to the workspace link);
+  - `bank` → bank details only;
+  - **null** (older charges) → unchanged: the bank details plus the saved link from before, if any.
+- [ ] **App version:**
+  - set `config/hub.php` `version` to **`1.1.0`** (this release adds features);
+  - change `tests/Feature/Phase17Test.php` (and any other test) to build the expected text from `config('hub.version')` rather than the literal `1.0.0`, and keep the revision assertions.
+  - Also follow the new section 6 rule on the app version.
+- [ ] **Tests:**
+  - the migration turns the switch on only for workspaces with a saved link;
+  - Settings saves the switch, the default-link input is gone, and the saved link from before shows and can be removed;
+  - switch off → no control in either modal, and the method is saved as bank;
+  - switch on → the control shows, and the link is empty even when the workspace has a saved link from before;
+  - re-sending the same charge fills in its own saved link;
+  - a `link` charge never falls back to the workspace link;
+  - a null-method charge still shows the saved link from before in reminders;
+  - the warning conditions;
+  - the version shows `config('hub.version')`.
+- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
 
 ## 10. Deviations (AG writes here)
 
