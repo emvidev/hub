@@ -25,7 +25,7 @@ Freelancers, studios, agencies and small service businesses with clients who pay
 
 **Free** covers up to :clients clients, :catalog catalogue items, :purchases active purchases and 10 Hub invoices a month, with one invoice style. Emails and invoices you send on Free carry a small "Sent with Hub" line.
 
-**Pro** costs IDR 99.000 a month. It removes those limits, unlocks all three invoice styles, and drops the "Sent with Hub" line. You can upgrade anytime from **Settings → Plan** and pay online with DOKU (bank transfer, QRIS, e-wallets or card). WhatsApp reminders, sending from your own email domain, and team members are coming soon.
+**Pro** costs IDR 99.000 a month. It removes those limits, unlocks all three invoice styles, and drops the "Sent with Hub" line. You can upgrade anytime from **Settings → Plan**, and more Pro features are on the way.
 
 ## Your data
 
