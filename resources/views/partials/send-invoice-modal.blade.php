@@ -9,10 +9,24 @@
     <form wire:submit="sendInvoice" class="flex min-h-0 flex-1 flex-col">
         <div class="shrink-0 border-b border-zinc-200 px-6 py-4 dark:border-zinc-800">
             <x-ui.heading size="lg">{{ $sendInvoiceModalTitle ?: __('Send invoice') }}</x-ui.heading>
-            <x-ui.text class="mt-0.5">{{ __('Attach your invoice PDF. Hub sends it straight to your client and deletes the file.') }}</x-ui.text>
+            <x-ui.text class="mt-0.5">{{ __('Attach your own invoice PDF. Hub sends it straight to your client and deletes the file.') }}</x-ui.text>
         </div>
 
         <div class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+            @if ($sendInvoiceLimitNotice)
+                <x-ui.callout color="amber" :heading="__('Monthly limit reached')">
+                    {{ __("You've used your 10 Hub invoices this month. Upgrade to Pro for unlimited invoices.") }}
+                    <a href="{{ route('settings.plan') }}" wire:navigate class="ml-1 font-medium underline">
+                        {{ __('Upgrade to Pro') }}
+                    </a>
+                </x-ui.callout>
+            @elseif ($this->invoiceSettings->enabled && empty($sendInvoiceExistingHubNumber) && app(\App\Services\PlanEntitlements::class)->canIssueHubInvoice($this->workspace()))
+                <div>
+                    <button type="button" wire:click="switchToCreateInvoice" class="text-xs font-medium text-ink underline hover:text-ink-muted">
+                        {{ __('No PDF? Let Hub create the invoice') }}
+                    </button>
+                </div>
+            @endif
             @if (! empty($sendInvoiceExistingHubNumber))
                 <x-ui.callout color="amber" :heading="__('Existing Hub invoice')">
                     {{ __('Void Hub invoice :number and send yours instead?', ['number' => $sendInvoiceExistingHubNumber]) }}
@@ -60,7 +74,7 @@
 
         <div class="flex shrink-0 justify-end gap-3 border-t border-zinc-200 bg-zinc-50/80 px-6 py-4 dark:border-zinc-800 dark:bg-zinc-900">
             <x-ui.button type="button" variant="ghost" wire:click="$set('showSendInvoiceModal', false)">
-                {{ $sendInvoiceModalTitle === __('Send the invoice for the balance?') ? __('Not now') : __('Cancel') }}
+                {{ $sendInvoiceAfterDelivery ? __('Not now') : __('Cancel') }}
             </x-ui.button>
             <x-ui.button type="submit" variant="primary" icon="paper-plane" :disabled="$isSendBlocked">
                 {{ __('Send invoice') }}

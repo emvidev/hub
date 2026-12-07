@@ -78,6 +78,10 @@ new #[Title('Purchase details')] class extends Component
 
     public bool $showSendInvoiceModal = false;
 
+    public bool $sendInvoiceAfterDelivery = false;
+
+    public bool $sendInvoiceLimitNotice = false;
+
     public ?string $sendInvoiceChargeId = null;
 
     public string $sendInvoiceModalTitle = '';
@@ -89,6 +93,10 @@ new #[Title('Purchase details')] class extends Component
     public mixed $invoicePdf = null;
 
     public bool $showCreateInvoiceModal = false;
+
+    public bool $createInvoiceAfterDelivery = false;
+
+    public string $createInvoiceModalTitle = '';
 
     public ?string $createInvoiceChargeId = null;
 
@@ -272,7 +280,7 @@ new #[Title('Purchase details')] class extends Component
         $this->refreshPurchase();
     }
 
-    public function updateWorkStatus(string $status, UpdatePurchaseWorkStatus $action): void
+    public function updateWorkStatus(string $status, UpdatePurchaseWorkStatus $action, IssueInvoice $issueInvoice, InvoiceNumberAllocator $allocator): void
     {
         Gate::authorize('update', $this->purchase);
 
@@ -294,6 +302,7 @@ new #[Title('Purchase details')] class extends Component
 
         if ($status === Purchase::WORK_DELIVERED) {
             $deliveryCharge = $this->purchase->charges()
+                ->with('issuedInvoice')
                 ->whereIn('kind', [Charge::KIND_FULL, Charge::KIND_BALANCE])
                 ->whereNull('paid_at')
                 ->whereNull('voided_at')
@@ -301,12 +310,33 @@ new #[Title('Purchase details')] class extends Component
                 ->first();
 
             if ($deliveryCharge !== null) {
+                $workspace = $this->workspace();
+                $settings = InvoiceSettings::forWorkspace($workspace);
+
+                if ($settings->enabled) {
+                    if ($deliveryCharge->issuedInvoice !== null) {
+                        return;
+                    }
+
+                    if (! app(PlanEntitlements::class)->canIssueHubInvoice($workspace)) {
+                        $this->openSendInvoice($deliveryCharge->id, afterDelivery: true, showLimitNotice: true);
+
+                        return;
+                    }
+
+                    if ($issueInvoice->canIssue($deliveryCharge, $settings, manual: true)) {
+                        $this->openCreateInvoicePreview($deliveryCharge->id, $issueInvoice, $allocator, afterDelivery: true);
+
+                        return;
+                    }
+                }
+
                 $this->openSendInvoice($deliveryCharge->id, afterDelivery: true);
             }
         }
     }
 
-    public function openSendInvoice(string $chargeId, bool $afterDelivery = false): void
+    public function openSendInvoice(string $chargeId, bool $afterDelivery = false, bool $showLimitNotice = false): void
     {
         Gate::authorize('update', $this->purchase);
 
@@ -317,11 +347,15 @@ new #[Title('Purchase details')] class extends Component
 
         $this->resetValidation();
         $this->sendInvoiceChargeId = $charge->id;
+        $this->sendInvoiceAfterDelivery = $afterDelivery;
+        $this->sendInvoiceLimitNotice = $showLimitNotice;
         $this->sendInvoiceNumber = $charge->invoice_number ?? '';
         $this->sendInvoiceExistingHubNumber = $charge->issuedInvoice?->number;
         $this->invoicePdf = null;
         $this->sendInvoiceModalTitle = $afterDelivery
-            ? __('Send the invoice for the balance?')
+            ? ($charge->kind === Charge::KIND_FULL
+                ? __('Send the invoice for the payment?')
+                : __('Send the invoice for the balance?'))
             : __('Send invoice');
         $this->showSendInvoiceModal = true;
     }
@@ -387,12 +421,12 @@ new #[Title('Purchase details')] class extends Component
 
         SendClientInvoiceJob::dispatch($log->id, (string) $storedPath);
 
-        $this->reset(['showSendInvoiceModal', 'sendInvoiceChargeId', 'sendInvoiceNumber', 'sendInvoiceExistingHubNumber', 'invoicePdf']);
+        $this->reset(['showSendInvoiceModal', 'sendInvoiceAfterDelivery', 'sendInvoiceLimitNotice', 'sendInvoiceChargeId', 'sendInvoiceNumber', 'sendInvoiceExistingHubNumber', 'invoicePdf']);
         $this->refreshPurchase();
         $this->dispatch('notify', message: __('Invoice sent to :name', ['name' => $client->greetingName()]));
     }
 
-    public function openCreateInvoicePreview(string $chargeId, IssueInvoice $issueInvoice, InvoiceNumberAllocator $allocator): void
+    public function openCreateInvoicePreview(string $chargeId, IssueInvoice $issueInvoice, InvoiceNumberAllocator $allocator, bool $afterDelivery = false): void
     {
         Gate::authorize('update', $this->purchase);
 
@@ -419,6 +453,12 @@ new #[Title('Purchase details')] class extends Component
 
         $this->resetValidation();
         $this->createInvoiceChargeId = $charge->id;
+        $this->createInvoiceAfterDelivery = $afterDelivery;
+        $this->createInvoiceModalTitle = $afterDelivery
+            ? ($charge->kind === Charge::KIND_FULL
+                ? __('Send the invoice for the payment?')
+                : __('Send the invoice for the balance?'))
+            : __('Create invoice');
         $this->createInvoicePreviewNumber = $allocator->previewNext($settings, $workspace);
         $this->createInvoiceLineLabel = $this->purchase->type === 'recurring' && $charge->period_start !== null && $charge->period_end !== null
             ? $charge->period_start->format('M j').' – '.$charge->period_end->format('M j, Y')
@@ -426,6 +466,28 @@ new #[Title('Purchase details')] class extends Component
         $this->createInvoiceAmount = Currency::format($charge->amount_minor, $charge->currency);
         $this->createInvoiceDueDate = $charge->due_date?->format('M j, Y') ?? __('Due on delivery');
         $this->showCreateInvoiceModal = true;
+    }
+
+    public function switchToUploadInvoice(): void
+    {
+        $chargeId = $this->createInvoiceChargeId;
+        $afterDelivery = $this->createInvoiceAfterDelivery;
+        $this->reset(['showCreateInvoiceModal', 'createInvoiceAfterDelivery', 'createInvoiceModalTitle', 'createInvoiceChargeId']);
+
+        if (is_string($chargeId) && $chargeId !== '') {
+            $this->openSendInvoice($chargeId, afterDelivery: $afterDelivery);
+        }
+    }
+
+    public function switchToCreateInvoice(IssueInvoice $issueInvoice, InvoiceNumberAllocator $allocator): void
+    {
+        $chargeId = $this->sendInvoiceChargeId;
+        $afterDelivery = $this->sendInvoiceAfterDelivery;
+        $this->reset(['showSendInvoiceModal', 'sendInvoiceAfterDelivery', 'sendInvoiceLimitNotice', 'sendInvoiceChargeId', 'sendInvoiceNumber', 'sendInvoiceExistingHubNumber', 'invoicePdf']);
+
+        if (is_string($chargeId) && $chargeId !== '') {
+            $this->openCreateInvoicePreview($chargeId, $issueInvoice, $allocator, afterDelivery: $afterDelivery);
+        }
     }
 
     public function issueAndSendInvoice(IssueInvoice $issueInvoice): void
@@ -1703,7 +1765,7 @@ new #[Title('Purchase details')] class extends Component
     <x-ui.modal wire:model="showCreateInvoiceModal" :flush="true" class="max-w-md">
         <div class="flex min-h-0 flex-1 flex-col">
             <div class="shrink-0 border-b border-border-subtle px-6 py-4">
-                <x-ui.heading size="lg">{{ __('Create invoice') }}</x-ui.heading>
+                <x-ui.heading size="lg">{{ $createInvoiceModalTitle ?: __('Create invoice') }}</x-ui.heading>
                 <x-ui.text class="mt-0.5 text-xs text-ink-muted">{{ __('Review the details before issuing and sending this PDF invoice.') }}</x-ui.text>
             </div>
 
@@ -1740,10 +1802,20 @@ new #[Title('Purchase details')] class extends Component
                 <p class="text-xs text-ink-muted">
                     {{ __('This invoice does not include VAT or other taxes and is not a tax invoice.') }}
                 </p>
+
+                @if ($createInvoiceAfterDelivery)
+                    <div class="pt-1">
+                        <button type="button" wire:click="switchToUploadInvoice" class="text-xs font-medium text-ink-muted underline hover:text-ink">
+                            {{ __('Attach your own PDF instead') }}
+                        </button>
+                    </div>
+                @endif
             </div>
 
             <div class="flex shrink-0 justify-end gap-3 border-t border-border-subtle bg-surface-subtle/60 px-6 py-4">
-                <x-ui.button type="button" variant="ghost" wire:click="$set('showCreateInvoiceModal', false)">{{ __('Cancel') }}</x-ui.button>
+                <x-ui.button type="button" variant="ghost" wire:click="$set('showCreateInvoiceModal', false)">
+                    {{ $createInvoiceAfterDelivery ? __('Not now') : __('Cancel') }}
+                </x-ui.button>
                 <x-ui.button type="button" variant="primary" icon="paper-plane" wire:click="issueAndSendInvoice">{{ __('Issue and send') }}</x-ui.button>
             </div>
         </div>

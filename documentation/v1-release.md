@@ -2366,23 +2366,25 @@ The Admin section already exists in the sidebar (Phase 29), but it looks like an
 **AG notes:** Added `SetPasswordLinkMail` and `PasswordAddedNoticeMail` (HTML + plain text), updated `SendSetPasswordLink` to check `recentlyCreatedToken`, create broker tokens, and send `SetPasswordLinkMail` (deleting the token if sending throws), added authenticated `settings/set-password/{token}` (`password.set`) Livewire page (`settings/⚡set-password.blade.php`) with `Password::defaults()` validation, session regeneration, `"Password set"` activity logging, and security notice email, updated `Phase32Test`, and added `Phase33Test`. Fortify's guest `/reset-password/{token}` flow is untouched.
 
 ### Phase 34 — After "Delivered", offer the Hub invoice, not only a PDF upload
-**Status:** NOT STARTED
+**Status:** APPROVED
 
 **Why:** the owner reported this on 2026-12-07. When a one-time purchase is set to **Delivered**, `purchases/⚡show` opens `openSendInvoice(..., afterDelivery: true)`, the "Send the invoice for the balance?" modal. That modal only uploads the owner's own PDF (`invoicePdf` is required), even when Hub invoices are on. The owner expects Hub to create the invoice when they have no PDF of their own. The "Create invoice" button exists on the charge row, but the after-delivery prompt skips it.
 
-- [ ] **After Delivered, pick the prompt by the workspace's invoice settings:**
+- [x] **After Delivered, pick the prompt by the workspace's invoice settings:**
   - **Hub invoices on** (`InvoiceSettings::enabled`, the same condition as `$canCreateHubInvoice`), the charge can be issued (`IssueInvoice::canIssue(..., manual: true)`) and it has no issued Hub invoice: open the **Hub invoice preview** (`openCreateInvoicePreview`). Title it "Send the invoice for the balance?" (or "…for the payment?" for a full-payment charge), with **Not now** as the cancel label. Add a small secondary link, **"Attach your own PDF instead"**, that switches to the current upload modal.
   - **Free plan at the monthly Hub-invoice limit:** open the upload modal as today, and show the existing "You've used your 10 Hub invoices this month…" message as a callout at the top.
   - **Hub invoices off:** unchanged. The upload modal opens, and the PDF stays required, since sending a file is that modal's only purpose.
-- [ ] **Upload modal, when Hub invoices are on:** add a link at the top, **"No PDF? Let Hub create the invoice"**, that closes this modal and opens `openCreateInvoicePreview` for the same charge. Change the subheading to "Attach your own invoice PDF…" so it's clear this is the bring-your-own option.
-- [ ] No change to sending, numbering, limits or the `auto_invoice` reminder attachment. No migration.
-- [ ] **Tests:**
+- [x] **Upload modal, when Hub invoices are on:** add a link at the top, **"No PDF? Let Hub create the invoice"**, that closes this modal and opens `openCreateInvoicePreview` for the same charge. Change the subheading to "Attach your own invoice PDF…" so it's clear this is the bring-your-own option.
+- [x] No change to sending, numbering, limits or the `auto_invoice` reminder attachment. No migration.
+- [x] **Tests:**
   - Hub invoices on → Delivered opens the Hub invoice preview, not the upload modal, and issuing sends it;
   - Hub invoices off → Delivered opens the upload modal, with the PDF still required;
   - Free plan at the limit → the upload modal with the limit callout;
   - the "Let Hub create" and "Attach your own PDF instead" links switch modals for the same charge;
   - a charge that already has a Hub invoice → no preview prompt.
-- [ ] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+- [x] Test, Larastan, Pint and `npm run build` are green. Set **READY FOR REVIEW** and stop. **Don't push.**
+
+**AG notes:** Updated `purchases/⚡show.blade.php` (`updateWorkStatus`, `openCreateInvoicePreview`, `openSendInvoice`, `switchToUploadInvoice`, `switchToCreateInvoice`) and `partials/send-invoice-modal.blade.php` so marking a one-time purchase Delivered opens the Hub invoice preview when Hub invoices are enabled and eligible (with `"Attach your own PDF instead"` and `Not now`), opens the upload modal with the monthly limit callout when Free is at 10 invoices, or opens the standard upload modal when Hub invoices are off; added `"No PDF? Let Hub create the invoice"` in the upload modal; added `tests/Feature/Phase34Test.php`.
 
 ## 10. Deviations (AG writes here)
 
@@ -2500,6 +2502,13 @@ See "Phase 27 — fixes". |
 - `SendSetPasswordLink` throttles with `recentlyCreatedToken`, sends its own `SetPasswordLinkMail` to `password.set`, and deletes the token if sending fails.
 - Fortify's guest reset is untouched.
 - 206 tests, Larastan, Pint and build green. |
+| 34 | 2026-12-07 | APPROVED | Uncommitted at review time.
+- After Delivered with Hub invoices on, the Hub invoice preview opens: titled "…for the balance?" or "…for the payment?", with "Not now" and "Attach your own PDF instead".
+- When the limit is reached, the upload modal opens with an "Upgrade to Pro" callout.
+- With Hub invoices off, the upload modal is unchanged and the PDF stays required.
+- A charge that already has a Hub invoice gets no prompt.
+- "No PDF? Let Hub create the invoice" switches to the preview for the same charge.
+- 211 tests, Larastan, Pint and build green. |
 
 **Phase 1 — required fixes**
 
